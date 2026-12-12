@@ -219,6 +219,33 @@ impl TerminalSession {
         self.emulator = Some(emulator);
     }
 
+    /// Borrow the session's engine for a synchronous render on the UI thread.
+    pub fn emulator(&self) -> Option<&dyn Emulator> {
+        self.emulator.as_deref()
+    }
+
+    /// Consume viewport damage immediately so direct UI gestures need no PTY wake.
+    pub fn scroll(&mut self, command: crate::ScrollCommand) -> FrameDamage {
+        let Some(engine) = self.emulator.as_mut() else {
+            return FrameDamage::default();
+        };
+        engine.scroll(command);
+        engine.take_damage()
+    }
+
+    pub fn apply_selection(
+        &mut self,
+        command: crate::SelectionCommand,
+    ) -> Option<crate::SelectionRange> {
+        let engine = self.emulator.as_mut()?;
+        engine.apply_selection(command);
+        engine.selection()
+    }
+
+    pub fn selection_text(&self) -> Option<String> {
+        self.emulator.as_ref()?.selection_text()
+    }
+
     /// The PTY, or `None` once the pane is terminating and the reaper owns it.
     pub fn pty(&self) -> Option<&dyn PtySession> {
         self.pty.as_deref()
@@ -1059,7 +1086,15 @@ impl SessionManager {
         self.events.drain(..).collect()
     }
 
-    /// Poll only when a wake is pending; `None` means there was nothing to do.
+    /// Earliest engine timer across all panes, independent of PTY activity.
+    pub fn next_deadline(&self) -> Option<Instant> {
+        self.panes
+            .values()
+            .filter_map(|pane| pane.terminal.next_deadline())
+            .min()
+    }
+
+    /// Poll on a pending wake or due timer; `None` means there was nothing to do.
     ///
     /// This is the loop-friendly entry point once PTY readers hold a
     /// [`WakeHandle`]; [`SessionManager::poll`] remains available for callers that
@@ -1068,14 +1103,10 @@ impl SessionManager {
         if self.wake.take() {
             return Some(self.poll(budget));
         }
-        // One clock read for the whole scan instead of one per pane.
-        let now = Instant::now();
-        let timer_due = self.panes.values().any(|pane| {
-            pane.terminal
-                .next_deadline()
-                .is_some_and(|deadline| deadline <= now)
-        });
-        if !timer_due {
+        if self
+            .next_deadline()
+            .is_none_or(|deadline| deadline > Instant::now())
+        {
             return None;
         }
         Some(self.poll(budget))
@@ -1769,7 +1800,8 @@ mod tests {
         manager.take_wake();
         let pane = manager.focused_pane().unwrap();
         let mut emulator = TestEmulator::new(usize::MAX);
-        emulator.deadline = Some(Instant::now());
+        let due = Instant::now();
+        emulator.deadline = Some(due);
         emulator.timer_damage = Some(FrameDamage::whole());
         manager
             .pane_mut(pane)
@@ -1778,7 +1810,9 @@ mod tests {
             .attach_emulator(Box::new(emulator));
 
         assert!(!manager.has_wake());
+        assert_eq!(manager.next_deadline(), Some(due));
         assert!(manager.poll_if_needed(budget(64)).is_some());
+        assert_eq!(manager.next_deadline(), None);
     }
 
     #[test]

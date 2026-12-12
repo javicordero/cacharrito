@@ -24,6 +24,7 @@ pub type Scene = (&'static str, fn(&mut Mandao));
 /// Every scene, in the order `--list-scenes` prints them.
 pub const SCENES: &[Scene] = &[
     ("terminal-empty", terminal_empty),
+    ("terminal-daily", terminal_daily),
     ("terminal-256", terminal_256),
     ("terminal-scrollback", terminal_scrollback),
     ("terminal-attrs", terminal_attrs),
@@ -35,6 +36,25 @@ const ROWS: u16 = 24;
 
 /// History lines the scrollback scene writes: the default scrollback cap.
 const SCROLLBACK_LINES: usize = 10_000;
+
+/// A deterministic shell transcript for checking the default palette and spacing.
+/// The prompt and command output are fixture data, not UI chrome.
+fn terminal_daily(app: &mut Mandao) {
+    let mut emulator = VtEmulator::new(TermSize::new(COLS, ROWS), ScrollbackConfig::default());
+    feed(
+        &mut emulator,
+        concat!(
+            "\x1b[32m~/src/mandao\x1b[0m  \x1b[90mmain\x1b[0m\r\n",
+            "\x1b[32m❯\x1b[0m ls\r\n",
+            "\x1b[34massets  crates  docs  packaging  scripts\x1b[0m  Cargo.toml  README.md\r\n\r\n",
+            "\x1b[32m❯\x1b[0m git status --short\r\n",
+            " \x1b[31mM\x1b[0m crates/mandao/src/ui/terminal.rs\r\n",
+            "\x1b[32m??\x1b[0m assets/themes/mandao-dark.toml\r\n\r\n",
+            "\x1b[32m❯\x1b[0m cargo run -p mandao",
+        ),
+    );
+    app.load_scene("terminal-daily", OwnedScreen::from_view(&emulator.view()));
+}
 
 fn terminal_empty(app: &mut Mandao) {
     let size = TermSize::new(COLS, ROWS);
@@ -66,7 +86,7 @@ fn terminal_256(app: &mut Mandao) {
 /// Fixed 80×24 script: a header, the full 256-colour cube and styled text.
 fn ansi_script_256() -> String {
     let mut out = String::new();
-    out.push_str("\x1b[1;38;5;214mMandao\x1b[0m  terminal surface · Rune / Ember Dark · 80×24\r\n");
+    out.push_str("\x1b[1;32mMandao\x1b[0m  terminal surface · Rune / Mandao Dark · 80×24\r\n");
     out.push_str("\r\n");
     for index in 0..=255u16 {
         let _ = write!(out, "\x1b[48;5;{index}m  ");

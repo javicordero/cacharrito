@@ -217,8 +217,8 @@ pub struct WindowConfig {
 impl Default for WindowConfig {
     fn default() -> Self {
         Self {
-            padding_x: 8,
-            padding_y: 8,
+            padding_x: 16,
+            padding_y: 12,
             opacity: 1.0,
             decorations: Decorations::System,
             startup_mode: StartupMode::Windowed,
@@ -243,8 +243,8 @@ impl Default for FontConfig {
             // falls back to the platform's monospace font when it is missing, so install
             // JetBrains Mono to get the intended appearance.
             family: String::from("JetBrains Mono"),
-            size: 11.5,
-            line_height: 1.25,
+            size: 14.0,
+            line_height: 1.35,
             ligatures: false,
             fallback: Vec::new(),
         }
@@ -267,7 +267,7 @@ impl Default for UiConfig {
         Self {
             language: Language::Auto,
             theme: ThemeSelection::Auto,
-            theme_dark: String::from("mandao-ember-dark"),
+            theme_dark: String::from("mandao-dark"),
             theme_light: String::from("mandao-ember-light"),
             tab_bar: TabBar::Auto,
             accent: String::from("auto"),

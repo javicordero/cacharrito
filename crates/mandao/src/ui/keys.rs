@@ -225,11 +225,10 @@ mod tests {
 
     #[test]
     fn default_bindings_resolve_and_unsupported_ones_are_dropped() {
-        let bindings = bindings(&mandao_config::keybind::default_bindings());
-        assert_eq!(
-            bindings.get(&"ctrl+shift+t".parse().unwrap()),
-            Some(&Action::NewTab)
-        );
+        let mut defaults = mandao_config::keybind::default_bindings();
+        assert!(!defaults.contains_key("ctrl+shift+t"));
+        defaults.insert("ctrl+shift+enter".into(), "split-right".into());
+        let bindings = bindings(&defaults);
         assert_eq!(
             bindings.get(&"ctrl+shift+q".parse().unwrap()),
             Some(&Action::Quit)

@@ -229,9 +229,14 @@ pub enum ReloadEvent {
 
 /// Owns the watcher thread and the last-known-good configuration.
 pub struct HotReload {
-    receiver: Receiver<ReloadEvent>,
+    watch: ReloadWatch,
     current: Loaded,
     banner: Option<Diagnostics>,
+}
+
+/// Event stream for callers that already own the active configuration.
+pub struct ReloadWatch {
+    receiver: Receiver<ReloadEvent>,
     stop: mpsc::Sender<()>,
     thread: Option<JoinHandle<()>>,
 }
@@ -262,61 +267,90 @@ impl HotReload {
     pub fn start(paths: ConfigPaths, cli: Option<PartialConfig>, settings: WatchSettings) -> Self {
         let loader = ConfigLoader::new(paths.clone());
         let current = loader.load_with(cli.clone());
+        let watch = ReloadWatch::start(paths, current.sources.clone(), cli, settings, || {})
+            .expect("start configuration watcher");
+        Self {
+            watch,
+            current,
+            banner: None,
+        }
+    }
+}
+
+impl ReloadWatch {
+    /// Snapshot the initial sources before returning. Notify only after enqueueing;
+    /// the callback runs on the watcher thread and must not block.
+    pub fn start(
+        paths: ConfigPaths,
+        sources: Vec<PathBuf>,
+        cli: Option<PartialConfig>,
+        settings: WatchSettings,
+        notify: impl Fn() + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let loader = ConfigLoader::new(paths.clone());
         let (sender, receiver) = mpsc::channel();
         let (stop, stop_thread) = mpsc::channel();
         // Snapshot before returning so a write right after start is always noticed.
         let mut watcher = PollingWatcher::new(paths);
-        watcher.watch_files(current.sources.iter().cloned());
-        let thread = std::thread::spawn(move || {
-            let base = settings.poll_interval;
-            let ceiling = backoff_ceiling(base);
-            let mut interval = base;
-            while wait_for_stop(&stop_thread, interval) {
-                if watcher.poll().is_empty() {
-                    interval = interval.saturating_mul(2).min(ceiling);
-                    continue;
-                }
-                // Debounce: wait until the files have been quiet for `debounce`.
-                interval = base;
-                let mut last_change = Instant::now();
-                loop {
-                    if !wait_for_stop(&stop_thread, base) {
+        watcher.watch_files(sources);
+        let thread = std::thread::Builder::new()
+            .name("mandao-config-reload".into())
+            .spawn(move || {
+                let base = settings.poll_interval;
+                let ceiling = backoff_ceiling(base);
+                let mut interval = base;
+                while wait_for_stop(&stop_thread, interval) {
+                    if watcher.poll().is_empty() {
+                        interval = interval.saturating_mul(2).min(ceiling);
+                        continue;
+                    }
+                    // Debounce: wait until the files have been quiet for `debounce`.
+                    interval = base;
+                    let mut last_change = Instant::now();
+                    loop {
+                        if !wait_for_stop(&stop_thread, base) {
+                            return;
+                        }
+                        if !watcher.poll().is_empty() {
+                            last_change = Instant::now();
+                        } else if last_change.elapsed() >= settings.debounce {
+                            break;
+                        }
+                    }
+                    let loaded = loader.load_with(cli.clone());
+                    // Includes can appear or disappear between loads: keep watching every one seen.
+                    watcher.watch_files(loaded.sources.iter().cloned());
+                    if !loaded.diagnostics.has_errors() {
+                        // A valid load is the new include set: drop files it no longer reads.
+                        watcher.prune_files(&loaded.sources);
+                    }
+                    let event = if loaded.diagnostics.has_errors() {
+                        ReloadEvent::Rejected {
+                            diagnostics: loaded.diagnostics,
+                        }
+                    } else {
+                        ReloadEvent::Applied(Box::new(loaded))
+                    };
+                    if sender.send(event).is_err() {
                         return;
                     }
-                    if !watcher.poll().is_empty() {
-                        last_change = Instant::now();
-                    } else if last_change.elapsed() >= settings.debounce {
-                        break;
-                    }
+                    notify();
                 }
-                let loaded = loader.load_with(cli.clone());
-                // Includes can appear or disappear between loads: keep watching every one seen.
-                watcher.watch_files(loaded.sources.iter().cloned());
-                if !loaded.diagnostics.has_errors() {
-                    // A valid load is the new include set: drop files it no longer reads.
-                    watcher.prune_files(&loaded.sources);
-                }
-                let event = if loaded.diagnostics.has_errors() {
-                    ReloadEvent::Rejected {
-                        diagnostics: loaded.diagnostics,
-                    }
-                } else {
-                    ReloadEvent::Applied(Box::new(loaded))
-                };
-                if sender.send(event).is_err() {
-                    return;
-                }
-            }
-        });
-        Self {
+            })?;
+        Ok(Self {
             receiver,
-            current,
-            banner: None,
             stop,
             thread: Some(thread),
-        }
+        })
     }
 
+    /// Take one settled change without copying its payload.
+    pub fn try_recv(&self) -> Option<ReloadEvent> {
+        self.receiver.try_recv().ok()
+    }
+}
+
+impl HotReload {
     /// Last good configuration (updated only by [`ReloadEvent::Applied`]).
     pub fn current(&self) -> &Loaded {
         &self.current
@@ -333,14 +367,14 @@ impl HotReload {
 
     /// Non-blocking: apply a pending event, if any.
     pub fn pump(&mut self) -> Option<ReloadEvent> {
-        let event = self.receiver.try_recv().ok()?;
+        let event = self.watch.try_recv()?;
         self.apply(&event);
         Some(event)
     }
 
     /// Block until an event or timeout, then apply it (UI frame loop and tests).
     pub fn wait(&mut self, timeout: Duration) -> Option<ReloadEvent> {
-        match self.receiver.recv_timeout(timeout) {
+        match self.watch.receiver.recv_timeout(timeout) {
             Ok(event) => {
                 self.apply(&event);
                 Some(event)
@@ -362,7 +396,7 @@ impl HotReload {
     }
 }
 
-impl Drop for HotReload {
+impl Drop for ReloadWatch {
     fn drop(&mut self) {
         // The thread notices the request even mid-wait; a disconnected channel also stops it.
         let _ = self.stop.send(());
@@ -396,6 +430,28 @@ mod tests {
                 "{what} reload took over 1 s"
             );
         }
+    }
+
+    #[test]
+    fn notification_follows_publication_and_survives_rejection() {
+        let dir = TempDir::new("reload-notify");
+        let (tx, rx) = mpsc::channel();
+        let watch = ReloadWatch::start(dir.paths(), Vec::new(), None, fast_settings(), move || {
+            tx.send(()).unwrap();
+        })
+        .unwrap();
+        dir.write("config/config.toml", "[broken");
+        rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(matches!(
+            watch.try_recv(),
+            Some(ReloadEvent::Rejected { .. })
+        ));
+        dir.write("config/config.toml", "[general]\nscrollback = 2000\n");
+        rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(
+            matches!(watch.try_recv(), Some(ReloadEvent::Applied(loaded))
+            if loaded.config.general.scrollback_lines == 2000)
+        );
     }
 
     #[test]

@@ -58,7 +58,7 @@ Hard constraints that apply to every decision below:
 
 ### D1 · Cursor O(1)
 
-`VtEmulator::cursor()` reads cursor position, VI mode, wide spacer, display offset, shape and visibility from `term.grid()` directly. `RenderEmulator::publish` in the UI uses it. The M0 `Emulator::view()` still materializes the grid: measured at **2.00 allocations / 600,095 B** in 200×50 for both base and head (`...\wave5\06-allocs.md`), so a reader who expects `view()` to be cheap would be wrong. What improved is the frame path "advance → damage → cursor read with an invalidated view": **600,096 B / 2 allocations → 96 B / 1 allocation**, and the standalone cursor read **1 allocation / 600,000 B → 0 allocations** (`alloc_probe` scenarios I and D, `06-alloc-probe-{base,head}.txt`). No wall-time A/B exists yet.
+`VtEmulator::cursor()` reads cursor position, VI mode, wide spacer, display offset, shape and visibility from `term.grid()` directly. `RenderEmulator::publish` used it at measurement time; `RenderTarget::update` now reads it directly. The M0 `Emulator::view()` still materializes the grid: measured at **2.00 allocations / 600,095 B** in 200×50 for both base and head (`...\wave5\06-allocs.md`), so a reader who expects `view()` to be cheap would be wrong. What improved is the frame path "advance → damage → cursor read with an invalidated view": **600,096 B / 2 allocations → 96 B / 1 allocation**, and the standalone cursor read **1 allocation / 600,000 B → 0 allocations** (`alloc_probe` scenarios I and D, `06-alloc-probe-{base,head}.txt`). No wall-time A/B exists yet.
 
 ### D2 · Row damage and memo
 

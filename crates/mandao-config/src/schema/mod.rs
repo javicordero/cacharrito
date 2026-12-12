@@ -368,22 +368,22 @@ confirm-close = "multiple"   # never | multiple | always
 scrollback = 10000
 
 [window]
-padding = { x = 8, y = 8 }
+padding = { x = 16, y = 12 }
 opacity = 1.0
 decorations = "system"       # system | client | none
 startup-mode = "windowed"    # windowed | maximized | fullscreen
 
 [font]
 family = "JetBrains Mono"
-size = 11.5
-line-height = 1.25
+size = 14.0
+line-height = 1.35
 ligatures = false
 fallback = []
 
 [ui]
 language = "auto"            # auto | en | es
 theme = "auto"               # auto | theme name | path.toml
-theme-dark = "mandao-ember-dark"
+theme-dark = "mandao-dark"
 theme-light = "mandao-ember-light"
 tab-bar = "auto"             # always | auto | never
 accent = "auto"              # auto | "#e86a33"
@@ -391,11 +391,6 @@ accent = "auto"              # auto | "#e86a33"
 [keybindings]
 "ctrl+shift+c" = "copy"
 "ctrl+shift+v" = "paste"
-"ctrl+shift+t" = "new-tab"
-"ctrl+shift+w" = "close-tab"
-"ctrl+shift+enter" = "split-right"
-"ctrl+shift+p" = "command-palette"
-"ctrl+shift+f" = "search"
 "ctrl+shift+comma" = "reload-config"
 "##;
 

@@ -7,7 +7,7 @@
 //! `Drop` sets a stop flag, wakes the condition variable and joins the thread instead
 //! of leaving an orphan.
 //!
-//! The UI also schedules `poll` with `Tx::wake_after` for engine timers and hot reload,
+//! The UI also schedules `poll` with `Tx::wake_after` for engine timers and cursor blink,
 //! since those are not PTY wakes.
 
 use std::sync::Arc;

@@ -87,6 +87,7 @@ pub struct Appearance {
     /// Selection highlight; the selection overlay is a later round.
     #[allow(dead_code)]
     pub selection: Color,
+    pub selection_text: Color,
     pub ansi: [Color; 16],
     /// The xterm 256-colour palette fully resolved; `ansi` is its first 16 entries.
     palette: [Color; 256],
@@ -113,6 +114,7 @@ impl Appearance {
             background,
             cursor: srgb(theme.cursor),
             selection: srgb(theme.selection),
+            selection_text: srgb(theme.selection_text),
             ansi,
             palette,
             ui: UiPalette {
@@ -287,6 +289,7 @@ fn revision(config: &MandaoConfig, theme: &TermTheme, family: &str) -> u64 {
     theme.background.hash(&mut hasher);
     theme.cursor.hash(&mut hasher);
     theme.selection.hash(&mut hasher);
+    theme.selection_text.hash(&mut hasher);
     theme.ui.background.hash(&mut hasher);
     theme.ui.surface.hash(&mut hasher);
     theme.ui.border.hash(&mut hasher);

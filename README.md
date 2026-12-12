@@ -14,8 +14,7 @@ Wayland; Windows 11 + WSL2 Arch is the development host.
 > **Pre-alpha: early implementation.** The three-crate Cargo workspace exists (M0 done) and
 > builds on Windows MSVC. The VT core, PTY/session layer and configuration are implemented
 > (M1-M4, M8; M2/M3 acceptance suites still pending); the Rune UI draws a terminal surface
-> backed by a real PTY, with reproducible scenes for headless captures (M5). Tabs/panes,
-> settings, menus and the remaining UI work are still pending.
+> backed by a real PTY, with reproducible scenes for headless captures (M5). The default UI is a single terminal.
 
 | Area | State |
 |---|---|
@@ -31,25 +30,20 @@ Wayland; Windows 11 + WSL2 Arch is the development host.
 
 - Q1: final confirmation of the Rune revision and fork set (the workspace pins `037b027`).
 - The project license is **Q2** (TBD; MIT recommended).
-- Remaining implementation: M2/M3 acceptance suites, the rest of M6 (clipboard, selection, search UI), M7 (tabs/panes UI), M9 (settings) and M10 (menu/links), plus the M12 release gate.
+- Remaining work: input and OSC acceptance tests, everyday shell compatibility and performance validation.
 - Validation on the real Arch Linux + KDE Plasma + Wayland machine (WSLg is not enough).
 - Target-hardware benchmark data; the dev-host baseline is not a product measurement.
 
-## What Mandao aims to be
+## A simple terminal
 
-- A terminal that replaces Kitty for daily work: correct VT emulation first, then latency, then features.
-- A native Rust process whose entire UI (window, text, tabs, settings) is drawn by Rune.
-- A bilingual UI (English default, Spanish available) with the "Ember & Ink" identity.
-- Safe with untrusted output: OSC 52 reads denied, links never auto-open, payloads capped.
-
-### Planned for v1
-
-VT core and PTY; sessions, tabs and splits; scrollback; selection and clipboard; search;
-basic Kitty keyboard support; mouse, focus and paste modes; OSC 7/8/52/133; TOML
-configuration with themes and hot reload; English/Spanish UI; a basic Settings page; context
-menu; desktop entry, icon and terminfo; install scripts and a PKGBUILD.
+One terminal surface with the project's charcoal and green palette. Drag to
+select, copy with Ctrl+Shift+C, paste with Ctrl+Shift+V, and browse history
+with the wheel or Shift+PageUp / Shift+PageDown. Typing returns to the prompt.
+Mandao uses your existing shell for [completion and history](docs/USAGE.md#daily-use).
 
 ### Not planned for v1
+
+Tab bars, splits, a settings editor, command palette, search UI or context menus.
 
 Session daemon with attach/detach; command blocks; bidi/RTL; sixel or Kitty graphics;
 plugins; multi-window; Windows as a product target; process resurrection.

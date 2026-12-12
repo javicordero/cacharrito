@@ -18,6 +18,8 @@ use rune::{Color, El, Shape, Span, TextStyle, canvas, col, el, memo, rich, text}
 use crate::i18n::{Message, Messages};
 
 use super::appearance::{Appearance, cell_advance, srgb};
+use super::screen::RenderTarget;
+use std::ops::Range;
 
 /// Cell geometry for the current font, in points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,8 +50,7 @@ impl Metrics {
 pub trait TerminalSurface {
     fn view(
         &self,
-        buffer: &ViewBuffer,
-        cursor: CursorView,
+        target: &RenderTarget,
         appearance: &Appearance,
         metrics: Metrics,
         blink_on: bool,
@@ -57,17 +58,18 @@ pub trait TerminalSurface {
 }
 
 /// Path A implementation on top of Rune text rows and `Shape`.
-pub struct RuneTerminalSurface;
+pub struct RuneTerminalSurface(pub Option<mandao_core::PaneId>);
 
 impl TerminalSurface for RuneTerminalSurface {
     fn view(
         &self,
-        buffer: &ViewBuffer,
-        cursor: CursorView,
+        target: &RenderTarget,
         appearance: &Appearance,
         metrics: Metrics,
         blink_on: bool,
     ) -> El {
+        let buffer = &target.buffer;
+        let cursor = target.cursor;
         // One key buffer for every row: a borrowed key hits the memo cache without
         // allocating, where `format!` allocated a fresh `String` per row and frame.
         let mut id = String::with_capacity(32);
@@ -75,7 +77,14 @@ impl TerminalSurface for RuneTerminalSurface {
         for row in buffer.rows() {
             id.clear();
             let _ = write!(id, "mandao.term.row.{}", row.row);
-            rows.push(row_memo(row, appearance, metrics, &id));
+            rows.push(row_memo(
+                row,
+                appearance,
+                metrics,
+                &id,
+                self.0,
+                target.selected_columns(row.row),
+            ));
         }
         let grid = col()
             .w_full()
@@ -90,19 +99,49 @@ impl TerminalSurface for RuneTerminalSurface {
 ///
 /// Each row is its own memo keyed by generation; a `region` would need `Tracked` reads to know
 /// when to rebuild, while the row generation already names exactly which rows changed.
-fn row_memo(row: RowView<'_>, appearance: &Appearance, metrics: Metrics, id: &str) -> El {
+fn row_memo(
+    row: RowView<'_>,
+    appearance: &Appearance,
+    metrics: Metrics,
+    id: &str,
+    pane: Option<mandao_core::PaneId>,
+    selected: Range<usize>,
+) -> El {
     let version = (
+        pane,
+        selected.clone(),
         row.generation,
         appearance.revision,
         metrics.cell_w.to_bits(),
         metrics.line_h.to_bits(),
     );
     // `id` is borrowed: `IntoMemoKey` copies it into the cache only on a miss.
-    memo(id, version, move || row_el(&row, appearance, metrics))
+    memo(id, version, move || {
+        row_el(&row, appearance, metrics, selected)
+    })
 }
 
-fn row_el(row: &RowView<'_>, appearance: &Appearance, metrics: Metrics) -> El {
-    let painted = paint_row(row, appearance, metrics);
+fn row_el(
+    row: &RowView<'_>,
+    appearance: &Appearance,
+    metrics: Metrics,
+    selected: Range<usize>,
+) -> El {
+    let painted = if selected.is_empty() {
+        paint_row(row, appearance, metrics)
+    } else {
+        let end = visible_end(row.cells);
+        let mut backgrounds = paint_backgrounds(row, appearance, metrics, end);
+        backgrounds.push((
+            rect(selected.start, selected.end, metrics),
+            appearance.selection,
+        ));
+        PaintedRow {
+            text: paint_text(row, end),
+            spans: paint_spans(row, appearance, end, selected),
+            backgrounds,
+        }
+    };
     let mut container = el().h(metrics.line_h).w_full();
 
     if !painted.backgrounds.is_empty() {
@@ -133,14 +172,27 @@ struct PaintedRow {
 }
 
 fn paint_row(row: &RowView<'_>, appearance: &Appearance, metrics: Metrics) -> PaintedRow {
-    // One scan decides where the row stops painting anything; the three painters reuse it
-    // instead of walking the trailing default cells.
     let end = visible_end(row.cells);
+    let text = paint_text(row, end);
+    // Plain rows need neither style resolution nor the two run buffers.
+    if row.cells[..end].iter().all(unstyled) {
+        return PaintedRow {
+            text,
+            spans: Vec::new(),
+            backgrounds: Vec::new(),
+        };
+    }
     PaintedRow {
-        text: paint_text(row, end),
-        spans: paint_spans(row, appearance, end),
+        text,
+        spans: paint_spans(row, appearance, end, 0..0),
         backgrounds: paint_backgrounds(row, appearance, metrics, end),
     }
+}
+
+fn unstyled(cell: &CellView) -> bool {
+    cell.fg == TermColor::Default
+        && cell.bg == TermColor::Default
+        && cell.attrs == CellAttrs::default()
 }
 
 fn paint_text(row: &RowView<'_>, end: usize) -> String {
@@ -183,10 +235,11 @@ fn paint_backgrounds(
         if cell.width == 0 {
             continue;
         }
-        let mut bg = bg_color(appearance, cell.bg);
-        if cell.attrs.reverse() {
-            bg = fg_color(appearance, cell.fg);
-        }
+        let bg = if cell.attrs.reverse() {
+            fg_color(appearance, cell.fg)
+        } else {
+            bg_color(appearance, cell.bg)
+        };
         let visible = bg != appearance.background;
         match run {
             Some((_start, color)) if visible && color == bg => {}
@@ -274,10 +327,11 @@ struct RunStyle {
 
 impl RunStyle {
     fn of(cell: &CellView, appearance: &Appearance) -> Self {
-        let mut fg = fg_color(appearance, cell.fg);
-        if cell.attrs.reverse() {
-            fg = bg_color(appearance, cell.bg);
-        }
+        let mut fg = if cell.attrs.reverse() {
+            bg_color(appearance, cell.bg)
+        } else {
+            fg_color(appearance, cell.fg)
+        };
         if cell.attrs.dim() {
             fg = fg.brightness(0.65);
         }
@@ -302,12 +356,18 @@ impl RunStyle {
     }
 }
 
-fn paint_spans(row: &RowView<'_>, appearance: &Appearance, end: usize) -> Vec<Span> {
-    let mut spans = Vec::with_capacity(4);
+fn paint_spans(
+    row: &RowView<'_>,
+    appearance: &Appearance,
+    end: usize,
+    selected: Range<usize>,
+) -> Vec<Span> {
+    const INITIAL_SPANS: usize = 4;
+    let mut spans = Vec::with_capacity(INITIAL_SPANS);
     let mut run: Option<(usize, RunStyle)> = None;
     let mut offset = 0usize;
 
-    for cell in &row.cells[..end] {
+    for (col, cell) in row.cells[..end].iter().enumerate() {
         if cell.width == 0 {
             continue;
         }
@@ -327,11 +387,24 @@ fn paint_spans(row: &RowView<'_>, appearance: &Appearance, end: usize) -> Vec<Sp
             }
         }
 
-        let style = RunStyle::of(cell, appearance);
+        let mut style = RunStyle::of(cell, appearance);
+        if selected.contains(&col) {
+            style.fg = appearance.selection_text;
+            style.underline = style.underline.map(|_| style.fg);
+        }
         match run {
             Some((_, current)) if current == style => {}
             Some((run_start, current)) => {
                 push_span(&mut spans, run_start, start, current, appearance.foreground);
+                // Only estimate dense rows once the initial allocation fills.
+                // Sparse prompts pay no extra scan, and the hint never affects styling.
+                if spans.len() == INITIAL_SPANS && spans.capacity() == INITIAL_SPANS {
+                    let changes = row.cells[..end]
+                        .windows(2)
+                        .filter(|pair| pair[1].width != 0 && pair[0].fg != pair[1].fg)
+                        .count();
+                    spans.reserve((changes + 1).saturating_sub(spans.len()).max(1));
+                }
                 run = Some((start, style));
             }
             None => run = Some((start, style)),
@@ -347,12 +420,7 @@ fn visible_end(cells: &[CellView]) -> usize {
     cells
         .iter()
         .rposition(|cell| {
-            cell.width != 0
-                && (cell.ch != ' '
-                    || cell.extras_len != 0
-                    || cell.fg != TermColor::Default
-                    || cell.bg != TermColor::Default
-                    || cell.attrs != CellAttrs::default())
+            cell.width != 0 && (cell.ch != ' ' || cell.extras_len != 0 || !unstyled(cell))
         })
         .map_or(0, |index| index + 1)
 }
@@ -416,7 +484,13 @@ fn cursor_el(
     let y = cursor.row as f32 * metrics.line_h;
     let glyph = buffer
         .cell(cursor.row, cursor.col)
-        .map(|cell| if cell.width == 0 { ' ' } else { cell.ch })
+        .map(|cell| {
+            if cell.width == 0 || cell.attrs.hidden() {
+                ' '
+            } else {
+                cell.ch
+            }
+        })
         .filter(|ch| !ch.is_control())
         .unwrap_or(' ');
 
@@ -665,6 +739,36 @@ mod tests {
             assert_eq!(fg_color(&appearance, colour), appearance.fg(colour));
             assert_eq!(bg_color(&appearance, colour), appearance.bg(colour));
             assert_eq!(term_color(&appearance, colour), appearance.term(colour));
+        }
+    }
+
+    #[test]
+    #[ignore = "release-only diagnostic; run with --nocapture"]
+    fn row_projection_probe() {
+        use std::hint::black_box;
+        let appearance = default_appearance();
+        for case in ["blank", "ascii", "styled"] {
+            let mut cells = [CellView::default(); 200];
+            for (i, cell) in cells.iter_mut().enumerate() {
+                if case != "blank" {
+                    cell.ch = 'x';
+                }
+                if case == "styled" {
+                    cell.fg = TermColor::Indexed((i % 16) as u8);
+                    cell.bg = TermColor::Indexed((i / 4) as u8);
+                }
+            }
+            let buffer = buffer_from_cells(&cells);
+            let row = buffer.row(0).expect("one row");
+            let sample = paint_row(&row, &appearance, test_metrics());
+            let bytes = sample.text.capacity()
+                + sample.spans.capacity() * size_of::<Span>()
+                + sample.backgrounds.capacity() * size_of::<([f32; 4], Color)>();
+            let start = std::time::Instant::now();
+            for _ in 0..50_000 {
+                black_box(paint_row(black_box(&row), &appearance, test_metrics()));
+            }
+            println!("{case} {bytes} {}", start.elapsed().as_nanos());
         }
     }
 }

@@ -227,6 +227,9 @@ mod tests {
         let mut config = MandaoConfig::default();
         config
             .keybindings
+            .insert("ctrl+shift+t".into(), "new-tab".into());
+        config
+            .keybindings
             .insert("shift+ctrl+t".into(), "command-palette".into());
         let mut diagnostics = Diagnostics::default();
         validate(&config, &mut diagnostics);

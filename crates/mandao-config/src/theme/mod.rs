@@ -26,6 +26,10 @@ pub const BUNDLED_THEMES: &[(&str, &str)] = &[
         "mandao-ember-light",
         include_str!("../../../../assets/themes/mandao-ember-light.toml"),
     ),
+    (
+        "mandao-dark",
+        include_str!("../../../../assets/themes/mandao-dark.toml"),
+    ),
 ];
 
 /// An 8-bit sRGB color.
@@ -208,6 +212,7 @@ pub struct TermTheme {
     pub background: Rgb,
     pub cursor: Rgb,
     pub selection: Rgb,
+    pub selection_text: Rgb,
     /// ANSI palette, indexes 0-15.
     pub ansi: [Rgb; 16],
     pub ui: UiColors,
@@ -223,6 +228,7 @@ impl Default for TermTheme {
             background: Rgb::new(0x16, 0x13, 0x0f),
             cursor: Rgb::new(0xe8, 0x6a, 0x33),
             selection: Rgb::new(0x3a, 0x31, 0x28),
+            selection_text: Rgb::new(0xff, 0xf8, 0xee),
             ansi: [
                 Rgb::new(0x1c, 0x19, 0x16),
                 Rgb::new(0xe0, 0x5a, 0x47),
@@ -492,6 +498,18 @@ pub fn parse_theme(
         background,
         cursor,
         selection,
+        selection_text: resolve_special(
+            &label,
+            "colors.selection.text",
+            &file.colors.selection.text,
+            foreground,
+            background,
+            if foreground.contrast(selection) >= background.contrast(selection) {
+                foreground
+            } else {
+                background
+            },
+        )?,
         ansi,
         ui,
     })
@@ -676,7 +694,7 @@ pub fn theme_to_toml(theme: &TermTheme) -> String {
     colors["cursor"] = toml_edit::Item::Table(cursor);
     let mut selection = toml_edit::Table::new();
     selection["background"] = toml_edit::value(color(theme.selection));
-    selection["text"] = toml_edit::value(color(theme.foreground));
+    selection["text"] = toml_edit::value(color(theme.selection_text));
     colors["selection"] = toml_edit::Item::Table(selection);
     let names = [
         "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
@@ -880,9 +898,13 @@ mod tests {
             "{}",
             registry.diagnostics().render()
         );
-        assert_eq!(registry.names().count(), 2);
+        assert_eq!(registry.names().count(), BUNDLED_THEMES.len());
         for name in registry.names() {
             let theme = registry.get(name).unwrap();
+            assert!(
+                theme.selection_text.contrast(theme.selection) >= 4.5,
+                "{name} selection contrast"
+            );
             assert!(
                 theme.ui.text.contrast(theme.ui.background) >= 4.5,
                 "{name} contrast"

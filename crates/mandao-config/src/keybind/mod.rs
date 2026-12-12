@@ -279,21 +279,11 @@ pub fn default_bindings() -> BTreeMap<String, String> {
     [
         ("ctrl+shift+c", "copy"),
         ("ctrl+shift+v", "paste"),
-        ("ctrl+shift+t", "new-tab"),
-        ("ctrl+shift+w", "close-tab"),
-        ("ctrl+tab", "next-tab"),
-        ("ctrl+shift+tab", "previous-tab"),
-        ("ctrl+shift+enter", "split-right"),
-        ("ctrl+shift+o", "split-down"),
-        ("ctrl+shift+x", "close-pane"),
-        ("ctrl+shift+f", "search"),
-        ("ctrl+shift+p", "command-palette"),
         ("ctrl+shift+comma", "reload-config"),
         ("f11", "toggle-fullscreen"),
         ("ctrl+plus", "increase-font-size"),
         ("ctrl+minus", "decrease-font-size"),
         ("ctrl+0", "reset-font-size"),
-        ("ctrl+comma", "open-settings"),
         ("ctrl+shift+q", "quit"),
     ]
     .into_iter()

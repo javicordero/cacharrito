@@ -1,21 +1,7 @@
-//! Render targets shared between the session's emulator and the view.
-//!
-//! `mandao-core`'s `TerminalSession` owns its emulator and drives it through the
-//! `Emulator` contract, but does not expose the screen itself. The UI therefore attaches
-//! `RenderEmulator`: it wraps the real `VtEmulator` and, whenever damage is taken, calls the
-//! engine's damage-guided `render` straight into a shared `ViewBuffer`. The view then paints
-//! that buffer, so only damaged rows are ever copied out of the grid instead of the whole
-//! viewport per frame.
-//!
-//! `OwnedScreen` stays for reproducible scenes, which build a screen without a session.
+//! The UI owns one row buffer. PTY readers only wake the session; polling and
+//! rendering both happen on the UI thread, so the buffer needs no lock.
 
-use std::sync::{Arc, Mutex, MutexGuard};
-
-use mandao_core::vt::VtEmulator;
-use mandao_core::{
-    CellView, CoreConfig, CursorView, Emulator, FrameDamage, ParseBudget, ParseOutcome, ScreenView,
-    TermModes, TermSize, ViewBuffer,
-};
+use mandao_core::{CellView, CursorView, Emulator, FrameDamage, ScreenView, TermSize, ViewBuffer};
 
 /// A `ScreenView` that owns its cells, safe to keep in app state.
 ///
@@ -61,105 +47,77 @@ impl OwnedScreen {
     }
 }
 
-/// Rendered rows and cursor, shared between the session's emulator and the view.
+/// Visible rows and overlay metadata of the focused terminal.
 #[derive(Debug, Default)]
 pub struct RenderTarget {
     pub buffer: ViewBuffer,
+    pub offset: usize,
+    pub selection: Option<mandao_core::SelectionRange>,
     pub cursor: CursorView,
 }
 
-/// Render target shared between the emulator adapter and the view.
-pub type SharedRender = Arc<Mutex<RenderTarget>>;
+impl RenderTarget {
+    pub fn update(&mut self, engine: &dyn Emulator, damage: &FrameDamage) {
+        if damage.full || !damage.rows.is_empty() {
+            engine.render(&mut self.buffer, damage);
+        }
+        self.cursor = engine.cursor();
+        self.offset = engine.scroll_position().offset();
+        self.selection = engine.selection();
+    }
 
-/// Lock a shared render target without panicking on a poisoned mutex.
-pub fn lock(shared: &SharedRender) -> MutexGuard<'_, RenderTarget> {
-    shared
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-/// The terminal emulator the session drives, rendering damage into a shared buffer.
-pub struct RenderEmulator {
-    inner: VtEmulator,
-    shared: SharedRender,
-}
-
-impl RenderEmulator {
-    pub fn new(size: TermSize, config: &CoreConfig, shared: SharedRender) -> Self {
-        let emulator = Self {
-            inner: VtEmulator::from_config(size.normalised(), config),
-            shared,
+    /// Translate the engine's inclusive grid endpoints to a visible half-open range.
+    pub fn selected_columns(&self, row: usize) -> std::ops::Range<usize> {
+        let Some(range) = self.selection else {
+            return 0..0;
         };
-        emulator.publish(&FrameDamage::whole());
-        emulator
-    }
-
-    /// Apply `damage` to the shared buffer with the engine's row fast path.
-    fn publish(&self, damage: &FrameDamage) {
-        if damage.is_empty() {
-            return;
+        let line = row as i32 - self.offset as i32;
+        if line < range.start.line || line > range.end.line {
+            return 0..0;
         }
-        let mut target = lock(&self.shared);
-        self.inner.render(&mut target.buffer, damage);
-        if damage.full || damage.cursor {
-            // The cursor is not part of `ViewBuffer`; the engine accessor reads
-            // it in O(1) without materializing the grid.
-            target.cursor = self.inner.cursor();
+        let cols = usize::from(self.buffer.size().cols);
+        let mut left = if range.block || line == range.start.line {
+            range.start.col
+        } else {
+            0
+        };
+        let mut right = if range.block || line == range.end.line {
+            range.end.col.saturating_add(1).min(cols)
+        } else {
+            cols
+        };
+        if left > 0 && self.buffer.cell(row, left).is_some_and(|c| c.width == 0) {
+            left -= 1;
         }
-    }
-}
-
-impl Emulator for RenderEmulator {
-    fn advance(&mut self, bytes: &[u8], budget: ParseBudget) -> ParseOutcome {
-        self.inner.advance(bytes, budget)
-    }
-
-    fn resize(&mut self, size: TermSize) {
-        // `TerminalSession` takes the damage right after resizing, which publishes the
-        // full repaint this adapter needs.
-        self.inner.resize(size);
-    }
-
-    fn take_damage(&mut self) -> FrameDamage {
-        let damage = self.inner.take_damage();
-        self.publish(&damage);
-        damage
-    }
-
-    fn view(&self) -> ScreenView<'_> {
-        self.inner.view()
-    }
-
-    fn modes(&self) -> TermModes {
-        self.inner.modes()
-    }
-
-    fn take_events(&mut self) -> Vec<mandao_core::EngineEvent> {
-        self.inner.take_events()
-    }
-
-    fn poll_timers(&mut self) -> bool {
-        self.inner.poll_timers()
-    }
-
-    fn next_deadline(&self) -> Option<std::time::Instant> {
-        self.inner.next_deadline()
+        if right > 0
+            && right < cols
+            && self
+                .buffer
+                .cell(row, right - 1)
+                .is_some_and(|c| c.width == 2)
+        {
+            right += 1;
+        }
+        left..right
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mandao_core::ParseBudget;
+    use mandao_core::{CoreConfig, ParseBudget, vt::VtEmulator};
 
-    fn target() -> (RenderEmulator, SharedRender) {
-        let shared: SharedRender = Arc::new(Mutex::new(RenderTarget::default()));
-        let emulator = RenderEmulator::new(
-            TermSize::new(20, 5),
-            &CoreConfig::default(),
-            Arc::clone(&shared),
-        );
-        (emulator, shared)
+    fn target() -> (VtEmulator, RenderTarget) {
+        let mut engine = VtEmulator::from_config(TermSize::new(20, 5), &CoreConfig::default());
+        let mut target = RenderTarget::default();
+        publish(&mut engine, &mut target);
+        (engine, target)
+    }
+
+    fn publish(engine: &mut VtEmulator, target: &mut RenderTarget) -> FrameDamage {
+        let damage = engine.take_damage();
+        target.update(engine, &damage);
+        damage
     }
 
     fn row_text(buffer: &ViewBuffer, row: usize) -> String {
@@ -177,17 +135,15 @@ mod tests {
 
     #[test]
     fn renders_damaged_rows_only() {
-        let (mut emulator, shared) = target();
-        let _ = emulator.take_damage();
+        let (mut emulator, mut target) = target();
 
-        let untouched = lock(&shared).buffer.row(1).expect("blank row").generation;
+        let untouched = target.buffer.row(1).expect("blank row").generation;
 
         emulator.advance(b"hello", ParseBudget::default());
-        let damage = emulator.take_damage();
+        let damage = publish(&mut emulator, &mut target);
         assert!(!damage.full);
         assert!(damage.rows.iter().any(|row| row.row == 0));
 
-        let target = lock(&shared);
         assert_eq!(row_text(&target.buffer, 0), "hello");
         assert_eq!(
             target.buffer.row(1).expect("blank row").generation,
@@ -197,29 +153,39 @@ mod tests {
     }
 
     #[test]
+    fn visible_damage_can_coexist_with_a_pending_sync_deadline() {
+        let (mut emulator, mut target) = target();
+        emulator.advance(b"a\x1b[?2026hb", ParseBudget::default());
+        assert!(!publish(&mut emulator, &mut target).is_empty());
+        assert_eq!(row_text(&target.buffer, 0), "a");
+        assert!(emulator.next_deadline().is_some());
+
+        emulator.advance(b"\x1b[?2026l", ParseBudget::default());
+        let _ = publish(&mut emulator, &mut target);
+        assert_eq!(row_text(&target.buffer, 0), "ab");
+        assert_eq!(emulator.next_deadline(), None);
+    }
+
+    #[test]
     fn cursor_follows_the_engine() {
-        let (mut emulator, shared) = target();
-        let _ = emulator.take_damage();
+        let (mut emulator, mut target) = target();
 
         emulator.advance(b"[3;7H", ParseBudget::default());
-        let damage = emulator.take_damage();
+        let damage = publish(&mut emulator, &mut target);
         assert!(damage.cursor);
 
-        let target = lock(&shared);
         assert_eq!(target.cursor.row, 2);
         assert_eq!(target.cursor.col, 6);
     }
 
     #[test]
     fn resize_publishes_the_full_repaint() {
-        let (mut emulator, shared) = target();
-        let _ = emulator.take_damage();
+        let (mut emulator, mut target) = target();
 
         emulator.resize(TermSize::new(10, 3));
-        let damage = emulator.take_damage();
+        let damage = publish(&mut emulator, &mut target);
         assert!(damage.full);
 
-        let target = lock(&shared);
         assert_eq!(target.buffer.size(), TermSize::new(10, 3));
         assert_eq!(target.buffer.row_count(), 3);
     }

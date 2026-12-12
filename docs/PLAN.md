@@ -4,6 +4,14 @@
 - **Architecture:** `docs/ARCHITECTURE.md` (decisions D1-D18, risks H1-H5, open questions Q1-Q6)
 - **Target:** Arch Linux + KDE Plasma 6 + Wayland · **Dev/test hosts:** Windows 11 (MSVC) and WSL2 Arch
 
+## Current scope · 2026-12-12
+
+The first release targets one quiet terminal surface: shell input, accurate
+VT output, selection, clipboard, history, resizing, low idle cost and readable
+text. Completion and suggestions are shell responsibilities. The older M7,
+M9, M10, advanced search and multi-pane acceptance items below are deferred
+design notes, not release gates. Existing explicit tab bindings remain compatible.
+
 ## 1. Rules for every worker
 
 1. **One owner per path.** A worker edits only its milestone's paths; touching another milestone's

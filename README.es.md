@@ -15,8 +15,7 @@ KDE Plasma 6 + Wayland; Windows 11 + WSL2 Arch es el entorno de desarrollo.
 > hecho) y compila en Windows MSVC. El núcleo VT, la capa PTY/sesiones y la configuración están
 > implementados (M1-M4, M8; suites de aceptación de M2/M3 aún pendientes); la interfaz Rune
 > dibuja una superficie de terminal sobre un PTY real, con escenas reproducibles para capturas
-> headless (M5). Pestañas/divisiones, ajustes, menús y el resto de la interfaz siguen
-> pendientes.
+> headless (M5). Por defecto se muestra una sola terminal.
 
 | Área | Estado |
 |---|---|
@@ -32,26 +31,20 @@ KDE Plasma 6 + Wayland; Windows 11 + WSL2 Arch es el entorno de desarrollo.
 
 - Q1: confirmación final de la revisión de Rune y su conjunto de forks (el workspace fija `037b027`).
 - La licencia del proyecto es **Q2** (TBD; se recomienda MIT).
-- Implementación restante: suites de aceptación de M2/M3, el resto de M6 (portapapeles, selección, búsqueda en la interfaz), M7 (pestañas/divisiones), M9 (ajustes) y M10 (menú/enlaces), más la puerta de release de M12.
+- Pendiente: pruebas de aceptación de entrada y OSC, compatibilidad de uso diario y validación del rendimiento.
 - Validación en la máquina real Arch Linux + KDE Plasma + Wayland (WSLg no es suficiente).
 - Datos de benchmark de la máquina objetivo; la línea base de los hosts de desarrollo no es una medición del producto.
 
-## Qué pretende ser Mandao
+## Una terminal sencilla
 
-- Una terminal que sustituya a Kitty en el trabajo diario: primero corrección VT, después latencia y después funcionalidades.
-- Un proceso Rust nativo cuya interfaz completa (ventana, texto, pestañas, ajustes) dibuja Rune.
-- Una interfaz bilingüe (inglés por defecto, español disponible) con la identidad «Ember & Ink».
-- Segura ante salida no confiable: lecturas OSC 52 denegadas, enlaces que nunca se abren solos y cargas con límite.
-
-### Previsto para la v1
-
-Núcleo VT y PTY; sesiones, pestañas y divisiones; scrollback; selección y portapapeles;
-búsqueda; soporte básico del teclado Kitty; modos de ratón, foco y pegado; OSC 7/8/52/133;
-configuración TOML con temas y recarga en caliente; interfaz en inglés/español; página básica
-de ajustes; menú contextual; entrada de escritorio, icono y terminfo; scripts de instalación y
-PKGBUILD.
+Una sola superficie con el fondo gris carbón y el acento verde del proyecto.
+Arrastra para seleccionar, copia con Ctrl+Mayús+C, pega con Ctrl+Mayús+V y
+recorre el historial con la rueda o Mayús+RePág / Mayús+AvPág. Al escribir
+vuelves al prompt. Mandao usa tu shell habitual para el [autocompletado y el historial](docs/USAGE.md#daily-use).
 
 ### Fuera de la v1
+
+Barras de pestañas, divisiones, editor de ajustes, paleta de comandos, buscador y menús contextuales.
 
 Daemon de sesiones con attach/detach; bloques de comandos; bidi/RTL; gráficos sixel o Kitty;
 plugins; multi-ventana; Windows como plataforma de producto; resurrección de procesos.

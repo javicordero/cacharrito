@@ -1,27 +1,27 @@
 //! Application state and the Rune hooks that drive one terminal session.
 //!
-//! `setup` opens the session/PTY, attaches the rendering emulator and starts the wake
+//! `setup` opens the session/PTY, starts the wake
 //! bridge and hot reload; `poll` drains the PTY only when something woke it, pumps config
 //! reloads and core events, and reports whether anything visible changed; `on_key`
 //! resolves configured chords before encoding keys into the focused pane; `view` paints
-//! the shared row buffer.
+//! the visible row buffer.
 
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use mandao_config::keybind::{Action, Chord};
-use mandao_config::watch::{ReloadEvent, WatchSettings};
+use mandao_config::watch::{ReloadEvent, ReloadWatch, WatchSettings};
 use mandao_config::{
     ConfigLoader, ConfigPaths, Language, Loaded, MandaoConfig, TermTheme, ThemeMode, ThemeRegistry,
 };
 use mandao_core::session::{PaneState, SessionManager};
 use mandao_core::{
-    ClipboardTarget, CoreConfig, CursorView, FrameDamage, PaneId, PasteInput, TabId, TermEvent,
-    TermSize, UiInput, ViewBuffer,
+    ClipboardTarget, CoreConfig, CursorView, FrameDamage, GridPoint, PaneId, PasteInput,
+    ScrollCommand, SelectionCommand, SelectionKind, SelectionSide, TabId, TermEvent, TermSize,
+    UiInput, ViewBuffer,
 };
 use rune::{Cx, El, KeyEvent, Tx, Waker, memo};
 
@@ -29,17 +29,12 @@ use crate::i18n::Messages;
 
 use super::appearance::Appearance;
 use super::keys;
-use super::reload::ReloadWatch;
-use super::screen::{self, OwnedScreen, SharedRender};
+use super::screen::{OwnedScreen, RenderTarget};
 use super::terminal::{self, Metrics, RuneTerminalSurface, TerminalSurface};
 use super::wake;
 
 /// Half period of the block-cursor blink, in seconds.
 const CURSOR_BLINK_SECONDS: f64 = 0.53;
-
-/// Follow-up delay after output that changed no grid row: the engine may be holding a
-/// synchronized update whose timeout is not a PTY wake.
-const ENGINE_TIMER_RETRY: Duration = Duration::from_millis(200);
 
 /// Lifecycle of the terminal shown by the window.
 #[derive(Clone, Debug, Default)]
@@ -62,23 +57,22 @@ pub struct Mandao {
     messages: Messages,
     bindings: BTreeMap<Chord, Action>,
     paths: Option<ConfigPaths>,
+    watch_sources: Vec<PathBuf>,
     session: Option<SessionManager>,
-    /// One render target per pane; the view paints the focused pane's.
-    renders: BTreeMap<PaneId, SharedRender>,
-    /// Screen of a reproducible scene, used instead of a session.
-    scene_render: Option<SharedRender>,
+    /// The one visible viewport; refilled on focus changes.
+    target: RenderTarget,
     focused: Option<PaneId>,
     tab: Option<TabId>,
     title: String,
     cwd: Option<PathBuf>,
     /// Last text a pane offered as the X11 primary selection.
     primary_selection: String,
-    cursor: CursorView,
     applied_size: TermSize,
     /// Grid size computed by the last view, applied by the next poll (views only get `&S`).
     requested_size: Cell<TermSize>,
     reduced_motion: Cell<bool>,
     blink_on: bool,
+    wheel_remainder: f32,
     status: Status,
     scene: Option<&'static str>,
     bridge: Option<wake::WakeBridge>,
@@ -114,19 +108,19 @@ impl Mandao {
             messages,
             bindings,
             paths: Some(paths),
+            watch_sources: loaded.sources,
             session: None,
-            renders: BTreeMap::new(),
-            scene_render: None,
+            target: RenderTarget::default(),
             focused: None,
             tab: None,
             title: String::from("Mandao"),
             cwd: None,
             primary_selection: String::new(),
-            cursor: CursorView::default(),
             applied_size: TermSize::default(),
             requested_size: Cell::new(TermSize::default()),
             reduced_motion: Cell::new(false),
             blink_on: true,
+            wheel_remainder: 0.0,
             status: Status::NoSession,
             scene: None,
             bridge: None,
@@ -139,30 +133,29 @@ impl Mandao {
     pub fn load_scene(&mut self, name: &'static str, screen: OwnedScreen) {
         self.scene = Some(name);
         self.messages = Messages::new(Language::En);
-        self.theme = TermTheme::default();
-        self.appearance = Appearance::from_config(&MandaoConfig::default(), &self.theme);
+        self.config = MandaoConfig::default();
+        self.theme = ThemeRegistry::bundled()
+            .get(&self.config.ui.theme_dark)
+            .cloned()
+            .unwrap_or_default();
+        self.appearance = Appearance::from_config(&self.config, &self.theme);
         self.bindings.clear();
         let mut buffer = ViewBuffer::with_size(screen.size.normalised());
         buffer.update_from_view(&screen.view(), &FrameDamage::whole());
-        self.scene_render = Some(Arc::new(Mutex::new(screen::RenderTarget {
+        self.target = RenderTarget {
             buffer,
             cursor: screen.cursor,
-        })));
-        self.cursor = screen.cursor;
+            ..Default::default()
+        };
         self.status = Status::Running;
         self.blink_on = true;
     }
 
     fn padding(&self) -> (f32, f32) {
-        if self.scene.is_some() {
-            // Scenes pin geometry to the defaults so captures do not depend on user config.
-            (8.0, 8.0)
-        } else {
-            (
-                self.config.window.padding_x as f32,
-                self.config.window.padding_y as f32,
-            )
-        }
+        (
+            self.config.window.padding_x as f32,
+            self.config.window.padding_y as f32,
+        )
     }
 
     fn grid_size(&self, width: f32, height: f32, metrics: Metrics) -> TermSize {
@@ -211,52 +204,18 @@ impl Mandao {
         })
     }
 
-    /// The buffer the view paints: the scene's, or the focused pane's.
-    fn current_render(&self) -> Option<&SharedRender> {
-        self.scene_render
-            .as_ref()
-            .or_else(|| self.focused.and_then(|pane| self.renders.get(&pane)))
-    }
-
-    /// Attach a rendering emulator to `pane` unless it already has one.
-    ///
-    /// A free function over the fields so the session and the render map borrow separately.
-    fn attach_pane(
-        renders: &mut BTreeMap<PaneId, SharedRender>,
-        session: &mut SessionManager,
-        pane: PaneId,
-        fallback: TermSize,
-    ) {
-        if renders.contains_key(&pane) {
-            return;
-        }
-        let size = session
-            .pane(pane)
-            .map(|pane| pane.size)
-            .unwrap_or(fallback)
-            .normalised();
-        let config = session.config().clone();
-        let shared: SharedRender = Arc::new(Mutex::new(screen::RenderTarget::default()));
-        let emulator = screen::RenderEmulator::new(size, &config, Arc::clone(&shared));
-        if let Some(target) = session.pane_mut(pane) {
-            target.terminal.attach_emulator(Box::new(emulator));
-        }
-        renders.insert(pane, shared);
-    }
-
-    /// Copy the engine's damage into the cached cursor state; true when pixels changed.
     fn absorb_damage(&mut self, damage: FrameDamage) -> bool {
-        // Copy the cursor out in a short borrow instead of cloning the Arc every poll.
-        let Some(cursor) = self
-            .current_render()
-            .map(|shared| screen::lock(shared).cursor)
+        if damage.is_empty() {
+            return false;
+        }
+        let Some(engine) = self
+            .focused
+            .and_then(|id| self.session.as_ref()?.pane(id)?.terminal.emulator())
         else {
             return false;
         };
-        let cursor_changed = self.cursor != cursor;
-        self.cursor = cursor;
-        let rows_changed = damage.full || !damage.rows.is_empty();
-        rows_changed || cursor_changed || damage.cursor || damage.selection
+        self.target.update(engine, &damage);
+        true
     }
 
     /// Apply a reloaded configuration to the live app.
@@ -269,6 +228,9 @@ impl Mandao {
         self.theme = theme;
         self.config = config;
         self.paths = Some(paths);
+        if self.reload.is_none() {
+            self.watch_sources = loaded.sources;
+        }
         true
     }
 
@@ -280,19 +242,21 @@ impl Mandao {
         let (Some(paths), Some(waker)) = (self.paths.clone(), self.waker.clone()) else {
             return;
         };
-        self.reload = ReloadWatch::start(paths, waker, WatchSettings::default());
+        self.reload = ReloadWatch::start(
+            paths,
+            std::mem::take(&mut self.watch_sources),
+            None,
+            WatchSettings::default(),
+            move || waker(),
+        )
+        .map_err(|error| eprintln!("mandao: cannot watch configuration: {error}"))
+        .ok();
     }
 
     /// Apply settled reloads delivered by the watcher thread.
     fn pump_reload(&mut self) -> bool {
-        let mut events = Vec::new();
-        if let Some(reload) = &self.reload {
-            while let Some(event) = reload.try_recv() {
-                events.push(event);
-            }
-        }
         let mut changed = false;
-        for event in events {
+        while let Some(event) = self.reload.as_ref().and_then(ReloadWatch::try_recv) {
             match event {
                 ReloadEvent::Applied(loaded) => changed |= self.apply_loaded(*loaded),
                 ReloadEvent::Rejected { diagnostics } => {
@@ -327,8 +291,8 @@ impl Mandao {
                 self.title = target.terminal.title().to_owned();
                 self.cwd = target.terminal.cwd().cloned();
             }
-            let fallback = self.applied_size;
-            Self::attach_pane(&mut self.renders, session, pane, fallback);
+            self.wheel_remainder = 0.0;
+            self.absorb_damage(FrameDamage::whole());
         }
         true
     }
@@ -363,21 +327,21 @@ impl Mandao {
                             tx.read_clipboard(|state: &mut Mandao, content, tx| {
                                 let text = content.text().to_owned();
                                 if !text.is_empty() {
-                                    state.paste(&text, tx);
+                                    state.paste(text, tx);
                                 }
                             })
                         }
                         ClipboardTarget::Primary | ClipboardTarget::Selection => {
                             tx.read_primary_selection(|state: &mut Mandao, text, tx| {
                                 if let Some(text) = text.filter(|text| !text.is_empty()) {
-                                    state.paste(&text, tx);
+                                    state.paste(text, tx);
                                 }
                             });
                         }
                     }
                 }
             }
-            TermEvent::CursorShape(shape) if focused => self.cursor.shape = shape,
+            TermEvent::CursorShape(shape) if focused => self.target.cursor.shape = shape,
             // Bell, hyperlink and prompt marks have no visible UI yet.
             _ => {}
         }
@@ -412,133 +376,127 @@ impl Mandao {
         true
     }
 
-    fn paste(&mut self, text: &str, tx: &mut Tx) {
-        if self.send(UiInput::Paste(PasteInput {
-            text: text.to_owned(),
-        })) {
+    fn paste(&mut self, text: String, tx: &mut Tx) {
+        self.follow_prompt();
+        if self.send(UiInput::Paste(PasteInput { text })) {
             tx.request_poll();
         }
     }
 
-    /// Visible screen as text, for the copy action.
-    fn visible_text(&self) -> String {
-        let Some(shared) = self.current_render().cloned() else {
-            return String::new();
+    fn focused_terminal(&mut self) -> Option<&mut mandao_core::session::TerminalSession> {
+        Some(&mut self.session.as_mut()?.pane_mut(self.focused?)?.terminal)
+    }
+
+    fn scroll(&mut self, command: ScrollCommand) -> bool {
+        let Some(terminal) = self.focused_terminal() else {
+            return false;
         };
-        let target = screen::lock(&shared);
-        let mut lines = Vec::new();
-        for row in target.buffer.rows() {
-            let mut line = String::new();
-            for cell in row.cells {
-                if cell.width == 0 {
-                    continue;
-                }
-                if cell.attrs.hidden() {
-                    line.push(' ');
-                    continue;
-                }
-                if cell.ch.is_control() {
-                    line.push(' ');
-                } else {
-                    line.push(cell.ch);
-                }
-                line.extend(&cell.extras[..usize::from(cell.extras_len)]);
-            }
-            lines.push(line.trim_end().to_owned());
+        let damage = terminal.scroll(command);
+        !damage.is_empty() && self.absorb_damage(damage)
+    }
+
+    fn wheel(&mut self, dy: f32) -> bool {
+        let height = self.metrics().line_h;
+        self.wheel_remainder += dy;
+        let delta = (self.wheel_remainder / height).trunc() as i32;
+        self.wheel_remainder -= delta as f32 * height;
+        delta != 0 && self.scroll(ScrollCommand::Delta(delta))
+    }
+
+    fn select(&mut self, command: SelectionCommand) {
+        if let Some(terminal) = self.focused_terminal() {
+            self.target.selection = terminal.apply_selection(command);
         }
-        while lines.last().is_some_and(String::is_empty) {
-            lines.pop();
+    }
+
+    fn drag(&mut self, drag: &rune::Drag) {
+        if drag.cancelled() {
+            self.select(SelectionCommand::Clear);
+            return;
         }
-        lines.join("\n")
+        let (px, py) = self.padding();
+        let metrics = self.metrics();
+        let (point, side) = hit_cell(
+            drag.x - px,
+            drag.y - py,
+            metrics,
+            self.target.buffer.size(),
+            self.target.offset,
+        );
+        self.select(match drag.phase {
+            rune::Phase::Down => SelectionCommand::Start {
+                anchor: point,
+                side,
+                kind: SelectionKind::Simple,
+            },
+            rune::Phase::Move | rune::Phase::Up => SelectionCommand::Update { point, side },
+        });
+    }
+
+    /// Input follows the live prompt; browsing and copying leave history in place.
+    fn follow_prompt(&mut self) -> bool {
+        let offset = self.target.offset;
+        let selected = self.target.selection.is_some();
+        if selected {
+            self.select(SelectionCommand::Clear);
+        }
+        self.wheel_remainder = 0.0;
+        let moved = offset != 0 && self.scroll(ScrollCommand::Bottom);
+        moved || selected
     }
 
     fn action_new_tab(&mut self, tx: &mut Tx) -> bool {
-        let Some(mut session) = self.session.take() else {
+        let Some(session) = self.session.as_mut() else {
             return false;
         };
-        let size = if self.applied_size.cols == 0 {
-            TermSize::new(80, 24)
-        } else {
-            self.applied_size.normalised()
-        };
-        let opened = session.open_tab(size);
-        let done = match opened {
-            Ok(tab) => {
-                self.tab = Some(tab);
-                if let Some(pane) = session.focused_pane() {
-                    self.focused = Some(pane);
-                    Self::attach_pane(&mut self.renders, &mut session, pane, size);
-                }
-                tx.request_poll();
-                true
-            }
-            Err(error) => {
-                eprintln!("mandao: cannot open a tab: {error}");
-                false
-            }
-        };
-        self.session = Some(session);
-        done
+        if let Err(error) = session.open_tab(self.applied_size.normalised()) {
+            eprintln!("mandao: cannot open a tab: {error}");
+            return false;
+        }
+        self.focus_changed(tx)
     }
 
     fn action_close_tab(&mut self, tx: &mut Tx) -> bool {
-        let Some(mut session) = self.session.take() else {
+        let (Some(session), Some(tab)) = (self.session.as_mut(), self.tab) else {
             return false;
         };
-        let Some(tab) = self.tab.or(session.layout().focused_tab) else {
-            self.session = Some(session);
+        if !session.close_tab(tab) {
             return false;
-        };
-        let closed = session.close_tab(tab);
-        if closed {
-            self.renders.retain(|pane, _| session.pane(*pane).is_some());
-            self.tab = session.layout().focused_tab;
-            self.focused = session.focused_pane();
-            if let Some(pane) = self.focused {
-                let fallback = self.applied_size;
-                Self::attach_pane(&mut self.renders, &mut session, pane, fallback);
-            }
-            if session.tab_count() == 0 {
-                tx.quit();
-            } else {
-                tx.request_poll();
-            }
         }
-        self.session = Some(session);
-        closed
+        if session.tab_count() == 0 {
+            tx.quit();
+            return true;
+        }
+        self.focus_changed(tx)
     }
 
     fn action_cycle_tab(&mut self, delta: isize, tx: &mut Tx) -> bool {
-        let Some(mut session) = self.session.take() else {
+        let Some(session) = self.session.as_mut() else {
             return false;
         };
-        let (ids, current) = {
-            let layout = session.layout();
-            let ids: Vec<TabId> = layout.tabs.iter().map(|tab| tab.id).collect();
-            let current = layout
-                .focused_tab
-                .and_then(|id| ids.iter().position(|candidate| *candidate == id))
-                .unwrap_or(0);
-            (ids, current)
-        };
-        if ids.len() < 2 {
-            self.session = Some(session);
+        let layout = session.layout();
+        let count = layout.tabs.len();
+        if count < 2 {
             return false;
         }
-        let next = (current as isize + delta).rem_euclid(ids.len() as isize) as usize;
-        let id = ids[next];
-        let focused = session.focus_tab(id);
-        if focused {
-            self.tab = Some(id);
-            self.focused = session.focused_pane();
-            if let Some(pane) = self.focused {
-                let fallback = self.applied_size;
-                Self::attach_pane(&mut self.renders, &mut session, pane, fallback);
-            }
-            tx.request_poll();
+        let current = layout
+            .tabs
+            .iter()
+            .position(|tab| Some(tab.id) == layout.focused_tab)
+            .unwrap_or(0);
+        let next = (current as isize + delta).rem_euclid(count as isize) as usize;
+        let id = layout.tabs[next].id;
+        session.focus_tab(id) && self.focus_changed(tx)
+    }
+
+    fn focus_changed(&mut self, tx: &mut Tx) -> bool {
+        if !self.sync_focus() {
+            return false;
         }
-        self.session = Some(session);
-        focused
+        self.status = Status::Running;
+        self.refresh_window_title(tx);
+        tx.request_poll();
+        true
     }
 
     fn action_reload_config(&mut self, tx: &mut Tx) -> bool {
@@ -583,18 +541,20 @@ impl Mandao {
     fn run_action(&mut self, action: Action, tx: &mut Tx) -> bool {
         match action {
             Action::Copy => {
-                let text = self.visible_text();
-                if text.is_empty() {
-                    return false;
+                if let Some(text) = self
+                    .focused_terminal()
+                    .and_then(|term| term.selection_text())
+                    && !text.is_empty()
+                {
+                    tx.copy(text);
                 }
-                tx.copy(text);
-                true
+                false
             }
             Action::Paste => {
                 tx.read_clipboard(|state: &mut Mandao, content, tx| {
                     let text = content.text().to_owned();
                     if !text.is_empty() {
-                        state.paste(&text, tx);
+                        state.paste(text, tx);
                     }
                 });
                 true
@@ -671,7 +631,6 @@ pub fn setup(state: &mut Mandao, waker: Waker) {
         state.session = Some(sessions);
         return;
     };
-    Mandao::attach_pane(&mut state.renders, &mut sessions, pane, size);
     state.focused = Some(pane);
 
     state.applied_size = size;
@@ -680,6 +639,7 @@ pub fn setup(state: &mut Mandao, waker: Waker) {
     state.waker = Some(waker);
     state.start_reload();
     state.session = Some(sessions);
+    state.absorb_damage(FrameDamage::whole());
 }
 
 /// Per-frame drain. Returns true only when something visible changed.
@@ -709,18 +669,20 @@ pub fn poll(state: &mut Mandao, t: f64, tx: &mut Tx) -> bool {
         .as_ref()
         .map(|session| session.config().parse_budget())
         .unwrap_or_default();
-    let had_wake = state.session.as_ref().is_some_and(SessionManager::has_wake);
     let damage = state
         .session
         .as_mut()
         .and_then(|session| session.poll_if_needed(budget));
     if let Some(damage) = damage {
-        // Output that changed no row may be a synchronized update: its timeout is an
-        // engine timer, not a PTY wake, so ask for one follow-up frame.
-        if had_wake && damage.is_empty() {
-            tx.wake_after(ENGINE_TIMER_RETRY);
-        }
         changed |= state.absorb_damage(damage);
+    }
+    // A synchronized update can start after visible output in the same PTY batch.
+    if let Some(deadline) = state
+        .session
+        .as_ref()
+        .and_then(SessionManager::next_deadline)
+    {
+        tx.wake_after(deadline.saturating_duration_since(std::time::Instant::now()));
     }
     if state.session.as_ref().is_some_and(SessionManager::has_wake) {
         // Leftover bytes or a queued resize: one more round in this frame.
@@ -749,12 +711,16 @@ pub fn poll(state: &mut Mandao, t: f64, tx: &mut Tx) -> bool {
     if let Some(code) = exit
         && !matches!(state.status, Status::Exited(_))
     {
+        if state.session.as_ref().is_some_and(|s| s.pane_count() == 1) {
+            tx.quit();
+        }
         state.status = Status::Exited(code);
         changed = true;
     }
 
-    let blinking = matches!(state.status, Status::Running)
-        && state.cursor.visible
+    let blinking = tx.window_visible()
+        && matches!(state.status, Status::Running)
+        && state.target.cursor.visible
         && !state.reduced_motion.get();
     if blinking {
         let on = blink_on_at(t);
@@ -787,11 +753,25 @@ pub fn on_key(state: &mut Mandao, event: &KeyEvent, tx: &mut Tx) -> bool {
         }
         return true;
     }
+    if event.mods == rune::Mods::SHIFT {
+        let command = match event.key {
+            rune::Key::PageUp => Some(ScrollCommand::PageUp),
+            rune::Key::PageDown => Some(ScrollCommand::PageDown),
+            _ => None,
+        };
+        if let Some(command) = command {
+            if !state.scroll(command) {
+                tx.live_only();
+            }
+            return true;
+        }
+    }
     let Some(input) = keys::key_input(event) else {
         return false;
     };
+    let moved = state.follow_prompt();
     let handled = state.send(UiInput::Key(input));
-    if handled {
+    if handled && !moved {
         // The echo returns through the PTY wake; this event changes nothing the view reads.
         tx.live_only();
     }
@@ -813,11 +793,7 @@ pub fn view(state: &Mandao, cx: &mut Cx<Mandao>) -> El {
         .w_full()
         .h_full()
         .fill(state.appearance.background);
-    let Some(shared) = state.current_render() else {
-        let detail = state.detail();
-        return root.child(state.empty_state(detail.as_deref()));
-    };
-    let target = screen::lock(shared);
+    let target = &state.target;
     if target.buffer.row_count() == 0 {
         let detail = state.detail();
         return root.child(state.empty_state(detail.as_deref()));
@@ -825,16 +801,49 @@ pub fn view(state: &Mandao, cx: &mut Cx<Mandao>) -> El {
 
     let (pad_x, pad_y) = state.padding();
     root.child(
-        RuneTerminalSurface
+        RuneTerminalSurface(state.focused)
             .view(
-                &target.buffer,
-                target.cursor,
+                target,
                 &state.appearance,
                 metrics,
                 state.cursor_shown(target.cursor, reduced_motion),
             )
             .px(pad_x)
-            .py(pad_y),
+            .py(pad_y)
+            .key("mandao.viewport")
+            .cursor(rune::Cursor::Text)
+            .on_wheel(|s: &mut Mandao, event, tx| {
+                if event.cancelled || !s.wheel(event.dy) {
+                    tx.live_only();
+                }
+                true
+            })
+            .on_drag(|s: &mut Mandao, drag, _| s.drag(drag)),
+    )
+}
+
+/// Pointer positions are in local layout points, while history uses negative lines.
+fn hit_cell(
+    x: f32,
+    y: f32,
+    metrics: Metrics,
+    size: TermSize,
+    offset: usize,
+) -> (GridPoint, SelectionSide) {
+    let x = x.max(0.0) / metrics.cell_w;
+    let col = (x as usize).min(usize::from(size.cols.saturating_sub(1)));
+    let row = ((y / metrics.line_h) as usize).min(usize::from(size.rows.saturating_sub(1)));
+    let side = if x < col as f32 + 0.5 {
+        SelectionSide::Left
+    } else {
+        SelectionSide::Right
+    };
+    (
+        GridPoint {
+            line: row as i32 - offset as i32,
+            col,
+        },
+        side,
     )
 }
 
@@ -956,5 +965,73 @@ mod tests {
             app.bindings.get(&"ctrl+shift+k".parse().unwrap()),
             Some(&Action::NewTab)
         );
+    }
+
+    #[test]
+    fn wheel_then_drag_selects_history_without_writing_to_the_shell() {
+        use mandao_core::pty::MockPty;
+        use mandao_core::session::{PaneSpawner, TerminalSession, WakeHandle};
+        struct Fixture(MockPty);
+        impl PaneSpawner for Fixture {
+            fn spawn(
+                &mut self,
+                size: TermSize,
+                _: WakeHandle,
+            ) -> Result<TerminalSession, mandao_core::PtyError> {
+                let mut terminal = TerminalSession::new(Box::new(std::mem::take(&mut self.0)));
+                terminal.attach_emulator(Box::new(mandao_core::vt::VtEmulator::from_config(
+                    size,
+                    &CoreConfig::default(),
+                )));
+                Ok(terminal)
+            }
+        }
+        let (pty, handle) = MockPty::with_output(b"hello world\r\nsecond\r\nthird\r\nfourth");
+        let mut session =
+            SessionManager::with_spawner(CoreConfig::default(), Box::new(Fixture(pty)));
+        let size = TermSize::new(20, 3);
+        session.open_tab(size).unwrap();
+        let mut app = Mandao::new(Loaded::default());
+        app.session = Some(session);
+        app.sync_focus();
+        let damage = app.session.as_mut().unwrap().poll(Default::default());
+        app.absorb_damage(damage);
+        let metrics = app.metrics();
+        let (px, py) = app.padding();
+        let y = py + metrics.line_h * 0.5;
+        let mut rt = rune::Runtime::new(app, view, (480.0, 180.0), rune::Env::new(true, 1.0));
+        rt.on_key = Some(on_key);
+        rt.frame(0.0);
+        rt.wheel_event(rune::WheelEvent::new(0.0, metrics.line_h * 0.6).at(px + 1.0, y));
+        rt.wheel_event(rune::WheelEvent::new(0.0, metrics.line_h * 0.6).at(px + 1.0, y));
+        rt.frame(0.016);
+        assert_eq!(rt.state.target.offset, 1);
+        rt.pointer_down(px + 1.0, y);
+        rt.pointer_move(px + metrics.cell_w * 5.0, y);
+        rt.pointer_up(px + metrics.cell_w * 5.0, y);
+        rt.frame(0.032);
+        assert_eq!(
+            rt.state
+                .focused_terminal()
+                .unwrap()
+                .selection_text()
+                .as_deref(),
+            Some("hello")
+        );
+        assert_eq!(rt.state.target.selected_columns(0), 0..5);
+        assert!(handle.written().is_empty());
+        assert!(!rt.state.target.cursor.visible);
+        for key in [rune::Key::Tab, rune::Key::Right, rune::Key::Up] {
+            rt.key(KeyEvent {
+                key,
+                mods: rune::Mods::NONE,
+            });
+        }
+        rt.frame(0.048);
+        assert_eq!(handle.written(), b"\t\x1b[C\x1b[A");
+        let target = &rt.state.target;
+        assert!(target.selection.is_none());
+        assert_eq!(target.offset, 0);
+        assert!(target.cursor.visible);
     }
 }

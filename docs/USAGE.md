@@ -6,7 +6,8 @@ backed by a real PTY. Commands and behaviours marked *planned* below are not imp
 ## Today
 
 `cargo run -p mandao` opens the Rune window and starts your shell in one pane. Headless
-captures use Rune's tooling: `--list-scenes`, `--snap --scene <name>` and `--headless`.
+captures use Rune tooling in a debug build: `cargo run -p mandao -- --scene terminal-daily --snap target/mandao-daily.png --size 720x290 --scale 1.5`.
+This renders a scripted transcript. Standard release builds omit Rune tooling.
 There is no argument parser of Mandao's own yet, so the planned flags in the table below are
 not available. The desktop entry, icons, terminfo, shell integration and install scripts exist
 in the repository (M11), but the package is unpublished and unvalidated on Arch.
@@ -24,22 +25,14 @@ in the repository (M11), but the package is unpublished and unvalidated on Arch.
 | `mandao --trace-latency=<file>` | Write key-to-present latency as CSV (benchmark instrumentation) | Planned |
 | `mandao --help`, `mandao --version` | Standard help and version | Planned |
 
-## Intended daily use
+## Daily use
 
-The list below is the v1 intent; today only the single pane, keyboard input and the core-side pieces are wired in the UI.
-
-- One window with tabs and split panes; each pane is a real PTY running your shell.
-- Tabs and panes: create, close, switch, reorder, rename, split horizontally/vertically,
-  directional focus and resize.
-- Scrollback, selection (cell/word/line/block), copy/paste, primary selection on Wayland.
-- Search the scrollback (worker-backed, cancellable).
-- Mouse, focus and bracketed-paste modes are forwarded to the running application; the Kitty
-  keyboard protocol is supported when an application enables it.
-- OSC 7 (cwd), OSC 8 (hyperlinks, never auto-opened), OSC 52 (copy-only, reads denied) and
-  OSC 133 (shell integration) are handled by Mandao's OSC router; the UI actions that consume
-  them (opening links, clipboard, prompt marks) are pending.
-- Configuration and themes reload live; on error the last good configuration stays active
-  with a banner.
+- Drag to select text. Ctrl+Shift+C copies only the selection; without one,
+  the clipboard is left alone. Ctrl+Shift+V pastes. Ctrl+C goes to the shell.
+- Scroll with the wheel or Shift+PageUp / Shift+PageDown. Typing or pasting
+  returns to the live prompt. Ctrl+Plus, Ctrl+Minus and Ctrl+0 adjust the font.
+- Mandao uses your existing shell. In Bash, press Tab to complete commands and paths
+  and Up to recall previous commands. Inline suggestions depend on the shell.
 
 ## Configuration and language
 
@@ -66,8 +59,7 @@ launch the app from a terminal with `cargo run -p mandao`.
 ## Pending
 
 - [x] First runnable build (M5): window, terminal surface and PTY.
-- [ ] Mandao's own CLI flags and keybinding/action dispatch.
-- [ ] Tabs, splits, selection, search UI, clipboard, settings and context menu.
+- [x] Drag selection, copy/paste, scrollback and basic shortcuts.
 - [ ] Validate real usage on Arch + KDE Plasma + Wayland.
 - [ ] Write install and usage notes from the real machine.
 - [ ] Screenshots and a demo.

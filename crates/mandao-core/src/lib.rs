@@ -1154,6 +1154,26 @@ pub trait Emulator {
     fn view(&self) -> ScreenView<'_>;
     /// Current terminal modes.
     fn modes(&self) -> TermModes;
+    /// Metadata for a damage-guided render, without copying the grid.
+    fn cursor(&self) -> CursorView {
+        self.view().cursor
+    }
+    fn scroll_position(&self) -> ScrollPosition {
+        ScrollPosition::default()
+    }
+    fn selection(&self) -> Option<SelectionRange> {
+        None
+    }
+
+    /// Move the viewport without sending input to the child.
+    fn scroll(&mut self, _command: ScrollCommand) {}
+    /// Update the engine-owned selection without materializing its text.
+    fn apply_selection(&mut self, _command: SelectionCommand) {}
+    /// Resolve text only when the user requests a copy.
+    fn selection_text(&self) -> Option<String> {
+        None
+    }
+
     /// Drain the events produced since the last call, in stream order.
     ///
     /// Replies the terminal owes the child (DA, DSR, color queries...) arrive

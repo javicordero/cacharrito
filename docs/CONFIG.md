@@ -38,23 +38,22 @@ schema-version = 1
 
 [general]
 include = []                  # optional extra TOML files, loaded in order
-# shell is taken from $SHELL when omitted; a login shell is explicit:
-# shell = "/bin/zsh --login"
+# Leave shell unset to use the platform default.
 working-directory = "inherit"  # inherit | home
 confirm-close = "multiple"     # never | multiple | always
 live-reload = true
 scrollback = 10000            # lines; range 100-100000 (hard max), also byte-capped
 
 [window]
-padding = { x = 8, y = 8 }     # 0-64 px
+padding = { x = 16, y = 12 }     # 0-64 px
 opacity = 1.0                 # 0.0-1.0
 decorations = "system"        # system | client | none
 startup-mode = "windowed"     # windowed | maximized | fullscreen
 
 [font]
 family = "JetBrains Mono"     # preferred default; platform monospace when missing
-size = 11.5                  # 6-72
-line-height = 1.25
+size = 14.0                  # 6-72
+line-height = 1.35
 ligatures = false
 fallback = ["Noto Sans Mono", "Noto Color Emoji"]
 
@@ -62,19 +61,13 @@ fallback = ["Noto Sans Mono", "Noto Color Emoji"]
 language = "auto"            # auto | en | es
 tab-bar = "auto"             # always | auto | never
 theme = "auto"               # auto | theme name | absolute path
-theme-dark = "mandao-ember-dark"
+theme-dark = "mandao-dark"
 theme-light = "mandao-ember-light"
 accent = "auto"              # auto | "#e86a33"
 
 [keybindings]
 "ctrl+shift+c" = "copy"
 "ctrl+shift+v" = "paste"
-"ctrl+shift+t" = "new-tab"
-"ctrl+shift+w" = "close-tab"
-"ctrl+shift+enter" = "split-right"
-"ctrl+shift+alt+enter" = "split-down"
-"ctrl+shift+p" = "command-palette"
-"ctrl+shift+f" = "search"
 "ctrl+shift+comma" = "reload-config"
 ```
 
@@ -132,8 +125,8 @@ white = "#f5ede2"
 
 Missing `[ui]` tokens are derived from background, foreground and accent. Theme resolution:
 user themes > system themes > bundled themes; an absolute path is allowed for experiments.
-`theme = "auto"` follows the XDG portal `color-scheme`; the KDE accent is used for chrome only,
-never to recolor the ANSI palette.
+`theme = "auto"` currently selects the dark theme (`mandao-dark` by default).
+The Ember themes remain available. XDG portal colour-scheme detection is pending.
 
 ## Validation (planned)
 

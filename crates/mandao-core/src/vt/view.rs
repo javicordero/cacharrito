@@ -128,6 +128,7 @@ pub(crate) fn cursor<T: EventListener>(term: &Term<T>, size: TermSize) -> Cursor
     let rows = usize::from(size.rows);
     let cols = usize::from(size.cols).max(1);
     let row = (point.line.0 + grid.display_offset() as i32).max(0) as usize;
+    let in_view = row < rows;
     let row = row.min(rows.saturating_sub(1));
     let col = point.column.0.min(cols - 1);
     let hidden = shape == VteCursorShape::Hidden;
@@ -136,7 +137,7 @@ pub(crate) fn cursor<T: EventListener>(term: &Term<T>, size: TermSize) -> Cursor
         row,
         col,
         shape: cursor_shape(shape),
-        visible: !hidden && mode.contains(TermMode::SHOW_CURSOR),
+        visible: in_view && !hidden && mode.contains(TermMode::SHOW_CURSOR),
     }
 }
 

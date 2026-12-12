@@ -442,6 +442,28 @@ impl Emulator for VtEmulator {
         modes::term_modes(*self.term.mode(), self.mode_tracker.extra())
     }
 
+    fn cursor(&self) -> CursorView {
+        VtEmulator::cursor(self)
+    }
+    fn scroll_position(&self) -> ScrollPosition {
+        VtEmulator::scroll_position(self)
+    }
+    fn selection(&self) -> Option<SelectionRange> {
+        VtEmulator::selection(self)
+    }
+
+    fn scroll(&mut self, command: ScrollCommand) {
+        VtEmulator::scroll(self, command);
+    }
+
+    fn apply_selection(&mut self, command: SelectionCommand) {
+        VtEmulator::apply_selection(self, command);
+    }
+
+    fn selection_text(&self) -> Option<String> {
+        VtEmulator::selection_text(self)
+    }
+
     fn take_events(&mut self) -> Vec<EngineEvent> {
         std::mem::take(&mut *self.events.borrow_mut())
     }

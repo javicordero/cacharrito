@@ -6,16 +6,17 @@
 
 ## 1. Vision
 
-Mandao replaces Kitty as Javier's daily terminal: a native Rust process, a Rune-drawn UI, no
+Mandao targets simple daily terminal use: a native Rust process, a Rune-drawn UI, no
 Electron or web runtime, and no second windowing stack. VT correctness comes first, then latency,
 then features. The core is Rune-free so it is headlessly testable and survives Rune's 0.0.x churn;
 Rune owns window, GPU, text and platform. Output is untrusted (OSC 52 reads denied, links never
-auto-open, payloads capped); the UI is bilingual EN/ES with the "Ember & Ink" identity.
+auto-open, payloads capped). The default dark palette follows the project website.
 
-**v1 scope:** VT core, PTY, sessions/tabs/splits, scrollback, selection/clipboard, search, Kitty
-keyboard basics, mouse/focus/paste, OSC 7/8/52/133, TOML config + themes + hot reload, EN/ES,
-basic Settings page, context menu, desktop entry/icon/terminfo, install scripts and PKGBUILD.
-**Not v1:** session daemon/attach-detach, command blocks, bidi/RTL, sixel/Kitty graphics, plugins,
+**v1 scope:** one visible terminal, VT core, PTY, scrollback, selection, clipboard,
+keyboard and paste, TOML configuration, themes and hot reload. The shell handles
+completion, suggestions and command history. See the scope update in [PLAN.md](PLAN.md).
+**Not v1:** tab bars, splits, settings editor, command palette, search UI, context menus,
+ session daemon/attach-detach, command blocks, bidi/RTL, sixel/Kitty graphics, plugins,
 multi-window, Windows as a product target, process resurrection.
 
 ## 2. Layers
@@ -99,7 +100,7 @@ child process ──master PTY──► reader thread (read 64 KiB)
                                    ▼
                      alacritty_terminal::Term (grid, scrollback, modes)
                                    ▼
-              FrameDamage + TermEvent + ScreenView (damaged rows)
+              FrameDamage + TermEvent → ViewBuffer (damaged rows)
                                    ▼
    mandao ui/terminal ─► Rune commit/layout/paint ─► wgpu ─► Vulkan/Wayland
 ```
@@ -116,8 +117,8 @@ child process ──master PTY──► reader thread (read 64 KiB)
   prompt-mark events. The `OscRouter` scans the stream without rewriting it, keeps
   split-sequence state and caps payloads (1 MiB; 8 MiB for OSC 52/8).
 - **Input:** Rune `WindowEvent` → `ui/` mapping → `KeyInput`/`MouseInput`/`PasteInput`/
-  `FocusInput` → Mandao `InputEncoder` → writer queue. Keyboard is wired; mouse, paste and focus
-  mapping are pending. IME preedit is rendered only; `Commit` is the only text written to the
+  `FocusInput` → Mandao `InputEncoder` → writer queue. Keyboard and paste are wired. Wheel and drag control the local viewport;
+  mouse reporting to applications and focus mapping remain pending. IME preedit is rendered only; `Commit` is the only text written to the
   PTY. Ctrl+C is the byte `0x03`, never a terminal-generated signal.
 
 ## 6. Session model
@@ -141,13 +142,15 @@ panes, applies at most one resize per frame and returns one merged `FrameDamage`
 
 The engine's `TermDamage` becomes `FrameDamage { full, rows: [{ row, left, right }], cursor,
 selection, links }` in viewport coordinates. Resize, alternate-screen switch, theme change and
-scrollback jumps force `full`; cursor-only moves are detected by state comparison. The UI keeps
-a row-buffered `ViewBuffer`: every row carries a generation, a damaged row bumps it, and Rune
-elements are memoized by `(row, generation)`, so untouched rows keep their retained element.
+scrollback jumps force `full`; cursor-only moves are detected by state comparison. The session owns its emulator; polling and rendering
+run on the UI thread. A single UI-owned `ViewBuffer` serves the focused session.
+The UI borrows the engine synchronously after a poll; there is no second emulator
+or render-buffer mutex. Switching focus repaints all rows. Memo versions include
+pane, row generation, appearance, metrics and the selected columns of that row.
 Text rows are Rune `rich` spans, backgrounds are `Shape` rects and the cursor is a separate
 memoized overlay. Rune presents at most 8 damage rects and falls back to a union or a whole
 frame above 60%; logging `PresentedDamage` from `Tx::read_frame_damage` is still pending.
-Tests assert that incremental repaint hashes equal a full repaint.
+Tests exercise row generations, selection across history and visibility of the cursor.
 
 v1 renderer is **Path A**: Rune text rows (`rich`) + `Shape` cell backgrounds, behind a
 `TerminalSurface` trait. **Path B** (`Pixels` + `update_rects` + `positioned_text`) is

@@ -106,7 +106,7 @@ theme-light = "mandao-ember-light"
 ## 2. Themes
 
 - Theme files accept the Alacritty `[colors.primary|cursor|selection|normal|bright]` shape, an optional `[ui]` token table and `mode = "dark" | "light"`. Missing `[ui]` tokens are derived from background, foreground and accent, so Alacritty themes work unchanged.
-- Resolution: absolute path > user > system > bundled. Two Mandao themes (Ember Dark/Light) plus an Alacritty example ship today; expanding the curated set, validating contrast (UI text ≥ 4.5:1) and `mandao --check-theme <file>` are pending.
+- Resolution: absolute path > user > system > bundled. Three Mandao themes (Mandao Dark and Ember Dark/Light) plus an Alacritty example ship today; expanding the curated set, validating contrast (UI text ≥ 4.5:1) and `mandao --check-theme <file>` are pending.
 - `theme = "auto"` follows the XDG portal `org.freedesktop.appearance` `color-scheme` (0 no preference, 1 dark, 2 light) and picks `theme-dark` or `theme-light`; an explicit name overrides it. Colours are never inverted algorithmically.
 - The KDE accent is used for chrome only (portal `accent-color`, fallback `kdeglobals`), never to rewrite the ANSI palette. Terminal palette and UI chrome are separate token sets.
 
