@@ -12,13 +12,23 @@ Linux + KDE Plasma 6 + Wayland. Development hosts: Windows 11 (MSVC) and WSL2 Ar
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PLAN.md](docs/PLAN.md) and
 [CONTRIBUTING.md](CONTRIBUTING.md) before changing anything.
 
+## Shared desktop guidelines
+
+Read `../rune-desktop-guidelines/README.md`, `../rune-desktop-guidelines/AGENTS.md`
+and the relevant guides before working on Mandao. If the checkout is missing, use the
+[private repository](https://github.com/javicordero/rune-desktop-guidelines).
+For changes to Mandao's name, repository, visibility or visual identity, update only
+`../rune-desktop-guidelines/paletas/mandao.md` among the app profiles. The web agent
+adapts the icon for `/projects`. Check existing guidance before sharing technical findings.
+
 ## Hard rules
 
 - **Never run `git add`, `git commit` or `git push` unless Javier explicitly authorizes it.**
   Leave changes in the working tree and report what changed.
 - **Rune stays the UI layer.** Do not replace it, wrap it in another windowing stack, or add a
   second Wayland connection, wgpu, winit, vte or i18n engine.
-- **Keep sibling repositories intact.** Work only inside this checkout. Do not edit Rune
+- **Keep sibling repositories intact.** Work only inside this checkout, except for explicitly
+  requested documentation in `../rune-desktop-guidelines/`. Do not edit Rune
   checkouts, other project repositories or shared toolchains on the same machine.
 - **The license is TBD (Q2).** Do not add or change a license file, and do not assume reuse
   rights. Never fill in a license choice on Javier's behalf.
