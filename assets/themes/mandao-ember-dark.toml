@@ -1,0 +1,44 @@
+schema-version = 1
+name = "Ember Dark"
+mode = "dark"
+
+[ui]
+background = "#16130f"
+surface = "#1e1a15"
+surface-hover = "#28231c"
+border = "#332c24"
+text = "#efe7db"
+text-muted = "#a89c8c"
+accent = "#e86a33"
+
+[colors.primary]
+background = "#16130f"
+foreground = "#efe7db"
+
+[colors.cursor]
+text = "#16130f"
+cursor = "#e86a33"
+
+[colors.selection]
+text = "#fff8ee"
+background = "#3a3128"
+
+[colors.normal]
+black = "#1c1916"
+red = "#e05a47"
+green = "#8aa65a"
+yellow = "#d9a441"
+blue = "#6f9cc4"
+magenta = "#b07aa8"
+cyan = "#64a8a0"
+white = "#d8cfc2"
+
+[colors.bright]
+black = "#4a423a"
+red = "#f07a66"
+green = "#a6c473"
+yellow = "#ecc365"
+blue = "#8fb8dd"
+magenta = "#c99ac1"
+cyan = "#83c7bf"
+white = "#f5ede2"

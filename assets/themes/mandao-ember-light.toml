@@ -1,0 +1,44 @@
+schema-version = 1
+name = "Ember Light"
+mode = "light"
+
+[ui]
+background = "#f4efe6"
+surface = "#ece5d8"
+surface-hover = "#e2d8c7"
+border = "#d4c7b2"
+text = "#2a221b"
+text-muted = "#6f6254"
+accent = "#b8431a"
+
+[colors.primary]
+background = "#f4efe6"
+foreground = "#2a221b"
+
+[colors.cursor]
+text = "#f4efe6"
+cursor = "#b8431a"
+
+[colors.selection]
+text = "#2a221b"
+background = "#e6d9c6"
+
+[colors.normal]
+black = "#3b332b"
+red = "#b23a2a"
+green = "#55752a"
+yellow = "#8f6210"
+blue = "#3a6a94"
+magenta = "#8a4f80"
+cyan = "#2b7169"
+white = "#8d8172"
+
+[colors.bright]
+black = "#6f6254"
+red = "#cf4f3a"
+green = "#6a8f3c"
+yellow = "#a97812"
+blue = "#4f7fa8"
+magenta = "#a06496"
+cyan = "#3a8a80"
+white = "#2a221b"

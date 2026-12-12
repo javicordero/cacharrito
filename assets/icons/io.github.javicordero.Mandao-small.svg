@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" role="img" aria-label="Mandao">
+  <title>Mandao (small)</title>
+  <desc>Simplified mark for 16 and 22 px: two stems plus an ember cursor.</desc>
+  <rect width="16" height="16" rx="3.5" fill="#16130F"/>
+  <path d="M4 13V7Q4 5 6 5Q8 5 8 7V13M8 7Q8 5 9.5 5"
+        fill="none" stroke="#FAF6EF" stroke-width="2" stroke-linecap="round"/>
+  <rect x="10" y="5" width="3.5" height="8" rx="0.5" fill="#E86A33"/>
+</svg>

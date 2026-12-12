@@ -1,0 +1,59 @@
+# Maintainer: Javier Cordero <maintainer@example.com>
+# Template for Arch Linux / AUR. Not published.
+# Validate with: makepkg --printsrcinfo, namcap PKGBUILD mandao-*.pkg.tar.zst
+# and a clean chroot build before uploading to the AUR.
+pkgname=mandao
+pkgver=0.0.1
+pkgrel=1
+pkgdesc="Native terminal emulator built with Rust and Rune"
+arch=('x86_64')
+url="https://github.com/javicordero/mandao"
+license=('custom') # TODO(Q2): replace with the SPDX id once Javier decides the license
+depends=('glibc' 'gcc-libs') # TODO: derive from ldd on the built binary
+makedepends=('cargo' 'rust' 'git' 'ncurses') # git: Rune is fetched from its pinned git revision
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz") # TODO: the v$pkgver tag does not exist yet
+sha256sums=('SKIP') # TODO: run updpkgsums before publishing
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  cargo build --release --frozen
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  cargo test --release --frozen
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 target/release/mandao "$pkgdir/usr/bin/mandao"
+
+  install -Dm644 assets/desktop/io.github.javicordero.Mandao.desktop \
+    "$pkgdir/usr/share/applications/io.github.javicordero.Mandao.desktop"
+
+  install -Dm644 assets/icons/io.github.javicordero.Mandao.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.javicordero.Mandao.svg"
+  install -Dm644 assets/icons/io.github.javicordero.Mandao-symbolic.svg \
+    "$pkgdir/usr/share/icons/hicolor/symbolic/apps/io.github.javicordero.Mandao-symbolic.svg"
+  for size in 16 22 24 32 48 64 128 256 512; do
+    install -Dm644 "assets/icons/${size}x${size}/io.github.javicordero.Mandao.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/io.github.javicordero.Mandao.png"
+  done
+
+  install -d "$pkgdir/usr/share/terminfo"
+  tic -x -o "$pkgdir/usr/share/terminfo" assets/terminfo/mandao.terminfo
+
+  for f in bash.sh zsh.sh fish.fish README.md; do
+    install -Dm644 "assets/shell-integration/$f" \
+      "$pkgdir/usr/share/mandao/shell-integration/$f"
+  done
+
+  if [[ -f LICENSE ]]; then
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  fi
+}
