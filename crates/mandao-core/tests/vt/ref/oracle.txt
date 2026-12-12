@@ -1,14 +1,14 @@
 # FNV-1a 64 of the wrapper screen: cells, cursor, history and alt mode.
 # Regenerate with UPDATE_ORACLE=1 cargo test -p mandao-core --test vt.
 alt_reset 2c5ee0fd3be07142
-clear_underline fa903ac255266945
-colored_reset 38a010d8bb62fa82
+clear_underline cb74bdd3c04a9f3c
+colored_reset 993c44424d9955be
 colored_underline 70937a38e2cfdaf0
 csi_rep d6542fb04ec0c818
 decaln_reset 41e9be515ce558ff
 deccolm_reset 15ce3b3a29aaf945
 delete_chars_reset 9e24db5e99f7c22a
-delete_lines 3a3f412accf7c16d
+delete_lines 9bd78ba49e3edbc1
 erase_chars_reset 2782f9f72a221484
 erase_in_line 6dce8f00a5a1ef80
 fish_cc 31c81a1a96d340c3
@@ -22,13 +22,13 @@ ll ab2a15a7f34d25b9
 newline_with_cursor_beyond_scroll_region f5432a7753e239ec
 origin_goto 548f380350c94480
 region_scroll_down b35ec73810113898
-row_reset 410f564a252dc058
-saved_cursor 452a1e22e415796a
-saved_cursor_alt 80ca54f80289aae9
+row_reset c6c9e48165cc1125
+saved_cursor 467e224d8ddd7df5
+saved_cursor_alt 96504c4f5a4e16b7
 scroll_in_region_up_preserves_history 9ab78b6770849230
 scroll_up_reset 6c657db7bb4e2d2a
-selective_erasure 64cd27c418bc794d
-sgr bd74cd8dec0788f4
+selective_erasure 074786ccbd1bc5bb
+sgr 3778bcab3970d0f4
 tab_rendering f548993920e312b5
 tmux_git_log 6c8037a7b07c515e
 tmux_htop 7ca72daaa0fa9bc7
