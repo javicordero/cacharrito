@@ -1,0 +1,4 @@
+empty (defaults): n=15 min=10,48ms median=11,42ms mean=15,72ms max=45,09ms
+reference config: n=15 min=10,04ms median=10,61ms mean=10,59ms max=11,32ms
+reference config + 20 themes: n=15 min=10,37ms median=11,57ms mean=12,04ms max=15,56ms
+empty + scene terminal-256: n=15 min=10,25ms median=10,87ms mean=13,07ms max=44,37ms

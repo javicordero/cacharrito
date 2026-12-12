@@ -1,0 +1,17 @@
+MandaoConfig::default: n=1000 min=1.9µs median=2µs mean=2.045µs p95=2.1µs max=19.1µs
+ConfigLoader::load (no file, defaults): n=100 min=47.7µs median=50.4µs mean=52.981µs p95=64.4µs max=110.4µs
+ConfigLoader::load (reference config.toml): n=100 min=167.8µs median=181.4µs mean=189.332µs p95=238.9µs max=292.6µs
+schema::parse (reference TOML): n=100 min=23.7µs median=24.3µs mean=24.474µs p95=26.5µs max=29.8µs
+ConfigPaths::discover: n=100 min=1.5µs median=1.6µs mean=1.664µs p95=1.8µs max=3.4µs
+ThemeRegistry::bundled: n=100 min=22µs median=22.5µs mean=22.832µs p95=24µs max=36.5µs
+ThemeRegistry::discover (bundled only): n=100 min=30.6µs median=31.5µs mean=31.664µs p95=33.2µs max=37.5µs
+PollingWatcher::poll (default paths, settled): n=200 min=70.9µs median=74µs mean=77.952µs p95=96.3µs max=165.8µs
+ThemeRegistry::discover (20 themes): n=20 min=1.0109ms median=1.037ms mean=1.058675ms p95=1.3618ms max=1.3618ms
+ConfigLoader::load (20 themes): n=20 min=1.1729ms median=1.1998ms mean=1.21229ms p95=1.387ms max=1.387ms
+validate (defaults): n=100 min=3.7µs median=4µs mean=3.999µs p95=4.1µs max=8.5µs
+validate_themes (defaults, 20 themes): n=20 min=1.0091ms median=1.0511ms mean=1.067ms p95=1.3264ms max=1.3264ms
+parse_bindings (18 defaults): n=100 min=3µs median=3.1µs mean=3.085µs p95=3.2µs max=4.2µs
+PollingWatcher::poll (fresh files): n=100 min=1.0621ms median=1.1109ms mean=1.1515ms p95=1.3348ms max=2.0018ms
+PollingWatcher::poll (settled files): n=200 min=486.3µs median=509.7µs mean=527.748µs p95=669.6µs max=851.9µs
+PollingWatcher::new: n=20 min=1.0747ms median=1.136ms mean=1.185005ms p95=1.5527ms max=1.5527ms
+HotReload::start + drop: n=10 min=2.4548ms median=2.6011ms mean=2.6105ms p95=2.8528ms max=2.8528ms

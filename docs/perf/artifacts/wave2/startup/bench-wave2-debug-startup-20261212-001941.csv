@@ -1,0 +1,23 @@
+metric,value,unit,n,notes
+env.platform,windows,,,Microsoft Windows NT 10.0.26300.0
+env.cpu,AMD Ryzen 7 7800X3D 8-Core Processor,,,
+env.ram_bytes,33515134976,B,,
+env.rustc,rustc 1.99.1 (58cf8f9c3 2026-10-13),,,
+env.cargo,cargo 1.99.1 (5f94df478 2026-08-27),,,
+env.git,no-commit,,,
+lock.packages,484,packages,1,Cargo.lock [[package]] entries
+binary.size_bytes,88580608,B,1,target/debug/mandao.exe
+startup.runs,10,,10,successful --list-scenes --json runs
+startup.wall_ms.mean,20.06,ms,10,Stopwatch around process start/exit; includes launcher overhead
+startup.wall_ms.median,19.12,ms,10,
+startup.wall_ms.min,17.73,ms,10,
+startup.wall_ms.max,25.62,ms,10,
+startup.process_ms.mean,17.92,ms,10,OS process creation to exit (GetProcessTimes)
+startup.process_ms.median,17.15,ms,10,
+startup.peak_ws_bytes.max,13307904,B,10,GetProcessMemoryInfo PeakWorkingSetSize
+startup.cpu_ms.mean,12.5,ms,10,user+kernel time; quantized by the 15.6 ms scheduler tick
+startup.cpu_ms.max,46.88,ms,10,
+startup.exit_code,0,,10,
+not_measurable.gpu_time,n/a,,0,needs the real Arch+KDE Wayland target and GPU counters
+not_measurable.frame_pacing,n/a,,0,the startup path is headless --list-scenes; no frames are rendered
+not_measurable.key_to_screen_latency,n/a,,0,needs an instrumented window on the target (docs/BENCHMARKS.md M4)
