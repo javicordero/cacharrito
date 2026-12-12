@@ -17,7 +17,10 @@ yanked = "warn"
 
 [licenses]
 version = 2
-# Mandao's own license is still open (Q2); this list covers the dependencies.
+# The workspace crates are unpublished (publish = false) and Mandao's own license is still
+# open (Q2, Javier's decision), so they have no license expression yet.
+private = { ignore = true }
+# This list covers the public dependencies.
 allow = [
     "MIT",
     "Apache-2.0",
@@ -27,10 +30,18 @@ allow = [
     "ISC",
     "Zlib",
     "Unicode-3.0",
-    "Unicode-DFS-2016",
     "CC0-1.0",
 ]
 confidence-threshold = 0.8
+# Scoped exceptions instead of widening the global allow-list (docs/ARCHITECTURE.md D17).
+# All three crates come from the pinned Rune revision's dependency tree:
+#   clipboard-win 5.5.0, error-code 3.4.0 <- arboard <- rune-transfer <- rune
+#   spellbook 0.4.2 <- rune-spell <- rune
+exceptions = [
+    { crate = "clipboard-win", allow = ["BSL-1.0"] },
+    { crate = "error-code", allow = ["BSL-1.0"] },
+    { crate = "spellbook", allow = ["MPL-2.0"] },
+]
 
 [bans]
 # Rune 0.0.1 carries forked and duplicated crates; report duplicates instead of failing on them.
