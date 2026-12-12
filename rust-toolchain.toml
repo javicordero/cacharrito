@@ -1,0 +1,6 @@
+# Rune 0.0.1 pins Rust 1.99.1 (docs/research/16-rune-build-spike.md); Mandao follows it.
+# The host default may be newer (1.100.1), but rustup installs and selects 1.99.1 inside this
+# repository. No separate host toolchain is needed: the spike built and ran on both hosts with it.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]

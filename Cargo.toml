@@ -1,0 +1,39 @@
+# Mandao workspace.
+#
+# Layering (docs/ARCHITECTURE.md §2): mandao (Rune UI) -> mandao-config -> mandao-core.
+# mandao-core and mandao-config must never depend on Rune, winit, wgpu or Wayland.
+[workspace]
+resolver = "3"
+members = ["crates/mandao-core", "crates/mandao-config", "crates/mandao"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.99.1"
+publish = false
+# license: pending Javier's decision (Q2, docs/ARCHITECTURE.md D17).
+
+[workspace.dependencies]
+mandao-core = { path = "crates/mandao-core" }
+mandao-config = { path = "crates/mandao-config" }
+
+# Rune is pre-release (0.0.1) and pinned by git revision (D16, H1).
+# PROVISIONAL Q1: pin de Rune a confirmar
+# 037b02768f45a04c81775a2c343dbeda7373f67f is the revision build-verified on both dev hosts in
+# docs/research/16-rune-build-spike.md. Every Rune crate and patch must move together.
+[patch.crates-io]
+# Cargo does not inherit [patch.crates-io] from a git dependency, so the Rune forks are patched
+# here at the same revision (Rune's crates/rune/README.md; docs/research/10-rune-ecosystem.md).
+winit = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+
+# Keep dependency debug info off, as Rune's own workspace does: a full-debug Rune build used
+# 18-23 GB of RAM (Rune root Cargo.toml). This keeps builds around the spike's 4.5-9 GB.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

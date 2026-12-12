@@ -1,0 +1,12 @@
+# Windows MSVC: link with the rust-lld bundled in the toolchain (same choice as Rune's own
+# .cargo/config.toml), so no separate link.exe setup is required.
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+
+# Debug builds on Windows need a 64 MiB main-thread stack (docs/ARCHITECTURE.md §10; spike 16):
+# the default 1 MiB PE stack overflows with 0xC00000FD during GPU/first-frame work.
+# The spike verified the PE-header equivalent; this linker-flag form was not exercised
+# end-to-end, so it stays commented until there is a reproduced overflow and a verified fix.
+# To test it: uncomment the line below, force a rebuild of the affected binary and confirm the
+# crash is gone. Release builds do not need it. See docs/BUILD.md and docs/TROUBLESHOOTING.md.
+# rustflags = ["-C", "link-arg=/STACK:67108864"]

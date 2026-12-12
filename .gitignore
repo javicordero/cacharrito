@@ -1,0 +1,20 @@
+# Build output
+/target/
+**/target/
+
+# Local environment and logs
+.env
+.env.*
+*.log
+
+# Editor and OS noise
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Rust backup files and Windows debug symbols
+**/*.rs.bk
+*.pdb

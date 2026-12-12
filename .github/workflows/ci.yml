@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  core-config-windows:
+    name: core+config (Windows MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check -p mandao-core -p mandao-config
+      - run: cargo test -p mandao-core -p mandao-config
+      - name: mandao-core must not depend on Rune
+        shell: pwsh
+        run: |
+          $tree = cargo tree -p mandao-core
+          $tree
+          if ($tree | Select-String -Pattern 'rune') { throw 'mandao-core pulled in Rune' }
+      - name: mandao-config must not depend on Rune
+        shell: pwsh
+        run: |
+          $tree = cargo tree -p mandao-config
+          $tree
+          if ($tree | Select-String -Pattern 'rune') { throw 'mandao-config pulled in Rune' }
+
+  core-config-linux:
+    name: core+config (Linux, proxy for WSL2 Arch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check -p mandao-core -p mandao-config
+      - run: cargo test -p mandao-core -p mandao-config
+      - name: mandao-core must not depend on Rune
+        run: |
+          tree="$(cargo tree -p mandao-core)"
+          echo "$tree"
+          if echo "$tree" | grep -qi rune; then
+            echo "::error::mandao-core pulled in Rune"
+            exit 1
+          fi
+      - name: mandao-config must not depend on Rune
+        run: |
+          tree="$(cargo tree -p mandao-config)"
+          echo "$tree"
+          if echo "$tree" | grep -qi rune; then
+            echo "::error::mandao-config pulled in Rune"
+            exit 1
+          fi
+
+  mandao-rune:
+    name: mandao (Rune UI, Windows MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check -p mandao --all-targets
+      - run: cargo test -p mandao
+      - run: cargo fmt -p mandao --check
+      # --no-deps keeps this job scoped to the Rune crate; core and config have their own jobs.
+      - run: cargo clippy -p mandao --all-targets --no-deps -- -D warnings
+      # TODO(M5/M12): once crates/mandao exposes headless scenes, add a smoke step such as
+      # `cargo run -p mandao -- --headless --scene <name> --snap <png>` and upload the snapshot.
+
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p mandao-core -p mandao-config --all-targets -- -D warnings
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
