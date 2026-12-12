@@ -1,0 +1,3 @@
+metric,value,unit,n,notes
+check.cold_s,19.4,s,1,cargo check cold on WSL Arch; not a cargo build
+binary.size_bytes,217886312,B,1,stale binary from an earlier build; not a fresh measurement

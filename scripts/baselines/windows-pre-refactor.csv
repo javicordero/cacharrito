@@ -1,0 +1,11 @@
+metric,value,unit,n,notes
+build.incremental_s,83.4,s,1,Pre-refactor baseline; one incremental cargo build --workspace
+binary.size_bytes,84791808,B,1,target/debug/mandao.exe
+tests.mandao_config.passed,51,tests,1,mandao-config unit tests
+tests.mandao_core.passed,17,tests,1,mandao-core lib tests only
+tests.vt.status,compile-error,,1,VT integration suite did not compile
+tests.pty.status,compile-error,,1,PTY integration suite did not compile
+startup.wall_ms.min,15,ms,,Documented 15-21 ms range; measurement method not recorded
+startup.wall_ms.max,21,ms,,Documented 15-21 ms range; measurement method not recorded
+startup.peak_ws_bytes.max,5700000,B,,~5.7 MB as documented; approximate and method not recorded
+lock.packages,484,packages,1,Cargo.lock
