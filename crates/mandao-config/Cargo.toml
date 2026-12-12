@@ -1,0 +1,16 @@
+[package]
+name = "mandao-config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Mandao configuration, XDG paths, themes and keybindings. No UI dependencies."
+
+[dependencies]
+# Pins from docs/ARCHITECTURE.md §4.
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
+toml_edit = "0.25"
+serde_json = "1"
+thiserror = "2.0.21"
+log = "0.4"
