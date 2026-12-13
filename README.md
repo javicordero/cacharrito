@@ -38,6 +38,8 @@ I put Arch Linux and KDE Plasma on an old HP Pavilion and stopped just before in
 usual apps. Mandao is one of the tools I am building myself with Rust and
 [Rune](https://github.com/anomalyco/rune).
 
+![My PC, My Software: the project laptop and six project cards, with #002 Mandao highlighted in green](docs/assets/desktop-en.png)
+
 ### How would I document a build that takes a while?
 
 | Project | One journal entry, step by step |

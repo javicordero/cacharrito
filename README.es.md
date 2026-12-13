@@ -39,6 +39,8 @@ Instalé Arch Linux y KDE Plasma en un viejo HP Pavilion y paré justo antes de 
 programas de siempre. Mandao es una de las herramientas que me estoy haciendo con Rust y
 [Rune](https://github.com/anomalyco/rune).
 
+![My PC, My Software: el portátil del proyecto y las seis fichas de proyecto, con Mandao (#002) resaltado en verde](docs/assets/desktop-es.png)
+
 ### ¿Cómo contaría en el diario por qué tarda tanto una compilación?
 
 | Proyecto | Una entrada del diario, paso a paso |
