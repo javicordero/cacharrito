@@ -1,0 +1,17 @@
+[package]
+name = "cacharrito-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Cacharrito terminal core: emulator, PTY and sessions. No UI dependencies."
+
+[dependencies]
+# Pins from docs/ARCHITECTURE.md §4; no default features for the engine.
+alacritty_terminal = { version = "=0.26.0", default-features = false }
+portable-pty = "0.9"
+unicode-width = "0.2.3"
+unicode-segmentation = "1.14.0"
+thiserror = "2.0.21"
+bitflags = "2"
+log = "0.4"

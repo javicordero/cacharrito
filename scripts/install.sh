@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# Mandao installer: binary, desktop entry, icons, terminfo and shell snippets.
+# Cacharrito installer: binary, desktop entry, icons, terminfo and shell snippets.
 # Idempotent: running it twice installs the same files and nothing else.
-# It never touches the user's Mandao configuration.
+# It never touches the user's Cacharrito configuration.
 set -euo pipefail
 
-APP_ID=io.github.javicordero.Mandao
+APP_ID=io.github.javicordero.Cacharrito
 ICON_SIZES=(16 22 24 32 48 64 128 256 512)
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 
 prefix=${PREFIX:-$HOME/.local}
 destdir=${DESTDIR:-}
-binary=${BINARY:-$repo_dir/target/release/mandao}
+binary=${BINARY:-$repo_dir/target/release/cacharrito}
 quiet=0
 
 usage() {
   cat <<EOF
 Usage: scripts/install.sh [options]
 
-Install Mandao for the current user.
+Install Cacharrito for the current user.
 
 Options:
   --prefix DIR   Install root (default: \$HOME/.local, or \$PREFIX)
-  --binary PATH  Mandao executable (default: target/release/mandao)
+  --binary PATH  Cacharrito executable (default: target/release/cacharrito)
   --quiet        Only print warnings and errors
   -h, --help     Show this help
 
@@ -52,8 +52,8 @@ bindir="$destdir$prefix/bin"
 datadir="$destdir${XDG_DATA_HOME:-$prefix/share}"
 appdir="$datadir/applications"
 icondir="$datadir/icons/hicolor"
-terminfo_dir="$destdir${TERMINFO:-$datadir/terminfo}"
-shelldir="$datadir/mandao/shell-integration"
+terminfo_dir="$destdir${TERMINFO:-${XDG_DATA_HOME:-$prefix/share}/terminfo}"
+shelldir="$datadir/cacharrito/shell-integration"
 
 say() { (( quiet )) || printf '%s\n' "$*"; }
 
@@ -62,14 +62,14 @@ if [[ ! -x $binary ]]; then
   exit 1
 fi
 
-say "Installing Mandao"
-say "  binary:   $bindir/mandao"
+say "Installing Cacharrito"
+say "  binary:   $bindir/cacharrito"
 say "  desktop:  $appdir/$APP_ID.desktop"
 say "  icons:    $icondir"
 say "  terminfo: $terminfo_dir"
 say "  shell:    $shelldir"
 
-install -Dm755 "$binary" "$bindir/mandao"
+install -Dm755 "$binary" "$bindir/cacharrito"
 install -Dm644 "$repo_dir/assets/desktop/$APP_ID.desktop" "$appdir/$APP_ID.desktop"
 install -Dm644 "$repo_dir/assets/icons/$APP_ID.svg" "$icondir/scalable/apps/$APP_ID.svg"
 if [[ -f $repo_dir/assets/icons/$APP_ID-symbolic.svg ]]; then
@@ -82,9 +82,10 @@ for size in "${ICON_SIZES[@]}"; do
   fi
 done
 
-if [[ -f $repo_dir/assets/terminfo/mandao.terminfo ]]; then
+if [[ -f $repo_dir/assets/terminfo/cacharrito.terminfo ]]; then
   if command -v tic >/dev/null 2>&1; then
-    tic -x -o "$terminfo_dir" "$repo_dir/assets/terminfo/mandao.terminfo"
+    mkdir -p "$terminfo_dir"
+    tic -x -o "$terminfo_dir" "$repo_dir/assets/terminfo/cacharrito.terminfo"
   else
     printf 'install.sh: warning: tic not found, terminfo not installed\n' >&2
   fi

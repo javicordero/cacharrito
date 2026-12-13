@@ -1,13 +1,13 @@
 # Maintainer: Javier Cordero <maintainer@example.com>
 # Template for Arch Linux / AUR. Not published.
-# Validate with: makepkg --printsrcinfo, namcap PKGBUILD mandao-*.pkg.tar.zst
+# Validate with: makepkg --printsrcinfo, namcap PKGBUILD cacharrito-*.pkg.tar.zst
 # and a clean chroot build before uploading to the AUR.
-pkgname=mandao
+pkgname=cacharrito
 pkgver=0.0.1
 pkgrel=1
 pkgdesc="Native terminal emulator built with Rust and Rune"
 arch=('x86_64')
-url="https://github.com/javicordero/mandao"
+url="https://github.com/javicordero/cacharrito"
 license=('custom') # TODO(Q2): replace with the SPDX id once Javier decides the license
 depends=('glibc' 'gcc-libs') # TODO: derive from ldd on the built binary
 makedepends=('cargo' 'rust' 'git' 'ncurses') # git: Rune is fetched from its pinned git revision
@@ -31,26 +31,26 @@ check() {
 
 package() {
   cd "$pkgname-$pkgver"
-  install -Dm755 target/release/mandao "$pkgdir/usr/bin/mandao"
+  install -Dm755 target/release/cacharrito "$pkgdir/usr/bin/cacharrito"
 
-  install -Dm644 assets/desktop/io.github.javicordero.Mandao.desktop \
-    "$pkgdir/usr/share/applications/io.github.javicordero.Mandao.desktop"
+  install -Dm644 assets/desktop/io.github.javicordero.Cacharrito.desktop \
+    "$pkgdir/usr/share/applications/io.github.javicordero.Cacharrito.desktop"
 
-  install -Dm644 assets/icons/io.github.javicordero.Mandao.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.javicordero.Mandao.svg"
-  install -Dm644 assets/icons/io.github.javicordero.Mandao-symbolic.svg \
-    "$pkgdir/usr/share/icons/hicolor/symbolic/apps/io.github.javicordero.Mandao-symbolic.svg"
+  install -Dm644 assets/icons/io.github.javicordero.Cacharrito.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.javicordero.Cacharrito.svg"
+  install -Dm644 assets/icons/io.github.javicordero.Cacharrito-symbolic.svg \
+    "$pkgdir/usr/share/icons/hicolor/symbolic/apps/io.github.javicordero.Cacharrito-symbolic.svg"
   for size in 16 22 24 32 48 64 128 256 512; do
-    install -Dm644 "assets/icons/${size}x${size}/io.github.javicordero.Mandao.png" \
-      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/io.github.javicordero.Mandao.png"
+    install -Dm644 "assets/icons/${size}x${size}/io.github.javicordero.Cacharrito.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/io.github.javicordero.Cacharrito.png"
   done
 
   install -d "$pkgdir/usr/share/terminfo"
-  tic -x -o "$pkgdir/usr/share/terminfo" assets/terminfo/mandao.terminfo
+  tic -x -o "$pkgdir/usr/share/terminfo" assets/terminfo/cacharrito.terminfo
 
   for f in bash.sh zsh.sh fish.fish README.md; do
     install -Dm644 "assets/shell-integration/$f" \
-      "$pkgdir/usr/share/mandao/shell-integration/$f"
+      "$pkgdir/usr/share/cacharrito/shell-integration/$f"
   done
 
   if [[ -f LICENSE ]]; then

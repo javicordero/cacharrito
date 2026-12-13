@@ -1,12 +1,12 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Reproducible Mandao benchmark harness for Windows (PowerShell 5.1+).
+    Reproducible Cacharrito benchmark harness for Windows (PowerShell 5.1+).
 
 .DESCRIPTION
     Measures the same metric set before and after a change: incremental (and optional cold)
     cargo build time, debug binary size, test results per target, and idle startup via
-    "mandao.exe --list-scenes --json" (wall time, process lifetime, peak working set, private
+    "cacharrito.exe --list-scenes --json" (wall time, process lifetime, peak working set, private
     bytes and CPU). Writes a markdown table and a CSV that can be compared with -Compare.
 
     The startup path is the headless CLI scene listing: it does not create a window or render
@@ -76,7 +76,7 @@ function Format-Number {
     return ([math]::Round($Value, $Decimals)).ToString($invariant)
 }
 
-Write-Host "== Mandao bench ($Label) in $repoDir"
+Write-Host "== Cacharrito bench ($Label) in $repoDir"
 
 # --- environment -------------------------------------------------------------------------
 Add-Row "env.platform" "windows" "" "" ([System.Environment]::OSVersion.VersionString)
@@ -135,11 +135,11 @@ if (-not $SkipBuild) {
 }
 
 # --- binary size -------------------------------------------------------------------------
-$binary = Join-Path $repoDir "target\debug\mandao.exe"
+$binary = Join-Path $repoDir "target\debug\cacharrito.exe"
 if (Test-Path -LiteralPath $binary) {
-    Add-Row "binary.size_bytes" ([uint64](Get-Item -LiteralPath $binary).Length) "B" 1 "target/debug/mandao.exe"
+    Add-Row "binary.size_bytes" ([uint64](Get-Item -LiteralPath $binary).Length) "B" 1 "target/debug/cacharrito.exe"
 } else {
-    Add-Row "binary.size_bytes" "n/a" "B" 0 "target/debug/mandao.exe not found"
+    Add-Row "binary.size_bytes" "n/a" "B" 0 "target/debug/cacharrito.exe not found"
 }
 
 # --- tests -------------------------------------------------------------------------------
@@ -196,8 +196,8 @@ if (-not $SkipTests) {
 }
 
 # --- startup (headless --list-scenes --json) ----------------------------------------------
-if (-not ("MandaoBench.Native" -as [type])) {
-    Add-Type -Namespace MandaoBench -Name Native -MemberDefinition @'
+if (-not ("CacharritoBench.Native" -as [type])) {
+    Add-Type -Namespace CacharritoBench -Name Native -MemberDefinition @'
 [DllImport("psapi.dll", SetLastError=true)]
 public static extern bool GetProcessMemoryInfo(IntPtr hProcess, out PROCESS_MEMORY_COUNTERS_EX counters, uint cb);
 [DllImport("kernel32.dll", SetLastError=true)]
@@ -237,14 +237,14 @@ function Invoke-StartupRun {
     $stdout = $process.StandardOutput.ReadToEnd()
     $stderr = $process.StandardError.ReadToEnd()
     $exitCode = $process.ExitCode
-    $memory = New-Object MandaoBench.Native+PROCESS_MEMORY_COUNTERS_EX
+    $memory = New-Object CacharritoBench.Native+PROCESS_MEMORY_COUNTERS_EX
     $memory.cb = [uint32][System.Runtime.InteropServices.Marshal]::SizeOf($memory)
-    $memoryOk = [MandaoBench.Native]::GetProcessMemoryInfo($handle, [ref]$memory, $memory.cb)
+    $memoryOk = [CacharritoBench.Native]::GetProcessMemoryInfo($handle, [ref]$memory, $memory.cb)
     $creation = 0L
     $exitTime = 0L
     $kernel = 0L
     $user = 0L
-    $timesOk = [MandaoBench.Native]::GetProcessTimes($handle, [ref]$creation, [ref]$exitTime, [ref]$kernel, [ref]$user)
+    $timesOk = [CacharritoBench.Native]::GetProcessTimes($handle, [ref]$creation, [ref]$exitTime, [ref]$kernel, [ref]$user)
     $process.Dispose()
     $processMs = $null
     $cpuMs = $null
@@ -291,7 +291,7 @@ function Get-Summary {
 
 if (-not $SkipStartup) {
     if (-not (Test-Path -LiteralPath $binary)) {
-        Add-Row "startup.status" "missing-binary" "" 0 "target/debug/mandao.exe not found"
+        Add-Row "startup.status" "missing-binary" "" 0 "target/debug/cacharrito.exe not found"
     } else {
         for ($i = 0; $i -lt $Warmup; $i++) { $null = Invoke-StartupRun -Exe $binary -Arguments "--list-scenes --json" }
         $samples = @()
@@ -372,7 +372,7 @@ function Get-MarkdownTable {
 }
 
 $mdLines = New-Object 'System.Collections.Generic.List[string]'
-$mdLines.Add("# Mandao bench: Windows ($Label)")
+$mdLines.Add("# Cacharrito bench: Windows ($Label)")
 $mdLines.Add("")
 $mdLines.Add("- Platform: $([System.Environment]::OSVersion.VersionString)")
 $mdLines.Add("- Timestamp: $((Get-Date).ToString("o", $invariant))")

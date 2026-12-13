@@ -1,0 +1,15 @@
+[package]
+name = "cacharrito"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Cacharrito terminal emulator: Rune UI shell."
+
+[dependencies]
+cacharrito-core.workspace = true
+cacharrito-config.workspace = true
+# Rune 0.0.1 is pre-release: one git revision, never a semver range (D16, H1).
+# PROVISIONAL Q1: pin de Rune a confirmar
+# 037b02768f45a04c81775a2c343dbeda7373f67f is the revision build-verified in docs/research/16-rune-build-spike.md.
+rune = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }

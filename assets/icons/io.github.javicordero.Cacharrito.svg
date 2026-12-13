@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Cacharrito">
+  <title>Cacharrito</title>
+  <desc>Lowercase m prompt mark with an ember block cursor, on an ink tile.</desc>
+  <rect width="512" height="512" rx="112" fill="#16130F"/>
+  <path d="M136 376V212Q136 152 196 152Q256 152 256 212V376M256 212Q256 152 316 152Q376 152 376 212"
+        fill="none" stroke="#FAF6EF" stroke-width="48" stroke-linecap="round"/>
+  <rect x="340" y="152" width="72" height="224" rx="8" fill="#E86A33"/>
+</svg>

@@ -1,10 +1,10 @@
-# Mandao workspace.
+# Cacharrito workspace.
 #
-# Layering (docs/ARCHITECTURE.md §2): mandao (Rune UI) -> mandao-config -> mandao-core.
-# mandao-core and mandao-config must never depend on Rune, winit, wgpu or Wayland.
+# Layering (docs/ARCHITECTURE.md §2): cacharrito (Rune UI) -> cacharrito-config -> cacharrito-core.
+# cacharrito-core and cacharrito-config must never depend on Rune, winit, wgpu or Wayland.
 [workspace]
 resolver = "3"
-members = ["crates/mandao-core", "crates/mandao-config", "crates/mandao"]
+members = ["crates/cacharrito-core", "crates/cacharrito-config", "crates/cacharrito"]
 
 [workspace.package]
 version = "0.0.1"
@@ -14,8 +14,8 @@ publish = false
 # license: pending Javier's decision (Q2, docs/ARCHITECTURE.md D17).
 
 [workspace.dependencies]
-mandao-core = { path = "crates/mandao-core" }
-mandao-config = { path = "crates/mandao-config" }
+cacharrito-core = { path = "crates/cacharrito-core" }
+cacharrito-config = { path = "crates/cacharrito-config" }
 
 # Rune is pre-release (0.0.1) and pinned by git revision (D16, H1).
 # PROVISIONAL Q1: pin de Rune a confirmar

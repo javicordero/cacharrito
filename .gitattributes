@@ -1,4 +1,4 @@
 # Alacritty reference recordings are raw terminal byte streams. Git must never
 # apply end-of-line conversion: a CRLF checkout changes what the parser sees and
 # makes the frozen oracle platform-dependent (Windows CRLF vs Linux LF).
-crates/mandao-core/tests/vt/ref/**/alacritty.recording -text
+crates/cacharrito-core/tests/vt/ref/**/alacritty.recording -text

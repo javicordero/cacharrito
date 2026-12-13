@@ -4,7 +4,7 @@
 # Requires rsvg-convert (librsvg), inkscape or ImageMagick.
 set -euo pipefail
 
-APP_ID=io.github.javicordero.Mandao
+APP_ID=io.github.javicordero.Cacharrito
 SIZES=(16 22 24 32 48 64 128 256 512)
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 icons="$repo_dir/assets/icons"

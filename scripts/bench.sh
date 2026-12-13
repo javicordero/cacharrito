@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Mandao benchmark harness for Linux / WSL Arch.
+# Cacharrito benchmark harness for Linux / WSL Arch.
 #
 # Measures the same metric names as scripts/bench.ps1: incremental (and optional cold)
 # cargo build time, debug binary size, test results per target, and idle startup via
-# "mandao --list-scenes --json" (wall time, peak RSS, CPU). Writes a markdown table and a
+# "cacharrito --list-scenes --json" (wall time, peak RSS, CPU). Writes a markdown table and a
 # CSV that can be compared with --compare.
 #
 # The startup path is the headless CLI scene listing: no window, no frames, so GPU time,
@@ -90,7 +90,7 @@ stats() { # stats FILE -> "mean median min max"
         }'
 }
 
-echo "== Mandao bench ($label) in $repo_dir"
+echo "== Cacharrito bench ($label) in $repo_dir"
 
 # --- environment -------------------------------------------------------------------------
 add_row env.platform linux "" "" "$(uname -sr)"
@@ -129,11 +129,11 @@ if (( skip_build == 0 )); then
 fi
 
 # --- binary size -------------------------------------------------------------------------
-binary="$repo_dir/target/debug/mandao"
+binary="$repo_dir/target/debug/cacharrito"
 if [[ -f $binary ]]; then
-    add_row binary.size_bytes "$(stat -c %s -- "$binary")" B 1 "target/debug/mandao"
+    add_row binary.size_bytes "$(stat -c %s -- "$binary")" B 1 "target/debug/cacharrito"
 else
-    add_row binary.size_bytes n/a B 0 "target/debug/mandao not found"
+    add_row binary.size_bytes n/a B 0 "target/debug/cacharrito not found"
 fi
 
 # --- tests -------------------------------------------------------------------------------
@@ -205,7 +205,7 @@ fi
 # --- startup (headless --list-scenes --json) ----------------------------------------------
 if (( skip_startup == 0 )); then
     if [[ ! -x $binary ]]; then
-        add_row startup.status missing-binary "" 0 "target/debug/mandao not found or not executable"
+        add_row startup.status missing-binary "" 0 "target/debug/cacharrito not found or not executable"
     else
         for ((i = 0; i < warmup; i++)); do "$binary" --list-scenes --json >/dev/null 2>&1 || true; done
         wall_file=$(mktemp)
@@ -305,7 +305,7 @@ md="$out_dir/bench-$label-$stamp.md"
 } >"$csv"
 
 {
-    echo "# Mandao bench: Linux ($label)"
+    echo "# Cacharrito bench: Linux ($label)"
     echo
     echo "- Platform: $(uname -sr)"
     echo "- Timestamp: $(date -Iseconds)"

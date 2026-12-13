@@ -1,0 +1,48 @@
+//! Cacharrito: the Rune UI shell.
+//!
+//! The window is a Rune `AppSpec`; `ui::app` owns the terminal session, the row-buffered
+//! screen and the input path, while `ui::terminal` paints it. Core and config stay
+//! Rune-free (docs/ARCHITECTURE.md §2).
+
+#![forbid(unsafe_code)]
+
+// The catalog ships more chrome strings than this round renders yet.
+#[allow(dead_code)]
+mod i18n;
+mod ui;
+
+use rune::AppSpec;
+
+fn main() {
+    rune::set_app_id("io.github.javicordero.Cacharrito");
+    let spec = AppSpec {
+        scenes: ui::scenes::SCENES,
+        setup: Some(ui::app::setup),
+        poll: Some(ui::app::poll),
+        on_key: Some(ui::app::on_key),
+        ..AppSpec::new("Cacharrito", (960.0, 600.0), ui::app::init, ui::app::view)
+    };
+
+    launch(spec);
+}
+
+/// Runs the app, giving headless debug builds on Windows a bigger stack.
+fn launch(spec: AppSpec<ui::app::Cacharrito>) {
+    // Rune's headless tooling renders on the calling thread and overflows the default 1 MiB
+    // PE stack during the first GPU frame in debug builds (docs/BUILD.md, reproduced here).
+    // The documented linker flag lives in .cargo/config.toml, outside this crate, so headless
+    // runs get an explicitly sized thread instead. Windowed runs stay on the main thread:
+    // winit refuses to create its event loop elsewhere on Windows.
+    #[cfg(all(windows, debug_assertions))]
+    if rune::tooling::is_headless() {
+        std::thread::Builder::new()
+            .name(String::from("cacharrito-headless"))
+            .stack_size(64 * 1024 * 1024)
+            .spawn(move || rune::run(spec))
+            .expect("spawn the headless thread")
+            .join()
+            .expect("the headless thread panicked");
+        return;
+    }
+    rune::run(spec);
+}

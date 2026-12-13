@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Cacharrito
+Name[es]=Cacharrito
+GenericName=Terminal Emulator
+GenericName[es]=Emulador de terminal
+Comment=Native terminal emulator built with Rust and Rune
+Comment[es]=Emulador de terminal nativo escrito en Rust con Rune
+Exec=cacharrito
+Icon=io.github.javicordero.Cacharrito
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;console;shell;prompt;
+Keywords[es]=terminal;consola;shell;intérprete;prompt;
+StartupNotify=true
+StartupWMClass=io.github.javicordero.Cacharrito
+Actions=NewWindow;
+
+[Desktop Action NewWindow]
+Name=New Window
+Name[es]=Nueva ventana
+Exec=cacharrito

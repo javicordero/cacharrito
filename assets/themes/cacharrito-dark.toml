@@ -1,0 +1,43 @@
+schema-version = 1
+name = "Cacharrito"
+mode = "dark"
+
+[ui]
+background = "#202025"
+surface = "#28282e"
+surface-hover = "#323239"
+border = "#323239"
+text = "#d4d4d8"
+text-muted = "#a1a1a8"
+accent = "#94d294"
+
+[colors.primary]
+background = "#202025"
+foreground = "#d4d4d8"
+
+[colors.cursor]
+cursor = "#94d294"
+
+[colors.selection]
+text = "#1d1d22"
+background = "#94d294"
+
+[colors.normal]
+black = "#16161a"
+red = "#f08c90"
+green = "#94d294"
+yellow = "#e7c787"
+blue = "#96b9f4"
+magenta = "#c5a4eb"
+cyan = "#85cfd1"
+white = "#d4d4d8"
+
+[colors.bright]
+black = "#a1a1a8"
+red = "#ffabaf"
+green = "#b0e8b0"
+yellow = "#f7deaa"
+blue = "#b4d2ff"
+magenta = "#dec2ff"
+cyan = "#a1e4e6"
+white = "#fbfbfb"

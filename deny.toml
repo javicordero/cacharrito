@@ -17,7 +17,7 @@ yanked = "warn"
 
 [licenses]
 version = 2
-# The workspace crates are unpublished (publish = false) and Mandao's own license is still
+# The workspace crates are unpublished (publish = false) and Cacharrito's own license is still
 # open (Q2, Javier's decision), so they have no license expression yet.
 private = { ignore = true }
 # This list covers the public dependencies.

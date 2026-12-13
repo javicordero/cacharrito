@@ -1,5 +1,5 @@
-# A plain Alacritty theme: no Mandao-specific keys at all.
-# Mandao derives its [ui] chrome tokens from these colors.
+# A plain Alacritty theme: no Cacharrito-specific keys at all.
+# Cacharrito derives its [ui] chrome tokens from these colors.
 [colors.primary]
 background = "#1e1e2e"
 foreground = "#cdd6f4"
