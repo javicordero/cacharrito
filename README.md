@@ -12,9 +12,11 @@
 <p align="center">Terminal for Arch Linux + KDE Plasma · Pre-alpha · Project #002 in <em>My PC, My Software</em></p>
 
 <p align="center">
-  <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-28282E?style=flat-square&amp;labelColor=202025"></a>
+  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-28282E?style=flat-square&amp;logo=linux&amp;logoColor=94D294&amp;labelColor=202025"></a>
   <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust_+_Rune-28282E?style=flat-square&amp;logo=rust&amp;logoColor=94D294&amp;labelColor=202025"></a>
+  <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-28282E?style=flat-square&amp;labelColor=202025"></a>
   <a href="docs/ARCHITECTURE.md"><img alt="License: TBD" src="https://img.shields.io/badge/License-TBD-28282E?style=flat-square&amp;labelColor=202025"></a>
+  <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/X-@javicordero__dev-28282E?style=flat-square&amp;logo=x&amp;logoColor=white&amp;labelColor=202025"></a>
 </p>
 
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
