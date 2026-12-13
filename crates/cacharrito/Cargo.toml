@@ -7,6 +7,7 @@ publish.workspace = true
 description = "Cacharrito terminal emulator: Rune UI shell."
 
 [dependencies]
+rune-updater = { path = "../../vendor/rune-updater" }
 cacharrito-core.workspace = true
 cacharrito-config.workspace = true
 # Rune 0.0.1 is pre-release: one git revision, never a semver range (D16, H1).

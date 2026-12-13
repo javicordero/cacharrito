@@ -53,6 +53,13 @@ say() { (( quiet )) || printf '%s\n' "$*"; }
 
 say "Removing Cacharrito files"
 rm -f "$bindir/cacharrito"
+updates="$bindir/.cacharrito-updates"
+if [[ -d "$updates" && ! -L "$updates" ]]; then
+    for item in apply booted download error host.tmp instances manifest manifest.tmp manual next on-quit payload previous worker; do
+        rm -f -- "$updates/$item"
+    done
+    rmdir --ignore-fail-on-non-empty -- "$updates"
+fi
 rm -f "$appdir/$APP_ID.desktop"
 rm -f "$icondir/scalable/apps/$APP_ID.svg"
 rm -f "$icondir/symbolic/apps/$APP_ID-symbolic.svg"

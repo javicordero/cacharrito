@@ -784,6 +784,11 @@ pub fn on_key(state: &mut Cacharrito, event: &KeyEvent, tx: &mut Tx) -> bool {
 /// Paint the window: terminal grid, cursor overlay or the empty state.
 pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
     let (width, height) = cx.window_size();
+    let height = if rune_updater::ready().is_some() {
+        height - 23.0
+    } else {
+        height
+    };
     let reduced_motion = cx.is_reduced_motion();
     state.reduced_motion.set(reduced_motion);
 
@@ -796,6 +801,18 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
         .w_full()
         .h_full()
         .fill(state.appearance.background);
+    let scheduled = rune_updater::status().is_some_and(|s| s.on_quit);
+    let title = match (state.messages.language() == Language::Es, scheduled) {
+        (true, false) => "Actualizar al salir",
+        (false, false) => "Update on quit",
+        (true, true) => "Se actualizará al salir · Cancelar",
+        (false, true) => "Will update on quit · Cancel",
+    };
+    let root = rune_updater::pill!(@label on_press, root, title, state.appearance.ui.accent, true,
+        move |_: &mut Cacharrito, _: &mut rune::Tx| {
+            rune_updater::request(rune_updater::Action::OnQuit(!scheduled));
+        }
+    );
     let target = &state.target;
     if target.buffer.row_count() == 0 {
         let detail = state.detail();

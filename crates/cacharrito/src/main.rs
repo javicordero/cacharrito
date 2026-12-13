@@ -14,6 +14,9 @@ mod ui;
 use rune::AppSpec;
 
 fn main() {
+    if rune_updater::entry("cacharrito", env!("CARGO_PKG_VERSION")) {
+        return;
+    }
     rune::set_app_id("io.github.javicordero.Cacharrito");
     let spec = AppSpec {
         scenes: ui::scenes::SCENES,
@@ -44,5 +47,5 @@ fn launch(spec: AppSpec<ui::app::Cacharrito>) {
             .expect("the headless thread panicked");
         return;
     }
-    rune::run(spec);
+    rune_updater::attach!(rune::App::new(spec)).run();
 }
