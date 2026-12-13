@@ -1,6 +1,6 @@
-# Contributing to Mandao
+# Contributing to Cacharrito
 
-Mandao is a native terminal emulator in Rust whose UI is drawn by Rune. It is project #002
+Cacharrito is a native terminal emulator in Rust whose UI is drawn by Rune. It is project #002
 of «My PC, My Software» by Javier Cordero, targeting Arch Linux + KDE Plasma 6
 + Wayland.
 
@@ -25,7 +25,7 @@ conventions below apply to all new work. The rules are the ones agreed in `docs/
   stay at parity (a test enforces it).
 - Code, identifiers, comments, commit messages and documents are written in **English**,
   except `README.es.md` and any Spanish translation explicitly requested.
-- User-facing strings live in the embedded catalogs (`crates/mandao/src/i18n/en.rs` and
+- User-facing strings live in the embedded catalogs (`crates/cacharrito/src/i18n/en.rs` and
   `es.rs`) and go through the `Messages` facade. A `locales/<lang>/` tree is the target
   layout, not the current one. Never concatenate translated fragments, and never translate
   terminal output, commands, paths, action ids or key names.
@@ -46,11 +46,11 @@ conventions below apply to all new work. The rules are the ones agreed in `docs/
 
 | Crate | Role | May depend on Rune? |
 |---|---|---|
-| `mandao-core` | VT emulator wrapper, Unicode/width, input encoding, OSC router, PTY, sessions | **No** |
-| `mandao-config` | TOML schema, merge, validation, themes, keybindings, XDG paths, hot reload | **No** |
-| `mandao` | Rune UI (terminal surface today; tabs, panes, settings, menu, links pending), i18n facade, CLI, wiring | Yes (only crate) |
+| `cacharrito-core` | VT emulator wrapper, Unicode/width, input encoding, OSC router, PTY, sessions | **No** |
+| `cacharrito-config` | TOML schema, merge, validation, themes, keybindings, XDG paths, hot reload | **No** |
+| `cacharrito` | Rune UI (terminal surface today; tabs, panes, settings, menu, links pending), i18n facade, CLI, wiring | Yes (only crate) |
 
-Dependencies point downward only. `mandao-core` and `mandao-config` must never depend on
+Dependencies point downward only. `cacharrito-core` and `cacharrito-config` must never depend on
 Rune, winit, wgpu or Wayland; CI checks the dependency tree.
 
 ## Dependency policy
@@ -59,7 +59,7 @@ Rune, winit, wgpu or Wayland; CI checks the dependency tree.
   Rune owns the window, GPU, text and platform layer and is not substituted.
 - `Cargo.lock` is committed and canonical; only M0 (or an explicit Main task) changes pins.
 - `deny.toml` allows MIT, Apache-2.0, BSD-3-Clause, CC0-1.0 and Unicode-3.0 (ICU4X).
-  GPL/AGPL code is not allowed in Mandao.
+  GPL/AGPL code is not allowed in Cacharrito.
 - Adopt mechanisms, not implementations. Do not copy code from other terminals (kitty and
   Konsole are GPL; Alacritty is Apache-2.0; Rune is MIT). Read the license before pasting
   anything.
@@ -76,7 +76,7 @@ Rune, winit, wgpu or Wayland; CI checks the dependency tree.
 
 ## Git flow
 
-- **Do not run `git add`, `git commit` or `git push` in the Mandao repository until Javier
+- **Do not run `git add`, `git commit` or `git push` in the Cacharrito repository until Javier
   explicitly authorizes it.** Prepare changes and leave them in the working tree.
 - One owner per path: a worker edits only its milestone's paths. Touching another
   milestone's files is a merge conflict by definition.
@@ -105,12 +105,12 @@ that parses child output must respect those rules.
 
 ## Proposing changes
 
-Open an issue or discussion in the Mandao repository (once published) or talk to Javier
+Open an issue or discussion in the Cacharrito repository (once published) or talk to Javier
 directly. For architecture changes, write an ADR under `docs/architecture/` only if Main asks
 for it; otherwise raise the question first.
 
 ## License
 
-Mandao's license is **TBD** (open question Q2; MIT recommended). Contributions cannot be
+Cacharrito's license is **TBD** (open question Q2; MIT recommended). Contributions cannot be
 formally licensed until that decision is made; ask Javier before contributing substantial
 code.

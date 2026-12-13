@@ -1,9 +1,9 @@
 # WezTerm deep-dive
 
-Research for Mandao (project #002). Source inspected: shallow clone of https://github.com/wez/wezterm at
+Research for Cacharrito (project #002). Source inspected: shallow clone of https://github.com/wez/wezterm at
 `01821526971234923bc13a67bb3296556b56260f` (HEAD, 2026-12-10, "overlays: add ctrl-u and ctrl-w filter shortcuts (#8027)").
 All paths below are relative to the WezTerm repository root. License: MIT (`LICENSE.md`, Copyright 2018-Present Wez Furlong).
-Host used for inspection: Windows; target for Mandao: Arch Linux + KDE Plasma + Wayland.
+Host used for inspection: Windows; target for Cacharrito: Arch Linux + KDE Plasma + Wayland.
 
 ## 1. Architecture
 
@@ -117,7 +117,7 @@ Adopt:
 - `Surface`/`Change` deltas plus `SequenceNo` dirty tracking for cheap repaints.
 - `StableRowIndex` for scrollback addressing that survives scrollback trimming.
 - Per-pane reader/parser thread with coalescing and an explicit notification enum.
-- Versioned PDU protocol (`CODEC_VERSION`, serde + zstd) if Mandao ever adds a mux/daemon mode.
+- Versioned PDU protocol (`CODEC_VERSION`, serde + zstd) if Cacharrito ever adds a mux/daemon mode.
 - `Domain` abstraction (local/ssh/tls/wsl/serial) for future remote panes.
 - Strict-schema Lua config (`mlua` vendored Lua 5.4) *if* Lua configuration is desired; otherwise keep a typed Rust config.
 - OSC 7/133/1337 shell integration and semantic zones from day one.
@@ -133,7 +133,7 @@ Avoid:
 
 ## 13. Recommendation
 
-Use `wezterm-term` (pinned to a commit, vendored if necessary) as Mandao's VT model behind Rune, plus `termwiz`'s escape parser and `portable-pty` for the PTY on Arch Linux. Keep the GUI/mux layers out. Wrap the model behind a small Mandao-owned trait so API churn in the WezTerm monorepo does not leak into the Rune UI. Budget for git dependencies and for implementing `TerminalConfiguration`; the payoff is a mature emulator with scrollback, sixel/kitty images, bidi and shell-integration zones.
+Use `wezterm-term` (pinned to a commit, vendored if necessary) as Cacharrito's VT model behind Rune, plus `termwiz`'s escape parser and `portable-pty` for the PTY on Arch Linux. Keep the GUI/mux layers out. Wrap the model behind a small Cacharrito-owned trait so API churn in the WezTerm monorepo does not leak into the Rune UI. Budget for git dependencies and for implementing `TerminalConfiguration`; the payoff is a mature emulator with scrollback, sixel/kitty images, bidi and shell-integration zones.
 
 ## Sources
 

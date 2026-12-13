@@ -1,8 +1,8 @@
-# 05 · Anomaly's Rune ecosystem: lessons for Mandao
+# 05 · Anomaly's Rune ecosystem: lessons for Cacharrito
 
 **Date:** 2026-12-11 · **Lens:** performance first · **Status:** research note
 
-**Question:** what can Mandao (Rust + Rune terminal emulator, Arch/KDE/Wayland target) learn from Anomaly's other Rune applications?
+**Question:** what can Cacharrito (Rust + Rune terminal emulator, Arch/KDE/Wayland target) learn from Anomaly's other Rune applications?
 
 ## Method
 
@@ -10,7 +10,7 @@
 - Extracted every repository's name and language from the page DOM, shortlisted the Rust ones, then screened each root `Cargo.toml` for a `rune` dependency with blobless shallow clones.
 - **11 repositories depend on Rune:** the framework (`rune`) plus 10 apps/libraries: `opencode-rune`, `anomaly-rune-ui`, `graft`, `hokum`, `clip`, `crypt`, `hex`, `spaceman`, `deadbolt`, `flicks`.
 - Deep-read: `opencode-rune`, `hokum`, `graft`, `clip`, `anomaly-rune-ui`, `rune`. Manifest/tree survey: `crypt`, `hex`, `spaceman`, `deadbolt`, `flicks`.
-- Clones were made outside the Mandao repo, under `%TEMP%\opencode\research\rune-lessons\ecosystem` (`--depth 1`).
+- Clones were made outside the Cacharrito repo, under `%TEMP%\opencode\research\rune-lessons\ecosystem` (`--depth 1`).
 
 ## Inventory
 
@@ -49,7 +49,7 @@ From `graft`, `hokum` and `clip`:
 - **Structural ratchets**: ≤ 800-line files, ≤ 94 app fields, folder breadth, fixed dialog sizes, generated tables checked in CI, architecture layers checked from `cargo metadata`.
 - **Unsafe policy**: `#![forbid(unsafe_code)]` in core and feature crates, with explicit FFI/GPU allowlists.
 - **Design-system value type**: `anomaly-rune-ui` passes one `Paint` (kit + density metrics + fonts + colors + hairline width) through every component, so theme/density changes reach all components uniformly.
-- **Two testing cultures coexist**: `anomaly-rune-ui` has normal unit tests and contrast invariants; `opencode-rune` has an explicit "zero automated tests, application code is truth" policy (verified by a guardrail script). Mandao should choose deliberately rather than copy either extreme.
+- **Two testing cultures coexist**: `anomaly-rune-ui` has normal unit tests and contrast invariants; `opencode-rune` has an explicit "zero automated tests, application code is truth" policy (verified by a guardrail script). Cacharrito should choose deliberately rather than copy either extreme.
 
 ## 3. Performance lessons (priority)
 
@@ -73,7 +73,7 @@ From `graft`, `hokum` and `clip`:
 - `session-view` computes conservative row-height seeds instead of measuring everything: per-line floors strictly below real typography, 4 pt width buckets, O(1) cold estimates capped at 16 KiB scanned per row, and never keys historical rows on live transcript revisions.
 - Rune's own `streaming_commit_bench` (3,000 keyed rows, 25 mounted, one row changing per frame) went from **169 → 118 allocations per commit (−30.2 %)**, −2.1 % requested bytes and 3.2–5.7 % better p50 after preserving keys and retaining the mounted-key set. The allocation count, not the timing, is the regression guard.
 
-### 3.4 Terminal-specific lessons (most directly applicable to Mandao)
+### 3.4 Terminal-specific lessons (most directly applicable to Cacharrito)
 
 `opencode-rune/crates/terminal` embeds **Ghostty-VT** through FFI and `features/terminal-surface` renders it in Rune; this is the closest existing proof that a Rune terminal is viable.
 
@@ -129,9 +129,9 @@ From `graft`, `hokum` and `clip`:
 - `graft`: explicitly "an experiment... done in a single night and not polished at all" by an agent swarm. Its 31 MB binary / 6–11 ms first frame / 0.58 ms median frame CPU / 0 ms idle figures are author claims with no checked-in bench.
 - `anomaly-rune-ui`: alpha internal kit, no license file, APIs break freely, but real code with tests.
 - `hokum`, `clip`, `hex`, `spaceman`, `deadbolt`, `crypt`, `flicks`: real apps with real platform code and differing maturity; `crypt`, `clip` and `anomaly-rune-ui` lack a root license file.
-- `rune` itself is pre-release: apps pin a `dev` git rev, and Rune does not take pull requests. This is the ecosystem's main risk for Mandao.
+- `rune` itself is pre-release: apps pin a `dev` git rev, and Rune does not take pull requests. This is the ecosystem's main risk for Cacharrito.
 
-## 7. Recommendations for Mandao (prioritized)
+## 7. Recommendations for Cacharrito (prioritized)
 
 | # | Recommendation | Source | Why it matters for a terminal |
 | --- | --- | --- | --- |
@@ -149,7 +149,7 @@ From `graft`, `hokum` and `clip`:
 | 12 | Use a kernel + `StateSlots` + feature crates with `dyn` boundaries; do not grow the app struct | `opencode-rune` | Keeps compile times and frame cost flat as features land |
 | 13 | Pin Rune by rev and expect to carry the `[patch.crates-io]` block for winit/wgpu-hal/naga/parley/accesskit | every app | There is no stable Rune release |
 
-**Do not copy blindly:** the zero-tests policy (Mandao needs VT conformance tests), the 800-line cap as dogma, the Windows exe/DLL trick on other platforms, the JS plugin layer if it adds complexity without a Mandao use case, or README performance claims without local measurement.
+**Do not copy blindly:** the zero-tests policy (Cacharrito needs VT conformance tests), the 800-line cap as dogma, the Windows exe/DLL trick on other platforms, the JS plugin layer if it adds complexity without a Cacharrito use case, or README performance claims without local measurement.
 
 ## 8. Repositories checked without a Rune dependency
 

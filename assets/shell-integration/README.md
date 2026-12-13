@@ -1,6 +1,6 @@
 # Shell integration
 
-Optional snippets that make Mandao aware of the shell's working directory
+Optional snippets that make Cacharrito aware of the shell's working directory
 and command boundaries. They are sourced by the user's shell; nothing here
 edits `~/.bashrc`, `~/.zshrc` or `~/.config/fish/config.fish`.
 
@@ -13,7 +13,7 @@ edits `~/.bashrc`, `~/.zshrc` or `~/.config/fish/config.fish`.
 ## What they emit
 
 - **OSC 7** `ESC ] 7 ; file://HOST/PATH ST`: the current directory,
-  percent-encoded. Mandao uses it to inherit the cwd for new tabs and
+  percent-encoded. Cacharrito uses it to inherit the cwd for new tabs and
   windows. The host is the short hostname (the terminal only changes
   directory locally when it matches).
 - **OSC 133** prompt marks: `A` prompt start, `C` command output start,
@@ -26,20 +26,20 @@ edits `~/.bashrc`, `~/.zshrc` or `~/.config/fish/config.fish`.
 
 ```bash
 # ~/.bashrc
-[ -f ~/.local/share/mandao/shell-integration/bash.sh ] && . ~/.local/share/mandao/shell-integration/bash.sh
+[ -f ~/.local/share/cacharrito/shell-integration/bash.sh ] && . ~/.local/share/cacharrito/shell-integration/bash.sh
 ```
 
 ```zsh
 # ~/.zshrc
-[ -f ~/.local/share/mandao/shell-integration/zsh.sh ] && source ~/.local/share/mandao/shell-integration/zsh.sh
+[ -f ~/.local/share/cacharrito/shell-integration/zsh.sh ] && source ~/.local/share/cacharrito/shell-integration/zsh.sh
 ```
 
 ```fish
 # ~/.config/fish/config.fish
-test -f ~/.local/share/mandao/shell-integration/fish.fish; and source ~/.local/share/mandao/shell-integration/fish.fish
+test -f ~/.local/share/cacharrito/shell-integration/fish.fish; and source ~/.local/share/cacharrito/shell-integration/fish.fish
 ```
 
-System-wide installs live in `/usr/share/mandao/shell-integration/`; adjust
+System-wide installs live in `/usr/share/cacharrito/shell-integration/`; adjust
 the path. Snippets are idempotent: sourcing them twice is a no-op.
 
 ## Disable / uninstall
@@ -49,7 +49,7 @@ installed snippets but never touches your rc files or your shell config.
 
 ## Remote sessions
 
-Over SSH the remote host usually lacks Mandao's terminfo entry. Either
-forward it (`infocmp -x mandao | ssh host tic -x`) or use
+Over SSH the remote host usually lacks Cacharrito's terminfo entry. Either
+forward it (`infocmp -x cacharrito | ssh host tic -x`) or use
 `TERM=xterm-256color` for the remote shell. OSC 7 keeps working; the
 terminal treats a foreign hostname as metadata and does not chdir.

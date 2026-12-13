@@ -1,9 +1,9 @@
-<h1 align="center">Mandao</h1>
+<h1 align="center">Cacharrito</h1>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terminal-dark.png">
-    <img src="docs/assets/terminal.png" alt="Mandao" width="72">
+    <img src="docs/assets/terminal.png" alt="Cacharrito" width="72">
   </picture>
 </p>
 
@@ -26,28 +26,28 @@
   · <a href="#primera-ejecución">Primera ejecución</a> · <a href="#funciones-destacadas">Funciones destacadas</a> · <a href="#atajos">Atajos</a>
 </p>
 
-Mandao es un emulador de terminal escrito en Rust: un núcleo de terminal sobre un PTY
+Cacharrito es un emulador de terminal escrito en Rust: un núcleo de terminal sobre un PTY
 real, una capa de configuración TOML y una interfaz Rune. Es un único proceso nativo, sin
 Electron y sin runtime web. La plataforma objetivo es Arch Linux + KDE Plasma 6 + Wayland;
 Windows 11 + WSL2 Arch es el entorno de desarrollo. Está en pre-alfa (versión del workspace
 `0.0.1`).
 
-**Pruébalo:** compila el workspace, ejecuta `cargo run -p mandao`, escribe `pwd` y pulsa
+**Pruébalo:** compila el workspace, ejecuta `cargo run -p cacharrito`, escribe `pwd` y pulsa
 Intro. La shell imprime el directorio de trabajo en el panel de terminal.
 
 ## My PC, My Software
 
 Instalé Arch Linux y KDE Plasma en un viejo HP Pavilion y paré justo antes de descargar los
-programas de siempre. Mandao es una de las herramientas que me estoy haciendo con Rust y
+programas de siempre. Cacharrito es una de las herramientas que me estoy haciendo con Rust y
 [Rune](https://github.com/anomalyco/rune).
 
-![My PC, My Software: el portátil del proyecto y las seis fichas de proyecto, con Mandao (#002) resaltado en verde](docs/assets/desktop-es.png)
+![My PC, My Software: el portátil del proyecto y las siete fichas de proyecto, con Cacharrito (#002) resaltado en verde](docs/assets/desktop-es.png)
 
 ### ¿Cómo contaría en el diario por qué tarda tanto una compilación?
 
 | Proyecto | Una entrada del diario, paso a paso |
 | :--- | :--- |
-| `#002` **[Mandao](#primera-ejecución)** | **Lanzo la compilación en la terminal.** |
+| `#002` **[Cacharrito](#primera-ejecución)** | **Lanzo la compilación en la terminal.** |
 | `#004` Chivato | Miro qué procesos consumen CPU. |
 | `#001` Capturador | Capturo las dos ventanas y las combino en una imagen. |
 | `#003` Cajonera | Muevo el PNG a la carpeta del diario. |
@@ -61,17 +61,17 @@ descargar. El repositorio es privado: ejecuta este bloque en una máquina que ya
 copia del proyecto. La instalación en Linux aún no está validada en la máquina objetivo.
 
 ```text
-Compila e instala Mandao para mi usuario de Linux desde esta copia
+Compila e instala Cacharrito para mi usuario de Linux desde esta copia
 (el repositorio es privado; no lo clones desde GitHub).
 Instala las dependencias de Arch de docs/BUILD.md: base-devel,
 git, rustup, pkgconf, libxkbcommon, wayland, mesa,
 vulkan-icd-loader, fontconfig, freetype2. Pregunta antes de usar sudo.
 Desde la raíz del repositorio, detente si falla algún paso:
-cargo build --release -p mandao
+cargo build --release -p cacharrito
 PREFIX="$HOME/.local" bash scripts/install.sh
 Comprueba el ejecutable y el lanzador:
-test -x ~/.local/bin/mandao
-test -f ~/.local/share/applications/io.github.javicordero.Mandao.desktop
+test -x ~/.local/bin/cacharrito
+test -f ~/.local/share/applications/io.github.javicordero.Cacharrito.desktop
 Dime cómo abrirlo o qué falta.
 ```
 
@@ -80,24 +80,24 @@ Dime cómo abrirlo o qué falta.
 ### Arch Linux / WSL2 Arch
 
 Instala las dependencias de [docs/BUILD.md](docs/BUILD.md) y compila en el sistema de
-archivos de Linux (por ejemplo `~/src/mandao`), **nunca en `/mnt/c`**. Desde la raíz del
+archivos de Linux (por ejemplo `~/src/cacharrito`), **nunca en `/mnt/c`**. Desde la raíz del
 repositorio:
 
 ```sh
-cargo build --release -p mandao
+cargo build --release -p cacharrito
 PREFIX="$HOME/.local" bash scripts/install.sh
-~/.local/bin/mandao
+~/.local/bin/cacharrito
 ```
 
 `scripts/install.sh` escribe el ejecutable, la entrada de escritorio, los iconos, el
-terminfo y los fragmentos de shell bajo `~/.local`; nunca toca tu configuración de Mandao.
-Para probar la aplicación sin instalarla, ejecuta `cargo run -p mandao`.
+terminfo y los fragmentos de shell bajo `~/.local`; nunca toca tu configuración de Cacharrito.
+Para probar la aplicación sin instalarla, ejecuta `cargo run -p cacharrito`.
 
 <details>
 <summary>Desinstalar</summary>
 
 `PREFIX="$HOME/.local" bash scripts/uninstall.sh` elimina exactamente los archivos que
-instala `install.sh`. Tu configuración en `~/.config/mandao` y los archivos de configuración
+instala `install.sh`. Tu configuración en `~/.config/cacharrito` y los archivos de configuración
 de tu shell no se tocan.
 
 </details>
@@ -109,7 +109,7 @@ Instala Git, Rust para `x86_64-pc-windows-msvc`, Visual Studio Build Tools con l
 trabajo de C++ y el SDK de Windows. Después, desde la raíz del repositorio:
 
 ```powershell
-cargo run -p mandao
+cargo run -p cacharrito
 ```
 
 Las compilaciones debug de Rune pueden necesitar una pila de 64 MiB en el hilo principal;
@@ -124,7 +124,7 @@ cual; ver [packaging/arch/README.md](packaging/arch/README.md).
 
 ## Primera ejecución
 
-Ejecuta `cargo run -p mandao` (o el `mandao` instalado) y escribe `pwd` en la terminal. Tu
+Ejecuta `cargo run -p cacharrito` (o el `cacharrito` instalado) y escribe `pwd` en la terminal. Tu
 shell se ejecuta en un PTY real e imprime el directorio actual. Arrastra sobre la salida para
 seleccionarla, pulsa `Ctrl+Mayús+C` para copiarla y `Ctrl+Mayús+V` para pegarla. La rueda o
 `Mayús+RePág` / `Mayús+AvPág` recorren el historial; al escribir vuelves al prompt.
@@ -133,18 +133,18 @@ seleccionarla, pulsa `Ctrl+Mayús+C` para copiarla y `Ctrl+Mayús+V` para pegarl
 
 - **Una sola ventana nativa.** Rune dibuja la superficie de terminal y es dueño de la
   ventana, la GPU y la capa de plataforma; el núcleo de terminal no depende de Rune.
-- **PTY real, shell real.** Mandao ejecuta tu shell; el autocompletado, las sugerencias y el
+- **PTY real, shell real.** Cacharrito ejecuta tu shell; el autocompletado, las sugerencias y el
   historial siguen siendo suyos.
 - **Lo básico de una terminal.** Selección arrastrando, copiar y pegar, historial, zoom de
   fuente y pantalla completa.
 - **Configuración TOML.** Temas, atajos y rutas XDG, con interfaz en inglés y en español.
-- **Temas incluidos.** Mandao (oscuro, el predeterminado), Ember Dark y Ember Light.
+- **Temas incluidos.** Cacharrito (oscuro, el predeterminado), Ember Dark y Ember Light.
   `theme = "auto"` elige hoy el tema oscuro; la detección del color del sistema está
   pendiente.
 - **Integración con la shell.** Fragmentos OSC 7/133 opcionales para bash, zsh y fish.
 
 Aún no están en la interfaz: barras de pestañas y divisiones, editor de ajustes, buscador,
-paleta de comandos y menús contextuales. La entrada terminfo `mandao` se incluye, pero la
+paleta de comandos y menús contextuales. La entrada terminfo `cacharrito` se incluye, pero la
 interfaz todavía exporta `TERM=xterm-256color`. Ver [docs/PLAN.md](docs/PLAN.md).
 
 ## Atajos
@@ -191,7 +191,7 @@ usados conservan sus propias licencias.
 ## Créditos
 
 - [Rune](https://github.com/anomalyco/rune) de Anomaly (MIT): el framework de interfaz con el
-  que se construye Mandao. Mandao no sustituye a Rune.
+  que se construye Cacharrito. Cacharrito no sustituye a Rune.
 - Terminales estudiadas como referencia: Alacritty, kitty, Ghostty, WezTerm, Rio, foot y
   Konsole, además de su documentación y sus suites de test.
 - Librerías Rust usadas: `alacritty_terminal` (Apache-2.0), `portable-pty`,
@@ -199,7 +199,7 @@ usados conservan sus propias licencias.
   `bitflags` y `log`.
 
 No se ha copiado código fuente de estos proyectos: sus mecanismos y comportamiento se
-estudiaron en el código y la documentación, y la implementación de Mandao es código propio
+estudiaron en el código y la documentación, y la implementación de Cacharrito es código propio
 contra interfaces documentadas. Las notas por proyecto están en `docs/research/`.
 
 ---

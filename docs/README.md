@@ -1,6 +1,6 @@
-# Mandao documentation
+# Cacharrito documentation
 
-Index of the documentation in this repository (2026-12-11). Mandao is a native terminal
+Index of the documentation in this repository (2026-12-11). Cacharrito is a native terminal
 emulator in Rust with a Rune UI, targeting Arch Linux + KDE Plasma 6 + Wayland.
 
 > **Status:** early implementation. The M0 workspace exists and builds; the terminal core,

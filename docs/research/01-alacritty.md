@@ -105,7 +105,7 @@ Its own description is "Library for writing terminal emulators"
 - `Dimensions` can be implemented by the host; `term::test::TermSize` is
   public (not cfg(test)) at `term/mod.rs:2416`.
 
-### Headless use (the critical point for Mandao): **yes**
+### Headless use (the critical point for Cacharrito): **yes**
 `alacritty_terminal` does **not** depend on winit, glutin or any UI crate.
 `event_loop`, `tty` and `thread` are `#[cfg(not(target_family = "wasm"))]`;
 `Term`, `Grid` and `vte` compile without them (0.26.1-dev changelog: "Web
@@ -199,7 +199,7 @@ exact version.
   treat "fastest terminal" as marketing until measured on the target
   hardware (Arch/KDE/Wayland) with a defined workload.
 
-## 4. Ideas for Mandao
+## 4. Ideas for Cacharrito
 
 **Adopt**
 1. Strict separation of terminal state (`Term`) from UI, with an
@@ -214,21 +214,21 @@ exact version.
 8. Bounded per-cell extra memory (`MAX_ZEROWIDTH_CHARS`) as an anti-DoS rule.
 
 **Avoid / watch**
-1. Do not drag in the OpenGL/glutin renderer or winit input layer; Mandao
+1. Do not drag in the OpenGL/glutin renderer or winit input layer; Cacharrito
    renders with Rune.
 2. Do not assume mouse/keyboard reporting is reusable - it lives in the
    binary crate and must be ported.
 3. Missing grapheme clustering, sixel and kitty graphics may matter for
    modern CLI tools; plan an extension layer.
 4. A 0.x dependency with frequent breaking changes: wrap it behind a
-   Mandao-owned trait and pin the version.
+   Cacharrito-owned trait and pin the version.
 5. Full-width `Row<Cell>` per scrollback line is memory-hungry at 100k lines;
-   if Mandao needs deep history, consider a compressed representation.
+   if Cacharrito needs deep history, consider a compressed representation.
 
 ## 5. Recommendation
 
 Use `alacritty_terminal` (pinned, e.g. `=0.26.0`) as the **emulation core**
-behind a Mandao-owned abstraction, with Rune as the renderer and Mandao's own
+behind a Cacharrito-owned abstraction, with Rune as the renderer and Cacharrito's own
 input encoding. It is a strong ready-made Rust VT engine: headless by design, no UI dependencies, Apache-2.0, actively maintained, and
 its damage-tracking API is exactly what an incremental Rune renderer needs.
 Reimplement (or port with attribution) the encoding logic from

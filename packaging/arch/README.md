@@ -9,8 +9,8 @@ Nothing has been published.
 cd packaging/arch
 makepkg --printsrcinfo > .SRCINFO   # regenerate after every PKGBUILD change
 makepkg -si                        # build and install locally
-namcap PKGBUILD mandao-*.pkg.tar.zst
-pacman -U mandao-*.pkg.tar.zst      # install an already built package
+namcap PKGBUILD cacharrito-*.pkg.tar.zst
+pacman -U cacharrito-*.pkg.tar.zst      # install an already built package
 ```
 
 A clean-chroot build (`devtools`, e.g. `extra-x86_64-build`) is required
@@ -18,14 +18,14 @@ before publishing because Rune is pinned to a git revision.
 
 ## Before publishing
 
-1. Fill `depends` from `ldd target/release/mandao`; do not guess.
+1. Fill `depends` from `ldd target/release/cacharrito`; do not guess.
 2. Replace `sha256sums=('SKIP')` with `updpkgsums` output.
 3. Confirm the license (ARCHITECTURE D17) and ship a `LICENSE` file.
 4. Run `namcap` on the PKGBUILD and the package; fix warnings.
 5. Build in a clean chroot with the pinned Rune revision reachable.
-6. `git clone ssh://aur@aur.archlinux.org/mandao.git`, copy
+6. `git clone ssh://aur@aur.archlinux.org/cacharrito.git`, copy
    `PKGBUILD` + `.SRCINFO`, commit and push. Optionally add a
-   `mandao-bin` package later.
+   `cacharrito-bin` package later.
 
 ## Notes
 

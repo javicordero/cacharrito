@@ -3,11 +3,11 @@
 **Status:** the core, PTY/sessions, configuration and the Rune terminal surface are
 implemented (M1-M5, M8; M2/M3 acceptance suites still pending), so entries mix
 development-environment issues with expected behaviour. Each item is labelled **verified** (reproduced in the research/spikes or by a
-test) or **expected** (predicted from the architecture, not yet reproduced in Mandao).
+test) or **expected** (predicted from the architecture, not yet reproduced in Cacharrito).
 
 ## Nothing builds
 
-**Symptom:** `cargo build` fails before compiling Mandao.
+**Symptom:** `cargo build` fails before compiling Cacharrito.
 **Cause:** wrong working directory, a toolchain that is not the project pin, or Cargo cannot
 fetch the Rune git dependency.
 **Fix:** run from the repository root; `rustup show` must select 1.99.1 (see below); make sure
@@ -39,7 +39,7 @@ overflow, then rebuild and verify the fix; release builds are not affected. See
 
 **Symptom:** builds are extremely slow or the config watcher behaves oddly.
 **Cause:** the checkout lives on `/mnt/c`.
-**Fix:** clone/copy to the Linux filesystem (for example `~/src/mandao`) and build there.
+**Fix:** clone/copy to the Linux filesystem (for example `~/src/cacharrito`) and build there.
 *(verified in the Rune spike)*
 
 **Symptom:** `vulkaninfo` warm-up or the app prints "dzn is not a conformant Vulkan
@@ -51,7 +51,7 @@ path. *(verified in the Rune spike)*
 
 **Symptom:** the window looks wrong or input/fonts/scale are off under WSLg.
 **Cause:** WSLg is an emulated Wayland server, not KWin.
-**Fix:** validate these on the real Arch + KDE Plasma machine; do not file them as Mandao bugs
+**Fix:** validate these on the real Arch + KDE Plasma machine; do not file them as Cacharrito bugs
 from WSLg alone. *(verified limitation)*
 
 **Symptom:** missing `libxkbcommon` / `wayland` / Vulkan libraries.
@@ -76,20 +76,20 @@ confirmation pending); `Cargo.lock` records the resolved revision. *(expected)*
 
 **Symptom:** a config reload is rejected.
 **Cause:** invalid TOML or a semantic error.
-**Fix:** `mandao-config`'s `HotReload` keeps the last-known-good config and exposes the
+**Fix:** `cacharrito-config`'s `HotReload` keeps the last-known-good config and exposes the
 diagnostics banner (`file:line:column`); the Rune UI does not draw that banner yet and hot
 reload is not wired into it. The `--check-config` CLI flag is planned. Unknown keys are only
 warnings. *(config side implemented and tested; UI side planned)*
 
 ## Terminal behaviour
 
-**Symptom:** `TERM=mandao` is unknown inside the terminal.
-**Cause:** the `mandao` terminfo entry is not installed, and the UI still exports
+**Symptom:** `TERM=cacharrito` is unknown inside the terminal.
+**Cause:** the `cacharrito` terminfo entry is not installed, and the UI still exports
 `TERM=xterm-256color` while that wiring is pending.
-**Fix:** install the terminfo entry from `assets/terminfo` (M11); `TERM_PROGRAM=mandao` is
+**Fix:** install the terminfo entry from `assets/terminfo` (M11); `TERM_PROGRAM=cacharrito` is
 already set. *(expected)*
 
-**Symptom:** a shortcut never reaches Mandao.
+**Symptom:** a shortcut never reaches Cacharrito.
 **Cause:** KWin grabbed it first.
 **Fix:** check System Settings → Shortcuts and rebind either side. See
 [KEYBINDINGS.md](KEYBINDINGS.md). *(expected)*
@@ -103,7 +103,7 @@ in the router; UI pending)*
 ## Performance
 
 **Symptom:** the terminal feels slow.
-**Cause:** unknown; there are no target-hardware Mandao measurements yet.
+**Cause:** unknown; there are no target-hardware Cacharrito measurements yet.
 **Fix:** reproduce with the protocol in [BENCHMARKS.md](BENCHMARKS.md) on the real Arch
 machine. WSL numbers are not valid. Do not claim a fix without raw data.
 

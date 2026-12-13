@@ -90,7 +90,7 @@ Only `PSEUDOCONSOLE_INHERIT_CURSOR` is defined in the public Windows SDK header.
 values are a de-facto contract with conhost (WezTerm defines them manually; conhost.exe contains
 the matching `--resizeQuirk` and `--passthrough` strings). Treat them as best-effort.
 
-Recommended initial flags for Mandao: `0`. Add `WIN32_INPUT_MODE` only when the key encoder can
+Recommended initial flags for Cacharrito: `0`. Add `WIN32_INPUT_MODE` only when the key encoder can
 produce the sequences; add `INHERIT_CURSOR` only after the VT parser answers DSR.
 
 ### 1.4 Resize
@@ -115,7 +115,7 @@ produce the sequences; add `INHERIT_CURSOR` only after the VT parser answers DSR
   with a comment citing the documented deadlock.
 - Track the child with a process handle (`WaitForSingleObject`/`RegisterWaitForSingleObject`,
   `GetExitCodeProcess`). There is no `SIGCHLD`.
-- Assign the shell to a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` so closing Mandao
+- Assign the shell to a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` so closing Cacharrito
   kills the whole process tree, including children that ignore `CTRL_CLOSE_EVENT`.
 
 ## 2. Unix PTY vs ConPTY
@@ -187,7 +187,7 @@ produce the sequences; add `INHERIT_CURSOR` only after the VT parser answers DSR
 
 ## 4. Shell detection and launching
 
-Mandao should be config-first: `shell.program`, `shell.args`, `shell.cwd`, `shell.env`, with
+Cacharrito should be config-first: `shell.program`, `shell.args`, `shell.cwd`, `shell.env`, with
 platform defaults only when unset.
 
 | Shell | How to find / launch |
@@ -201,7 +201,7 @@ platform defaults only when unset.
 
 Recommended Windows default order: `pwsh.exe` if found, else Windows PowerShell, else
 `%COMSPEC%`. Environment to set for the child: `TERM`, `COLORTERM`,
-`TERM_PROGRAM=mandao`, `TERM_PROGRAM_VERSION`; optionally a session id akin to `WT_SESSION`.
+`TERM_PROGRAM=cacharrito`, `TERM_PROGRAM_VERSION`; optionally a session id akin to `WT_SESSION`.
 
 Environment blocks on Windows are UTF-16, null-separated, case-insensitive in key names.
 Deduplicate keys (Alacritty does) and pass `CREATE_UNICODE_ENVIRONMENT`.
@@ -227,7 +227,7 @@ Deduplicate keys (Alacritty does) and pass `CREATE_UNICODE_ENVIRONMENT`.
 - User copy/paste: selection + shortcuts (Windows convention is Ctrl+V; Unix terminals often
   use Ctrl+Shift+V), right-click paste, and bracketed paste (DECSET 2004).
 - OSC 52 lets applications write the clipboard. Windows Terminal implements it but gates it on
-  `AllowVtClipboardWrite` and focus; Mandao should do the same with an explicit policy.
+  `AllowVtClipboardWrite` and focus; Cacharrito should do the same with an explicit policy.
 - Windows formats: `CF_UNICODETEXT`, `HTML Format`, RTF, PNG. The clipboard needs a message
   loop/STA. Rune's `rune-transfer` already covers Windows multi-MIME clipboard access
   (`RegisterClipboardFormatW`).
@@ -238,13 +238,13 @@ Deduplicate keys (Alacritty does) and pass `CREATE_UNICODE_ENVIRONMENT`.
 
 - ConPTY never renders; fonts are entirely the terminal UI's concern.
 - Rune's text stack (Parley shaping + DirectWrite rasterization on Windows) can supply shaping,
-  fallback and rasterization, but Mandao must define exact cell metrics: advance width, ascent,
+  fallback and rasterization, but Cacharrito must define exact cell metrics: advance width, ascent,
   descent, line gap, and how fallback glyphs are centered in a cell.
 - Handle wide CJK, emoji (ZWJ, color), combining marks, box-drawing and Powerline glyphs, and
   decide whether ligatures are allowed (they break naive cell mapping).
 - Recompute metrics on DPI change (per-monitor DPI) and resize ConPTY accordingly.
 
-## 6. Minimal abstraction for Mandao
+## 6. Minimal abstraction for Cacharrito
 
 The goal is one small seam, not a cross-platform process framework.
 
@@ -290,7 +290,7 @@ Rules that keep Windows open without over-engineering:
   `alacritty_terminal/tests/ref/*.recording` fixtures are a good model.
 - Do not abstract windowing, clipboard or fonts behind the PTY trait; Rune already covers those.
 - Optional shortcut: WezTerm's `portable-pty` crate implements both backends. Using it as a
-  reference or temporary dependency is reasonable, but Mandao should own its trait either way.
+  reference or temporary dependency is reasonable, but Cacharrito should own its trait either way.
 
 ## 7. Rune UI on Windows: requirements and limitations
 
@@ -308,10 +308,10 @@ clipboard and IME composition in `rune-edit`.
   confirm the target VM/GPU before shipping.
 - Pin a Rune `dev` revision and mirror its `[patch.crates-io]` block (`winit`, `wgpu-hal`,
   `naga`, `parley_engine`, `sctk-adwaita`). Rune is pre-release and its API moves.
-- Build Mandao as a GUI-subsystem executable; the shell gets its console from the pseudoconsole,
+- Build Cacharrito as a GUI-subsystem executable; the shell gets its console from the pseudoconsole,
   so no console window is needed.
 
-### Mandao-specific work on top of Rune
+### Cacharrito-specific work on top of Rune
 
 - A cell-grid widget: cursor, selection, scrollback, wide/emoji/combining cells and exact
   monospace metrics.
@@ -323,7 +323,7 @@ clipboard and IME composition in `rune-edit`.
 
 ### Limitations and risks
 
-- Rune has no terminal emulator or PTY; that is all Mandao.
+- Rune has no terminal emulator or PTY; that is all Cacharrito.
 - Rune is retained-mode. High-throughput PTY output (build logs, `yes`, `cat` of a large file)
   can overwhelm per-frame commits if every chunk triggers a view rebuild. Coalesce reads, batch
   frames, repaint dirty rows, avoid one element per cell, and measure with strobe.
@@ -346,7 +346,7 @@ clipboard and IME composition in `rune-edit`.
 - Test matrix: cmd, Windows PowerShell, pwsh, WSL, Git Bash; Ctrl+C; resize during output;
   closing with a running child; Unicode/emoji; paste and OSC 52.
 - Later: ship `conpty.dll`/`OpenConsole.exe` for consistent ConPTY behavior on older Windows,
-  Win32 input mode, OSC 52 policy, and conhost handoff if Mandao ever wants to be the default
+  Win32 input mode, OSC 52 policy, and conhost handoff if Cacharrito ever wants to be the default
   terminal.
 
 ## Sources

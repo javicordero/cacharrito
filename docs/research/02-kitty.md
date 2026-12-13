@@ -1,4 +1,4 @@
-# Kitty (kovidgoyal/kitty) - research report for Mandao
+# Kitty (kovidgoyal/kitty) - research report for Cacharrito
 
 | Field | Value |
 |---|---|
@@ -21,14 +21,14 @@ Kitty is **not** a tmux-style client/server multiplexer. One kitty process owns 
 - `kitty/launcher/main.c` launches the app; `kitty/launcher/single-instance.c` implements `--single-instance`: a new `kitty` invocation connects to the existing instance and passes a file descriptor through `KITTY_SI_DATA`. `kitty/main.py` (around line 699) reads it and hands it to `Boss` as `talk_fd`.
 - The same socket is the remote-control server. `Boss.listen_on()` (`kitty/boss.py:291`) binds a Unix socket (or TCP, optionally with a password). `KITTY_LISTEN_ON` is exported to children (`kitty/child.py:559-561`). Commands are dispatched by `Boss._handle_remote_command()` (`boss.py:937`) and `Boss.peer_message_received()` (`boss.py:1155`).
 - Remote-control wire format is DCS-framed JSON: `ESC P @kitty-cmd {json} ESC \`, documented in `docs/rc_protocol.rst`. Client code is `kitty/remote_control.py` plus `kitty/rc/*.py` (46 files, mostly one per command). Password-protected control encrypts the command with X25519 ECDH + AES-256-GCM.
-- Consequence for Mandao: a single Rust process per instance plus a Unix-socket JSON API is a proven, simple model. A separate daemon is only needed for session persistence.
+- Consequence for Cacharrito: a single Rust process per instance plus a Unix-socket JSON API is a proven, simple model. A separate daemon is only needed for session persistence.
 
 ### 1.2 PTY and I/O
 
 - `kitty/child.py` creates the PTY with `os.openpty()` (`openpty()`, line 369) and models the shell as `Child`; `kitty/child.c` forks/execs and redirects stdin/stdout/stderr to the PTY slave (around line 261).
 - `kitty/child-monitor.c` owns PTY I/O. It starts an `io_thread` and a `talk_thread` (line 63), reads in 1 KiB chunks and gathers at most 64 KiB (`PTY_READ_CHUNK`, `PTY_GATHER_MAX`, lines 2073-2084), resizes with `pty_resize()` (line 899), reaps children and feeds the VT parser.
 - Parsing is eager; drawing is paced by the compositor's frame callbacks (see `docs/performance.rst`). Decoupling PTY I/O from rendering is the key latency decision.
-- Consequence for Mandao: one reader thread (or async task) per PTY, a bounded channel into the parser, and never block the renderer on the PTY.
+- Consequence for Cacharrito: one reader thread (or async task) per PTY, a bounded channel into the parser, and never block the renderer on the PTY.
 
 ### 1.3 Screen state, scrollback and Unicode
 
@@ -70,13 +70,13 @@ Kitty is **not** a tmux-style client/server multiplexer. One kitty process owns 
 
 `kitty/shell_integration.py` plus `shell-integration/{bash,zsh,fish,ssh}` implement OSC 133 semantic marks (prompt start, command start, output start, command end), cwd/title reporting, prompt redraw on resize, click-to-move cursor, last-command pager, and `kitten ssh` bootstrapping over SSH. `kitty/marks.py` implements scrollback markers (exposed as `create_marker` / `remove_marker` remote commands).
 
-### 1.9 Wayland / Linux notes for Mandao's target
+### 1.9 Wayland / Linux notes for Cacharrito's target
 
 Kitty's GLFW fork shows the Wayland surface a terminal needs: `wl_window.c` (xdg-shell, decorations, data device), `wl_text_input.c` (IME, text-input), `wl_cursors.c`, `wl_init.c`; optional protocols `wlr-layer-shell-unstable-v1.xml` (panels/quake mode), `kwin-blur-v1.xml`, virtual keyboard/pointer, and `xdg-toplevel-drag` for tab dragging. On KDE Plasma/KWin expect xdg-decoration negotiation (server-side decorations), `wl_data_device` for clipboard/DnD, and fractional-scale-v1 + viewporter for HiDPI.
 
 ## 2. Feature parity checklist for daily developer use
 
-Priority is a proposal for Mandao: P0 = cannot replace kitty without it; P1 = expected by most developers; P2 = differentiator/ecosystem.
+Priority is a proposal for Cacharrito: P0 = cannot replace kitty without it; P1 = expected by most developers; P2 = differentiator/ecosystem.
 
 | Area | What kitty provides | Where | Priority |
 |---|---|---|---|
@@ -123,14 +123,14 @@ Caveats worth recording: the table labels the kitty entry "1.0.0" while this che
 
 **Energy/CPU.** The project has no energy measurement; it publishes CPU usage while scrolling in `less` on an old i7-4820K: kitty 6-8%, xterm 5-7% (visibly janky), gnome-terminal 15-17%, konsole 29-31%. This is a proxy measured with htop, not a controlled study.
 
-**Takeaway for Mandao.** The credible engineering claims are architectural: eager parsing, SIMD text handling, a VRAM glyph cache, damage-based redraw and frame-callback pacing. Chasing the MB/s table is less useful than measuring p50/p99 input latency, idle CPU, and scroll smoothness on the actual KDE/Wayland target.
+**Takeaway for Cacharrito.** The credible engineering claims are architectural: eager parsing, SIMD text handling, a VRAM glyph cache, damage-based redraw and frame-callback pacing. Chasing the MB/s table is less useful than measuring p50/p99 input latency, idle CPU, and scroll smoothness on the actual KDE/Wayland target.
 
 ## 4. License: GPL-3.0 and code reuse
 
 - `LICENSE` is GNU GPL v3; `pyproject.toml` declares `GPL-3.0-only` (not "or later"). Source headers say "License: GPL v3 Copyright: ... Kovid Goyal".
-- If Mandao links, ports or otherwise incorporates kitty code, the combined work must be distributed under GPL-3.0 (source available, same freedoms, no extra restrictions). That is incompatible with keeping Mandao proprietary.
+- If Cacharrito links, ports or otherwise incorporates kitty code, the combined work must be distributed under GPL-3.0 (source available, same freedoms, no extra restrictions). That is incompatible with keeping Cacharrito proprietary.
 - GPL-3.0 is a copyright license with a patent grant and anti-tivoization obligations for "User Products"; it does **not** grant rights to the kitty name or logo.
-- Reimplementing the *protocols* from their specifications is a different matter from copying code: the specifications in `docs/*.rst` are copyrighted text, and the code is copyrighted, but the functional ideas (escape sequences, wire formats) can be independently implemented. Do not copy spec prose or source; write Mandao's own tests from observed behaviour.
+- Reimplementing the *protocols* from their specifications is a different matter from copying code: the specifications in `docs/*.rst` are copyrighted text, and the code is copyrighted, but the functional ideas (escape sequences, wire formats) can be independently implemented. Do not copy spec prose or source; write Cacharrito's own tests from observed behaviour.
 - Third-party bits differ: `3rdparty/base64` is BSD-style; `3rdparty/ringbuf` and `verstable.h` are permissive. Test fonts under `kitty_tests/` carry their own licenses.
 - Recommendation: keep the kitty clone as a reference only, reimplement in Rust, and treat any GPL code adoption as an explicit product-license decision.
 
@@ -157,13 +157,13 @@ Caveats worth recording: the table labels the kitty entry "1.0.0" while this che
 10. Graphics protocol support with shared memory and unicode placeholders (and consider sixel for legacy compatibility as a differentiator).
 
 **Avoid**
-1. Reusing GPL code unless Mandao itself is GPL-3.0.
+1. Reusing GPL code unless Cacharrito itself is GPL-3.0.
 2. The C + CPython hybrid core: two runtimes, reference cycles, and Python startup are a permanent tax; Rust + Rune should stay one runtime.
 3. Forking GLFW (or any windowing toolkit): kitty maintains hundreds of platform files across Wayland, X11 and Cocoa. Prefer winit/Smithay or Rune's own Wayland layer for a Linux-only target.
 4. Monolithic modules: split the VT state machine, screen buffer and app model from the start.
 5. Feature sprawl: 26 kittens, 243 config options, 148 actions and 46 remote commands are a huge test matrix. Grow from P0 parity.
-6. In-process Python plugins: use out-of-process helpers or a sandboxed embedded language for Mandao extensions.
-7. Depending on one maintainer or one upstream: Mandao owns its core.
+6. In-process Python plugins: use out-of-process helpers or a sandboxed embedded language for Cacharrito extensions.
+7. Depending on one maintainer or one upstream: Cacharrito owns its core.
 8. macOS-specific baggage (Cocoa, Metal, display link, global shortcuts) on a Linux/Wayland-only product.
 9. Ignoring sixel entirely: kitty can afford it; a replacement terminal may need it for legacy tools.
 

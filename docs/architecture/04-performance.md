@@ -1,8 +1,8 @@
 # ADR-04 · Performance work: buffer reuse, O(1) cursor and memoized rows without moving the M0 contract
 
-- **Status:** accepted for the performance wave · **Date:** 2026-12-12 · **Project:** Mandao #002
+- **Status:** accepted for the performance wave · **Date:** 2026-12-12 · **Project:** Cacharrito #002
 - **Scope:** VT engine/view/damage, OSC router, PTY/session, config themes and watcher, Rune UI, and the M0 contract boundary.
-- **Evidence:** `docs/perf/wave2-baseline.md` and `docs/perf/artifacts/wave2/` (in-repo, audited by `...\mandao-perf\wave5\07-docs-honesty.md`); `...\mandao-perf\wave3\backlog.md`; `...\mandao-perf\wave4\theme\REPORT.md`, `...\wave4\scenes\report.md`, `...\wave4\watch-harness\`, `...\wave4\a3\`, `...\wave4\a1-key-alloc\`; `...\mandao-perf\wave5\09-changelog-draft.md`, `06-allocs.md`, `05-memory-check.md`, `01-windows-verify.md`, `02-wsl-verify.md` and `10-harness-index.md`. `...` is `C:\Users\Usuario\AppData\Local\Temp\opencode` throughout. Every figure below is a documented measurement on the Windows 11 MSVC development host unless stated otherwise; none is a target-hardware result or an acceptance result.
+- **Evidence:** `docs/perf/wave2-baseline.md` and `docs/perf/artifacts/wave2/` (in-repo, audited by `...\cacharrito-perf\wave5\07-docs-honesty.md`); `...\cacharrito-perf\wave3\backlog.md`; `...\cacharrito-perf\wave4\theme\REPORT.md`, `...\wave4\scenes\report.md`, `...\wave4\watch-harness\`, `...\wave4\a3\`, `...\wave4\a1-key-alloc\`; `...\cacharrito-perf\wave5\09-changelog-draft.md`, `06-allocs.md`, `05-memory-check.md`, `01-windows-verify.md`, `02-wsl-verify.md` and `10-harness-index.md`. `...` is `C:\Users\Usuario\AppData\Local\Temp\opencode` throughout. Every figure below is a documented measurement on the Windows 11 MSVC development host unless stated otherwise; none is a target-hardware result or an acceptance result.
 
 ## Implementation status (2026-12-12)
 
@@ -20,7 +20,7 @@
 
 ## Context
 
-Mandao is a native terminal in Rust whose whole UI is drawn by Rune. The product target is Arch Linux + KDE Plasma 6 + Wayland; the development hosts are Windows 11 MSVC and WSL2 Arch. This ADR fixes what the performance wave changed, what it deliberately did not change, and what is still unmeasured.
+Cacharrito is a native terminal in Rust whose whole UI is drawn by Rune. The product target is Arch Linux + KDE Plasma 6 + Wayland; the development hosts are Windows 11 MSVC and WSL2 Arch. This ADR fixes what the performance wave changed, what it deliberately did not change, and what is still unmeasured.
 
 The wave-2 baseline (`docs/perf/wave2-baseline.md`, 2026-12-12) was taken on Windows 11 Pro (NT 10.0.26300), AMD Ryzen 7 7800X3D, 33,515,134,976 B RAM, NVIDIA RTX 4080 SUPER, Rust 1.99.1, on a shared desktop host with the Balanced power plan and no pinning; JetBrains Mono was not installed, so every UI run used the platform monospace font. It is a development-host baseline, **not** target hardware, and WSL2/WSLg numbers are not valid for latency, frame pacing, memory or throughput claims.
 
@@ -33,13 +33,13 @@ The wave-2 baseline (`docs/perf/wave2-baseline.md`, 2026-12-12) was taken on Win
 | `PollingWatcher::poll` | **74 µs** (n = 200) | `docs/perf/artifacts/wave2/config/config-bench-raw.txt` |
 | PTY drain, 4 MiB | ConPTY child wait ≈ **76 %** of the total (294.039 / 384.089 ms, nearest-rank medians; interpolated 294.722 / 384.981) | `docs/perf/artifacts/wave2/vt-pty/raw/pty-drain.csv` |
 
-The two dominant costs the baseline exposes are allocation churn on hot paths (cursor reads, OSC payloads, per-row memo keys, theme scans) and polling that runs forever (the config watcher). ConPTY child delivery dominates the PTY drain and is not Mandao's cost, so it is not attacked here. `docs/perf/wave2-baseline.md` was audited value by value in `...\wave5\07-docs-honesty.md`: no invented figure was found, but seven minor findings (nearest-rank medians, unverifiable rows, warmup inclusion) are scheduled for correction in wave 6.
+The two dominant costs the baseline exposes are allocation churn on hot paths (cursor reads, OSC payloads, per-row memo keys, theme scans) and polling that runs forever (the config watcher). ConPTY child delivery dominates the PTY drain and is not Cacharrito's cost, so it is not attacked here. `docs/perf/wave2-baseline.md` was audited value by value in `...\wave5\07-docs-honesty.md`: no invented figure was found, but seven minor findings (nearest-rank medians, unverifiable rows, warmup inclusion) are scheduled for correction in wave 6.
 
 Hard constraints that apply to every decision below:
 
 - Rune stays the UI layer: no second windowing stack, no custom GPU renderer, no internal Rune API.
 - The Rune pin (`037b027`) and `Cargo.lock` are unchanged; no dependency was added or bumped.
-- The M0 contract (`crates/mandao-core/src/lib.rs`) is frozen for this wave; optimizations that would need a contract change were deferred.
+- The M0 contract (`crates/cacharrito-core/src/lib.rs`) is frozen for this wave; optimizations that would need a contract change were deferred.
 - The license is TBD (Q2); no license file was touched.
 - Nothing is committed: the checkout has no commits and the tree stays as working-tree changes.
 
@@ -84,7 +84,7 @@ The interval doubles from `poll_interval` (100 ms default) up to `min(10×, 1 s)
 
 In `poll`, a blinking cursor schedules `tx.wake_after(blink_remaining(t))`, where `blink_remaining` uses `rem_euclid` over the period and never returns zero. Two unit tests cover the half-period advance and the deadline. There is no artifact for wake counts or idle CPU yet, so the "~2 wakes/s" is the design intent, not a measurement.
 
-`crates/mandao/src/ui/wake.rs` adds `WakeBridge`: a thread blocks on `mandao-core`'s coalescing `Wake` condition variable and calls Rune's `Waker` when it fires, so PTY output reaches `poll` immediately instead of being polled, and it costs nothing while the session is idle (the thread is blocked, not timed). `Drop` sets a stop flag, wakes the condition variable and joins the thread. Two unit tests cover wake forwarding and drop/join. Wake counts and idle CPU were not measured in this wave, so the zero-idle-cost claim is the design, not a measurement.
+`crates/cacharrito/src/ui/wake.rs` adds `WakeBridge`: a thread blocks on `cacharrito-core`'s coalescing `Wake` condition variable and calls Rune's `Waker` when it fires, so PTY output reaches `poll` immediately instead of being polled, and it costs nothing while the session is idle (the thread is blocked, not timed). `Drop` sets a stop flag, wakes the condition variable and joins the thread. Two unit tests cover wake forwarding and drop/join. Wake counts and idle CPU were not measured in this wave, so the zero-idle-cost claim is the design, not a measurement.
 
 ### D8 · Precomputed palette
 
@@ -92,18 +92,18 @@ In `poll`, a blinking cursor schedules `tx.wake_after(blink_remaining(t))`, wher
 
 ### H6 · Single TOML parse (follow-up)
 
-`mandao_config::schema::parse` used to read each file twice: `toml_edit` for unknown-key and `schema-version` diagnostics, then `toml::from_str` for the values. It now parses once with `toml::de::DeTable::parse`, walks that same table for the diagnostics and deserializes `PartialConfig` from it with `toml::de::Deserializer`, so every span still points at the real key and no file is parsed twice. The frozen wave-6 base/head A/B reports `schema::parse` at **25.4 -> 11.9 us** (reference TOML) and **250 -> 119.7 us** (large TOML) in its original 15-pair run, and the wave-8 re-measurement on 8 pairs gives HL ratios **0.469** (95% CI 0.463-0.476) and **0.488** (0.476-0.508), both p = 0.0078: the same diagnostic output (11 equivalence cases, same messages, codes and file:line:column) with about half the parse time.
+`cacharrito_config::schema::parse` used to read each file twice: `toml_edit` for unknown-key and `schema-version` diagnostics, then `toml::from_str` for the values. It now parses once with `toml::de::DeTable::parse`, walks that same table for the diagnostics and deserializes `PartialConfig` from it with `toml::de::Deserializer`, so every span still points at the real key and no file is parsed twice. The frozen wave-6 base/head A/B reports `schema::parse` at **25.4 -> 11.9 us** (reference TOML) and **250 -> 119.7 us** (large TOML) in its original 15-pair run, and the wave-8 re-measurement on 8 pairs gives HL ratios **0.469** (95% CI 0.463-0.476) and **0.488** (0.476-0.508), both p = 0.0078: the same diagnostic output (11 equivalence cases, same messages, codes and file:line:column) with about half the parse time.
 
 ## Alternatives considered
 
 | Alternative | Why it was not taken |
 |---|---|
-| Integrate Rune's internal `PaintKeep` | It is `pub(in crate::runtime)`, with no app-facing API; copying `PaintRec` or its flags would couple Mandao to internal Rune structure that can change between revisions. Node identity is already protected by the row memo (`...\wave2\06-rune-applicability.md:525-576`, via `...\wave3\backlog.md`). |
-| `virtual_rows` for scrollback now | Blocked by `mandao-core`: no stable line id, per-line generation, global reflow revision or scroll offset is exposed to the UI, and the UI has no scrollback viewport. Building the Rune machinery before the core API would be work without a measurable saving (`...\wave2\06-rune-applicability.md:396-524`; `...\wave3\backlog.md`). |
+| Integrate Rune's internal `PaintKeep` | It is `pub(in crate::runtime)`, with no app-facing API; copying `PaintRec` or its flags would couple Cacharrito to internal Rune structure that can change between revisions. Node identity is already protected by the row memo (`...\wave2\06-rune-applicability.md:525-576`, via `...\wave3\backlog.md`). |
+| `virtual_rows` for scrollback now | Blocked by `cacharrito-core`: no stable line id, per-line generation, global reflow revision or scroll offset is exposed to the UI, and the UI has no scrollback viewport. Building the Rune machinery before the core API would be work without a measurable saving (`...\wave2\06-rune-applicability.md:396-524`; `...\wave3\backlog.md`). |
 | `RetainedRegion` around the terminal grid | The grid host is flexible (`w_full().h_full()`), so every resize produces `LayoutBoundsChanged` and falls back to a full view; `RetainedRegion` also rejects virtual lists, scroll and input inside the dirty region. Kept for future status bars/panels, not for the grid. |
-| OS allocator (SegmentHeap/mimalloc + THP patch), PGO/link order, `dev-fast`/`release-quick`/`perf` profiles | They need new dependencies, CI or a representative training profile, and touch `Cargo.toml`/`Cargo.lock` (frozen); the figures that motivate them come from opencode-rune, not Mandao, so they are **not attributable** here. A separate task that Javier must authorize. |
+| OS allocator (SegmentHeap/mimalloc + THP patch), PGO/link order, `dev-fast`/`release-quick`/`perf` profiles | They need new dependencies, CI or a representative training profile, and touch `Cargo.toml`/`Cargo.lock` (frozen); the figures that motivate them come from opencode-rune, not Cacharrito, so they are **not attributable** here. A separate task that Javier must authorize. |
 | C12b · retain the event `Vec` capacity in `take_events` | Measured and **reverted** in wave 6: no attributable gain was recorded, and retaining capacity keeps memory after every event burst. The tree keeps `mem::take` (`vt/engine.rs`). No figure is cited because the wave-6 measurement record is not among the artifacts referenced here; the wave-5 changelog still lists C12b as pending. |
-| Attack the ConPTY wait (~76 % of the PTY drain) | It is child delivery inside ConPTY, not Mandao's wrapper; `drain_output` and parsing are a small share. Optimizing Mandao does not move that bottleneck. |
+| Attack the ConPTY wait (~76 % of the PTY drain) | It is child delivery inside ConPTY, not Cacharrito's wrapper; `drain_output` and parsing are a small share. Optimizing Cacharrito does not move that bottleneck. |
 | Merge the three byte scanners (C05) | It needs an A/B that proves the scanners cost something, which depends on C04 being measured first; parsing subtleties are a real risk. |
 
 ## Consequences
@@ -147,7 +147,7 @@ In `poll`, a blinking cursor schedules `tx.wake_after(blink_remaining(t))`, wher
 | D6 | `watch-harness` | `...\wave4\watch-harness\idle-cpu-ab.txt`, `poll-react-ab.txt` | idle CPU 20 themes 171.88/250/171.88 → 31.25/31.25/46.88 ms; cold reaction 321.6–347.3 → 808.98–809.13 ms | Wave-level (mixes D5+D6); reaction is a direct backoff consequence |
 | D7 | Unit tests only (blink + wake bridge) | - | No figure | Not attributable |
 | D8 | Equivalence tests only | - | No figure | Not attributable |
-| H6 | H6 harness, frozen base/head | `...\wave6\h6\REPORT.md`; `...\mandao-perf\wave8\raw\v-h6-parse-{ref,large}\` | reference 25.4 -> 11.9 us; large 250 -> 119.7 us (wave 6); HL 0.469 / 0.488 (wave 8) | AB-w measured (8 pairs, p = 0.0078) |
+| H6 | H6 harness, frozen base/head | `...\wave6\h6\REPORT.md`; `...\cacharrito-perf\wave8\raw\v-h6-parse-{ref,large}\` | reference 25.4 -> 11.9 us; large 250 -> 119.7 us (wave 6); HL 0.469 / 0.488 (wave 8) | AB-w measured (8 pairs, p = 0.0078) |
 
 Supporting baselines that are **not** improvements and must not be read as one:
 
@@ -156,6 +156,6 @@ Supporting baselines that are **not** improvements and must not be read as one:
 
 ## Verification status
 
-- `cargo test --workspace`: **336 passed, 0 failed** on Windows (wave-8 re-run) and **337 passed, 0 failed** in WSL2 Arch (wave-7 re-verification, `...\wave7\01-wsl-reverify.md`); `cargo clippy --workspace --all-targets -- -D warnings` clean on both hosts and `cargo fmt --all --check` clean on Windows (`...\wave5\01-windows-verify.md`, `02-wsl-verify.md`). The +1 in WSL comes from a platform-gated path test in `mandao-config`; PTY has platform-specific tests on both sides.
+- `cargo test --workspace`: **336 passed, 0 failed** on Windows (wave-8 re-run) and **337 passed, 0 failed** in WSL2 Arch (wave-7 re-verification, `...\wave7\01-wsl-reverify.md`); `cargo clippy --workspace --all-targets -- -D warnings` clean on both hosts and `cargo fmt --all --check` clean on Windows (`...\wave5\01-windows-verify.md`, `02-wsl-verify.md`). The +1 in WSL comes from a platform-gated path test in `cacharrito-config`; PTY has platform-specific tests on both sides.
 - The release build and smoke test pass (`...\wave5\08-release-smoke.md`); in release the tooling flags (`--list-scenes`, `--frames`) and `--version` are ignored and open the UI window.
 - Still unverified: every decision on the target Arch + KDE Plasma 6 + Wayland hardware; AB-w for D1/D2/D7/D8; the watcher latency decision; the M0 contract items. D5 now has change-level A/B evidence (theme discover/load) and D6 wave-level CPU evidence (wave-8 re-measurement, `docs/BENCHMARKS.md`).

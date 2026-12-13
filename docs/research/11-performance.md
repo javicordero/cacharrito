@@ -1,6 +1,6 @@
 # 11. Performance techniques and benchmark protocol
 
-Research for Mandao (terminal emulator, Rust + Rune). Scope: documented performance
+Research for Cacharrito (terminal emulator, Rust + Rune). Scope: documented performance
 mechanisms in ghostty, alacritty, kitty, wezterm and rio; measurement tools; a reproducible
 benchmark protocol; and which techniques make sense for a Rune-based UI.
 
@@ -9,7 +9,7 @@ Evidence is labelled:
 - **vendor measurement** - a number published by the terminal's own project.
 - **claim** - a statement without a reproducible measurement attached.
 
-No Mandao performance numbers exist yet; this report defines how to produce them.
+No Cacharrito performance numbers exist yet; this report defines how to produce them.
 
 ---
 
@@ -152,7 +152,7 @@ critical factors like frame rate or latency".
 
 ---
 
-## 2. What makes sense for Mandao (Rust + Rune)
+## 2. What makes sense for Cacharrito (Rust + Rune)
 
 ### 2.1 Rune already provides - do not rebuild
 
@@ -168,7 +168,7 @@ From `rune-core/ARCHITECTURE.md` (source):
 - Zero-copy media surfaces, frame pacing through the window host, IME, accessibility.
 - `rune::task::spawn`/`serve`, `Latest`, `procwatch`, and the opt-in `rune-perf-monitor`.
 
-Consequence: Mandao must not implement its own GPU renderer, glyph atlas, swapchain, frame
+Consequence: Cacharrito must not implement its own GPU renderer, glyph atlas, swapchain, frame
 timer, or input stack. That would duplicate Rune and fork the UI stack.
 
 ### 2.2 Terminal core: adopt
@@ -235,7 +235,7 @@ timer, or input stack. That would duplicate Rune and fork the UI stack.
 | `amdgpu_top` / `intel_gpu_top` / `nvidia-smi` | GPU/VRAM usage | Per-vendor; record before/after |
 | `typometer` | Key-to-pixel latency | Java; XLib on Linux. See Wayland caveat below |
 | `WAYLAND_DEBUG=1` | Wayland protocol including frame callbacks | Timestamps protocol events, not pixels |
-| `bloaty` / `cargo bloat` | Binary size by section/symbol | Binary size is a Mandao-only metric |
+| `bloaty` / `cargo bloat` | Binary size by section/symbol | Binary size is a Cacharrito-only metric |
 | `heaptrack` / `strace` | Allocations / syscalls | For investigating, not for the scoreboard |
 | `rune-perf-monitor` + `procwatch` | In-app frame time, memory, CPU | Rune's own tools (`rune-core/ARCHITECTURE.md`) |
 
@@ -257,7 +257,7 @@ Typometer generates OS input events and reads pixels back; on Linux its fast pat
 (`typometer/README.md`). Under a Wayland session it can only see XWayland surfaces, so it is
 not a valid measurement of a native Wayland window. Valid alternatives:
 
-1. **Instrumented latency** (preferred): Mandao logs `CLOCK_MONOTONIC` at key-event receipt
+1. **Instrumented latency** (preferred): Cacharrito logs `CLOCK_MONOTONIC` at key-event receipt
    and at frame present, one CSV row per keystroke.
 2. **Hardware camera**: 240+ fps phone filming keyboard and screen; count frames from key
    actuation to glyph appearance. This is the ground truth, but manual.
@@ -267,7 +267,7 @@ not a valid measurement of a native Wayland window. Valid alternatives:
 
 ---
 
-## 4. Reproducible benchmark protocol for Mandao
+## 4. Reproducible benchmark protocol for Cacharrito
 
 ### 4.1 Fixed conditions
 
@@ -290,10 +290,10 @@ Record these with every run:
 ```bash
 hyperfine --warmup 5 --runs 30 --shell=none \
   'kitty -o font_family="DejaVu Sans Mono" -o font_size=11 true' \
-  'mandao -e true'
+  'cacharrito -e true'
 ```
 
-Mandao must expose an equivalent of `-e <command>` (run a command and exit with it) or a
+Cacharrito must expose an equivalent of `-e <command>` (run a command and exit with it) or a
 `--benchmark-exit-after-first-frame` flag. Record which one was used.
 
 ### 4.3 M2 - Idle RAM
@@ -301,7 +301,7 @@ Mandao must expose an equivalent of `-e <command>` (run a command and exit with 
 One tab, idle 60 s after startup:
 
 ```bash
-mandao & pid=$!
+cacharrito & pid=$!
 sleep 60
 grep -E '^(Rss|Pss|Private_Clean|Private_Dirty|Shared_Clean|Shared_Dirty):' \
   /proc/$pid/smaps_rollup
@@ -341,7 +341,7 @@ sudo powertop --time=60 --csv=/tmp/powertop.csv              # energy estimate
 Instrumented CSV (`--trace-latency` to be implemented; columns `key_ts,present_ts`):
 
 ```bash
-mandao --trace-latency=/tmp/lat.csv
+cacharrito --trace-latency=/tmp/lat.csv
 awk -F, 'NR>1{print $2-$1}' /tmp/lat.csv | sort -n | \
   awk '{a[NR]=$1} END{print "p50",a[int(NR*.5)],"p95",a[int(NR*.95)],"p99",a[int(NR*.99)]}'
 ```
@@ -364,7 +364,7 @@ Large-volume test (200 MB of mixed text):
 ```bash
 head -c 200000000 /dev/urandom | base64 > /tmp/payload.txt
 hyperfine --warmup 1 --runs 10 \
-  'mandao -e cat /tmp/payload.txt' \
+  'cacharrito -e cat /tmp/payload.txt' \
   'kitty cat /tmp/payload.txt'
 ```
 
@@ -388,12 +388,12 @@ Also run with `rune-perf-monitor` enabled and record frame time p50/p95 and drop
 
 ```bash
 cargo build --release
-stat -c '%s %n' target/release/mandao
-bloaty target/release/mandao --domain=vm -n 20
+stat -c '%s %n' target/release/cacharrito
+bloaty target/release/cacharrito --domain=vm -n 20
 cargo bloat --release -n 30
 ```
 
-Compare Mandao builds against each other (stripped/unstripped, features on/off). Do not
+Compare Cacharrito builds against each other (stripped/unstripped, features on/off). Do not
 compare binary size with kitty: kitty is a Python application with a compiled extension.
 
 ### 4.9 M8 - Multi-tab memory
@@ -414,7 +414,7 @@ sleep 60
 pss_tree "$pid"
 ```
 
-Mandao needs the equivalent (`--session` or repeated `--new-tab`). Measure 1, 5 and 10 tabs,
+Cacharrito needs the equivalent (`--session` or repeated `--new-tab`). Measure 1, 5 and 10 tabs,
 then fill each tab with 20,000 lines (`seq 1 20000`) and repeat, to separate fixed per-tab cost
 from scrollback cost. Record PSS and GPU memory each time.
 
@@ -426,7 +426,7 @@ kitty -o font_family='DejaVu Sans Mono' -o font_size=11 \
       -o cursor_blink_interval=0 -o enable_audio_bell=no
 ```
 
-Mandao uses the same font, size, geometry, scrollback limit, no opacity, no animation, one
+Cacharrito uses the same font, size, geometry, scrollback limit, no opacity, no animation, one
 window. Do not pass `--single-instance` to kitty: it would measure IPC instead of startup.
 
 ### 4.11 Report format
@@ -434,7 +434,7 @@ window. Do not pass `--single-instance` to kitty: it would measure IPC instead o
 One JSON record per run, then a table:
 
 ```json
-{"metric":"m2_idle_pss_kb","terminal":"mandao","value":123456,"n":5,
+{"metric":"m2_idle_pss_kb","terminal":"cacharrito","value":123456,"n":5,
  "env":{"kernel":"...","gpu":"...","governor":"performance","font":"DejaVu Sans Mono 11"}}
 ```
 

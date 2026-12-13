@@ -1,4 +1,4 @@
-# Building Mandao
+# Building Cacharrito
 
 **Status:** the workspace builds on Windows MSVC with the pinned toolchain; the terminal
 core, PTY/sessions, configuration and the Rune terminal surface are implemented, and the
@@ -51,7 +51,7 @@ rustup component add rustfmt clippy
 
 Notes:
 
-- Build **on the Linux filesystem** (for example `~/src/mandao`), never on `/mnt/c`: crossing
+- Build **on the Linux filesystem** (for example `~/src/cacharrito`), never on `/mnt/c`: crossing
   the Windows/Linux filesystem boundary is slow and breaks file watching.
 - WSLg provides a Wayland socket, but it is **not KWin**. It can prove that the app starts;
   it proves nothing about Plasma, fractional scaling, IME, clipboard or performance.
@@ -68,7 +68,7 @@ Rune is consumed as a pinned git dependency:
   `037b02768f45a04c81775a2c343dbeda7373f67f` (2026-12-12); Q1 (final confirmation of the
   revision and fork set) is still open with Javier.
 - Never add `wgpu` as a direct dependency: use the version Rune already pins.
-- Do not clone Rune inside the Mandao repository; Cargo fetches the pinned revision.
+- Do not clone Rune inside the Cacharrito repository; Cargo fetches the pinned revision.
 
 ## Commands
 
@@ -76,21 +76,21 @@ From the repository root (both hosts):
 
 ```sh
 # from the repository root
-cargo check -p mandao-core -p mandao-config
-cargo check -p mandao
+cargo check -p cacharrito-core -p cacharrito-config
+cargo check -p cacharrito
 cargo test --workspace
 cargo fmt --all --check
 cargo clippy -- -D warnings
 cargo deny check
 
-cargo run -p mandao          # open the terminal window
+cargo run -p cacharrito          # open the terminal window
 ```
 
 On Windows, use PowerShell with the same commands. On WSL, run them from the ext4 checkout,
 never from `/mnt/c`. `cargo test --workspace`, `cargo fmt --all --check` and `cargo clippy`
 pass on Windows MSVC today; the same run on WSL2 Arch is still pending.
 
-## Expected build cost (reference, not Mandao numbers)
+## Expected build cost (reference, not Cacharrito numbers)
 
 From the Rune build spike (`docs/research/16-rune-build-spike.md`), building Rune's minimal
 `hello` example at the pinned revision:
@@ -100,7 +100,7 @@ From the Rune build spike (`docs/research/16-rune-build-spike.md`), building Run
 | Windows MSVC | ~2m11s | ~6m17s | ~7-9 GB | ~6 GB |
 | WSL2 Arch | ~2m18s | not measured | ~4.5 GiB | ~4.5 GB |
 
-These are Rune example numbers, not Mandao benchmarks; Mandao's own build times and sizes are
+These are Rune example numbers, not Cacharrito benchmarks; Cacharrito's own build times and sizes are
 unmeasured.
 
 ## Packaging and install
@@ -116,4 +116,4 @@ and a clean chroot build in WSL Arch before publishing. Do not install it as-is.
 - [x] M0 workspace scaffold (Rune pinned at `037b027`; Q1 final confirmation pending).
 - [ ] Verify the Windows debug stack fix end to end.
 - [ ] Build and run on the real Arch + KDE Plasma + Wayland machine (WSLg is not enough).
-- [ ] Measure build time and binary size for Mandao itself.
+- [ ] Measure build time and binary size for Cacharrito itself.

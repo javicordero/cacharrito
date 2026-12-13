@@ -1,8 +1,8 @@
-# Git History Lessons for Mandao: `opencode-rune` and `rune`
+# Git History Lessons for Cacharrito: `opencode-rune` and `rune`
 
 Source: `https://github.com/anomalyco/opencode-rune` (`dev` @ `5352dcb00`) and
 `https://github.com/anomalyco/rune` (`dev` @ `e96b0bc6d`), cloned with full history on
-2026-12-12 into a scratch directory (never inside the Mandao repo).
+2026-12-12 into a scratch directory (never inside the Cacharrito repo).
 
 Method: `git log`, `shortlog`, `--name-only` churn counts, tag/branch inventories, full-message
 greps for perf/revert/leak/deadlock/platform terms, and inspection of the pin manifests,
@@ -44,7 +44,7 @@ Weekly commit counts (`%Y-W%V`):
 | 2026-W50 (Dec 7-12) | 908 | 1,553 |
 
 Two people produce 94-97% of all commits. This is not a community project with a broad bus
-factor; it is a pair of very fast developers plus bots and a few contributors. Plan Mandao's
+factor; it is a pair of very fast developers plus bots and a few contributors. Plan Cacharrito's
 dependency risk accordingly: Rune is effectively "two main authors' velocity".
 
 ## 2. Release and pinning model
@@ -81,7 +81,7 @@ dependency risk accordingly: Rune is effectively "two main authors' velocity".
   changed, 18 targets, signed, with `ocpatch-v1` binary deltas. 77 tags between 2026-11-24 and
   2026-12-12 (about four a day), version `v0.0.0-dev-488` to `-590` with gaps.
 
-The cadence is not a model for Mandao: opencode-rune and Rune are co-developed by the same
+The cadence is not a model for Cacharrito: opencode-rune and Rune are co-developed by the same
 organization, and the framework's authors can land a fix upstream in hours. A downstream product
 cannot absorb 12 revs/day; it needs a deliberate cadence and a verification matrix (section 6).
 
@@ -190,7 +190,7 @@ Top files by number of commits touching them:
   scoping in vendored winit (CHANGELOG, #3158), touchpad momentum (#898). For a KDE Wayland
   terminal this is the main risk area.
 
-## 7. Lessons for Mandao
+## 7. Lessons for Cacharrito
 
 ### 7.1 How to pin Rune
 
@@ -203,14 +203,14 @@ Top files by number of commits touching them:
    opencode-rune's bundling once (`db7602a06`).
 4. **Keep an explicit feature list per target.** opencode-rune had to restore `hunspell` for
    Linux/web (`9e4d8eafa`).
-5. **Run Mandao's own smoke matrix before accepting a bump**: cold start/first frame, IME
+5. **Run Cacharrito's own smoke matrix before accepting a bump**: cold start/first frame, IME
    (fcitx5 composition and candidate window), clipboard (regular + primary), fractional scaling
    (1.25/1.5), frame pacing at 120/165 Hz, scroll, resize, opacity, multi-window. Upstream CI can
    miss your platform (`f0b631983`).
 6. **Bump in batches on a cadence** (weekly, or when a needed fix lands), not per upstream commit.
    Record adopted and skipped changes. opencode-rune's `docs/upstream-sync/ledger.md` is the heavy
    version of this idea; a lightweight `RUNE-PIN.md` with "rev, fixes adopted, tests run" is enough
-   for Mandao.
+   for Cacharrito.
 7. **Re-run benchmarks and golden UI tests after every bump.** Rune's changelog explicitly warns
    that a bump can move output without a code change.
 8. **If PGO is adopted, key profiles by Rune rev and fail safe to `mode=off`** (`fd94c1448`), or

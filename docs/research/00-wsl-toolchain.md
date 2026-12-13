@@ -1,7 +1,7 @@
 # 00. WSL2 toolchain for Linux builds and tests
 
 Status: environment note. Platform: WSL2 distro `archlinux` (WSL 2, running as root) on a
-Windows host. Purpose: compile and test the Linux side of Mandao without touching the host
+Windows host. Purpose: compile and test the Linux side of Cacharrito without touching the host
 Windows setup. WSLg is present (X11 plus an emulated Wayland server), but it is **not** a
 substitute for validating against real KDE Plasma/Wayland on the target machine.
 
@@ -53,8 +53,8 @@ Pacman packages: `rustup 1.29.3-1`, `gcc 16.2.1+r23+gd564253eb6c8-1`,
 ## Smoke test
 
 ```sh
-cargo new /tmp/mandao-smoke
-cd /tmp/mandao-smoke
+cargo new /tmp/cacharrito-smoke
+cd /tmp/cacharrito-smoke
 cargo build   # finished in 0.25s, exit 0
 cargo test    # 0 tests, ok, exit 0
 cargo run     # Hello, world!, exit 0

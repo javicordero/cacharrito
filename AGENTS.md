@@ -1,11 +1,11 @@
 # AGENTS.md
 
-Instructions for AI agents and automated workers in the Mandao repository. Humans should read
+Instructions for AI agents and automated workers in the Cacharrito repository. Humans should read
 [CONTRIBUTING.md](CONTRIBUTING.md); this file adds the operational rules for agents.
 
 ## What this project is
 
-Mandao is a native terminal emulator in Rust whose entire UI is drawn by
+Cacharrito is a native terminal emulator in Rust whose entire UI is drawn by
 [Rune](https://github.com/anomalyco/rune), the UI framework by Anomaly. Product target: Arch
 Linux + KDE Plasma 6 + Wayland. Development hosts: Windows 11 (MSVC) and WSL2 Arch.
 Workspace version `0.0.1`, pre-alpha.
@@ -13,7 +13,7 @@ Workspace version `0.0.1`, pre-alpha.
 ## Shared desktop guidelines
 
 Read `../rune-desktop-guidelines/README.md` and `../rune-desktop-guidelines/AGENTS.md`
-before working on Mandao, and apply `../rune-desktop-guidelines/PROMPT.md` to the scope of the
+before working on Cacharrito, and apply `../rune-desktop-guidelines/PROMPT.md` to the scope of the
 task. The guidelines checkout is private; if it is missing, ask Javier for access instead of
 cloning it. Also read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 [docs/PLAN.md](docs/PLAN.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before changing
@@ -22,7 +22,7 @@ anything.
 ## Method of work (from PROMPT.md)
 
 1. **Understand the starting point.** Check the state of this repository, identify other
-   agents' work in progress, and read the shared guides plus Mandao's architecture, plan and
+   agents' work in progress, and read the shared guides plus Cacharrito's architecture, plan and
    tests. Note the Rune revision, target platforms and critical flows.
 2. **Audit and implement.** Walk real user flows end to end. Prioritise data loss, crashes and
    functional failures, then responsiveness, resource use and visual quality. Make small,
@@ -45,26 +45,26 @@ anything.
 
 | Path | Contents |
 |---|---|
-| `crates/mandao-core/` | VT engine over `alacritty_terminal`, Unicode/width, OSC, PTY, sessions, input encoding. Never depends on Rune. |
-| `crates/mandao-config/` | TOML schema, merge, validation, themes, keybindings, XDG paths, save and hot-reload watcher. Never depends on Rune. |
-| `crates/mandao/` | Rune UI (`ui/app.rs`, `ui/terminal.rs`, `ui/keys.rs`, `ui/scenes.rs`), i18n catalogs (EN/ES), CLI entry. The only Rune crate. |
+| `crates/cacharrito-core/` | VT engine over `alacritty_terminal`, Unicode/width, OSC, PTY, sessions, input encoding. Never depends on Rune. |
+| `crates/cacharrito-config/` | TOML schema, merge, validation, themes, keybindings, XDG paths, save and hot-reload watcher. Never depends on Rune. |
+| `crates/cacharrito/` | Rune UI (`ui/app.rs`, `ui/terminal.rs`, `ui/keys.rs`, `ui/scenes.rs`), i18n catalogs (EN/ES), CLI entry. The only Rune crate. |
 | `assets/` | Product icons (SVG and hicolor PNGs), desktop entry, terminfo, shell integration, bundled themes. |
 | `docs/` | Architecture and ADRs, research, plan, user docs, performance artifacts. |
 | `packaging/arch/` | Unpublished PKGBUILD template and its packaging notes. |
 | `scripts/` | `install.sh`, `uninstall.sh`, `bench.sh`, `bench.ps1`, `rasterize-icons.sh`, baselines. |
-| `.github/workflows/ci.yml` | CI: core/config on Windows and Linux, mandao on Windows, fmt/clippy, cargo-deny. |
+| `.github/workflows/ci.yml` | CI: core/config on Windows and Linux, cacharrito on Windows, fmt/clippy, cargo-deny. |
 
 ## Architecture rules
 
 - **Rune stays the UI layer.** Do not replace it, wrap it in another windowing stack, or add a
   second Wayland connection, wgpu, winit, vte or i18n engine. Rune owns window, GPU, text,
   input and the only Wayland connection.
-- **No Rune below the UI.** `mandao-core` and `mandao-config` must never depend on Rune,
-  winit, wgpu or Wayland; only `mandao` may depend on Rune. CI checks this with
+- **No Rune below the UI.** `cacharrito-core` and `cacharrito-config` must never depend on Rune,
+  winit, wgpu or Wayland; only `cacharrito` may depend on Rune. CI checks this with
   `cargo tree`.
 - **Pinned toolchain and Rune.** Rust **1.99.1** (`rust-toolchain.toml`), edition 2024,
   resolver 3. Rune is pinned by git revision
-  `037b02768f45a04c81775a2c343dbeda7373f67f` in `crates/mandao/Cargo.toml` plus the matching
+  `037b02768f45a04c81775a2c343dbeda7373f67f` in `crates/cacharrito/Cargo.toml` plus the matching
   `[patch.crates-io]` set in the root `Cargo.toml`. Every Rune crate and patch moves
   together; Q1 (final revision/fork confirmation) is still open with Javier.
 - **`Cargo.lock` is canonical.** Do not bump dependencies, the Rune pin or the toolchain
@@ -82,29 +82,29 @@ wayland mesa vulkan-icd-loader fontconfig freetype2`. Windows needs Visual Studi
 Tools with C++, the Windows SDK and the `x86_64-pc-windows-msvc` target.
 
 ```sh
-cargo check -p mandao-core -p mandao-config
-cargo check -p mandao
+cargo check -p cacharrito-core -p cacharrito-config
+cargo check -p cacharrito
 cargo test --workspace
 cargo fmt --all --check
 cargo clippy -- -D warnings
 cargo deny check
 
-cargo run -p mandao
+cargo run -p cacharrito
 ```
 
-Headless scenes in debug builds: `cargo run -p mandao -- --list-scenes`,
-`cargo run -p mandao -- --snap --scene <name>` and `cargo run -p mandao -- --headless`.
+Headless scenes in debug builds: `cargo run -p cacharrito -- --list-scenes`,
+`cargo run -p cacharrito -- --snap --scene <name>` and `cargo run -p cacharrito -- --headless`.
 Release builds omit Rune's tooling.
 
-Build on the Linux filesystem (for example `~/src/mandao`), **never on `/mnt/c`**. Rune
+Build on the Linux filesystem (for example `~/src/cacharrito`), **never on `/mnt/c`**. Rune
 debug builds are heavy: several minutes and 4.5-9 GB of RAM for a cold build. Windows
 headless runs use a 64 MiB thread stack in `main.rs`; the linker-flag alternative is
 documented but commented out in `.cargo/config.toml` until verified.
 
 ## Measurements
 
-Follow `../rune-desktop-guidelines/rendimiento/README.md`. Mandao's web identifier is
-`terminal` (from `../rune-desktop-guidelines/paletas/mandao.md`).
+Follow `../rune-desktop-guidelines/rendimiento/README.md`. Cacharrito's web identifier is
+`terminal` (from `../rune-desktop-guidelines/paletas/cacharrito.md`).
 
 - Keep the reproducible test and raw samples here: `scripts/bench.sh`, `scripts/bench.ps1`,
   `docs/BENCHMARKS.md` and `docs/perf/`.
@@ -128,14 +128,14 @@ Follow `../rune-desktop-guidelines/rendimiento/README.md`. Mandao's web identifi
   presentation plate for one theme only: `docs/assets/terminal-dark.png` is the same glyph
   over the Ember Light background `#F4EFE6` because the plain icon fails WCAG 3:1 on GitHub's
   dark background (see `docs/assets/README.md`).
-- `assets/icons/` holds Mandao's existing product icons for the window, desktop entry and
+- `assets/icons/` holds Cacharrito's existing product icons for the window, desktop entry and
   packaging. They are a different identity: do not replace them with the web glyph unless
   Javier asks. When the web publishes a new `icon.png`, verify the hash and reimport the
   documentation copy.
 
 ## Palette profile
 
-Maintain `../rune-desktop-guidelines/paletas/mandao.md` when Mandao's official name,
+Maintain `../rune-desktop-guidelines/paletas/cacharrito.md` when Cacharrito's official name,
 repository, visibility, web identifier or visual identity changes. Edit only that profile
 among the app profiles; the web agent adapts the icon for `/projects`. The theme files in
 `assets/themes/` are the source of truth for colours.

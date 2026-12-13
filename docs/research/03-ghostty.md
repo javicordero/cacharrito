@@ -99,7 +99,7 @@ These are release-note claims from the project, not independently reproduced. Th
 - Optimize with measurement: SIMD hot paths, table-driven parser, page compression, coalesced events, no locks in the parse hot path.
 - Be honest about performance: Ghostty claims a class, not a crown, and ships its benchmark harness.
 
-## 6. Recommendation for Mandao
+## 6. Recommendation for Cacharrito
 
 1. **Prototype `libghostty-vt`** (pin `vt-1.1.0`) behind a small Rust FFI crate, while keeping PTY, config, keybinds and rendering in Rust/Rune. VT compliance is the largest correctness risk in a terminal; this buys a proven implementation.
 2. **Use Ghostty as an oracle**, not a template: compare behavior and benchmark against it, but do not port its GTK/SwiftUI frontend or GPU renderer.

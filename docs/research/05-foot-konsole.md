@@ -1,6 +1,6 @@
 # 05 · foot and Konsole: native-Wayland minimalism vs KDE integration
 
-Research for Mandao v1. Reference implementations: **foot** (C, MIT) and **Konsole** (C++/Qt, GPL).
+Research for Cacharrito v1. Reference implementations: **foot** (C, MIT) and **Konsole** (C++/Qt, GPL).
 Both were cloned shallowly outside the repo and read at source level.
 
 | Ref | Version / commit | Date | License | Status |
@@ -78,7 +78,7 @@ Konsole ≈ 61,400 lines of C++ under `src/`.
   `[colors-dark]`/`[colors-light]`, `[csd]`, `[key-bindings]` and friends (`foot.ini`,
   `doc/foot.ini.5.scd`). No GUI settings.
 - The README contains a **“No AI / LLM policy”**: generative-AI contributions (including issue
-  comments) are forbidden upstream. Relevant if Mandao ever wants to upstream foot-derived code.
+  comments) are forbidden upstream. Relevant if Cacharrito ever wants to upstream foot-derived code.
 
 ## 2. Konsole
 
@@ -174,7 +174,7 @@ Qt6 Widgets + KF6 application. Key classes:
 
 ## 5. Risks
 
-- **Licensing**: Konsole is GPL; copying its code into a non-GPL Mandao is not possible. foot is MIT
+- **Licensing**: Konsole is GPL; copying its code into a non-GPL Cacharrito is not possible. foot is MIT
   but has a no-AI upstream contribution policy.
 - **Rendering cost**: both references are CPU rasterisers; 4K/HiDPI at high refresh will need damage
   tracking and possibly a GPU path (neither provides one).
@@ -190,7 +190,7 @@ Qt6 Widgets + KF6 application. Key classes:
 Use foot as the reference for the **Wayland surface and rendering core** (minimal required
 protocols, graceful optional bindings, SHM + damage tracking, render workers, presentation-time
 instrumentation) and Konsole as the reference for the **KDE integration surface** (D-Bus control
-API, profiles/color schemes on disk, tabs/splits, notifications, optional KPart). For Mandao:
+API, profiles/color schemes on disk, tabs/splits, notifications, optional KPart). For Cacharrito:
 keep the VT/PTY loop single-threaded, rasterise off-thread, negotiate SSD first, implement
 fractional scaling with viewporter, gate OSC 52, and expose a D-Bus control interface early. Do not
 port Konsole code unless the project is GPL-compatible.

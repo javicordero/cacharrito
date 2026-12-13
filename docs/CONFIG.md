@@ -1,6 +1,6 @@
 # Configuration
 
-**Status:** the schema is **implemented in `mandao-config`** (M8): parsing, merging,
+**Status:** the schema is **implemented in `cacharrito-config`** (M8): parsing, merging,
 validation, themes, keybindings, XDG paths, saving and a hot-reload watcher exist and are
 tested. The Settings UI (M9) and the CLI flags (`--check-config`, `--init-config`,
 `--show-config`) are still pending. Items that remain design are marked *planned*. The document
@@ -15,13 +15,13 @@ reflects ADR 02 and `docs/research/12-ux-config-design.md`, with limits reconcil
 ## Paths
 
 ```text
-$XDG_CONFIG_HOME/mandao/config.toml        # user config (usually ~/.config/mandao)
-$XDG_CONFIG_HOME/mandao/themes/*.toml      # user themes
-$XDG_CONFIG_DIRS/mandao/config.toml        # system config (usually /etc/xdg/mandao)
-$XDG_DATA_DIRS/mandao/themes/*.toml        # distro/bundled themes
-$XDG_STATE_HOME/mandao/                    # window state, logs
-$XDG_CACHE_HOME/mandao/                    # font/shader caches
-%APPDATA%\mandao\config.toml               # Windows development host
+$XDG_CONFIG_HOME/cacharrito/config.toml        # user config (usually ~/.config/cacharrito)
+$XDG_CONFIG_HOME/cacharrito/themes/*.toml      # user themes
+$XDG_CONFIG_DIRS/cacharrito/config.toml        # system config (usually /etc/xdg/cacharrito)
+$XDG_DATA_DIRS/cacharrito/themes/*.toml        # distro/bundled themes
+$XDG_STATE_HOME/cacharrito/                    # window state, logs
+$XDG_CACHE_HOME/cacharrito/                    # font/shader caches
+%APPDATA%\cacharrito\config.toml               # Windows development host
 ```
 
 Precedence, lowest to highest: **built-in defaults → system config → `[general] include` files
@@ -33,7 +33,7 @@ keybindings merge by chord.
 ## Example `config.toml` (proposed, fully commented)
 
 ```toml
-# ~/.config/mandao/config.toml
+# ~/.config/cacharrito/config.toml
 schema-version = 1
 
 [general]
@@ -61,8 +61,8 @@ fallback = ["Noto Sans Mono", "Noto Color Emoji"]
 language = "auto"            # auto | en | es
 tab-bar = "auto"             # always | auto | never
 theme = "auto"               # auto | theme name | absolute path
-theme-dark = "mandao-dark"
-theme-light = "mandao-ember-light"
+theme-dark = "cacharrito-dark"
+theme-light = "cacharrito-ember-light"
 accent = "auto"              # auto | "#e86a33"
 
 [keybindings]
@@ -125,12 +125,12 @@ white = "#f5ede2"
 
 Missing `[ui]` tokens are derived from background, foreground and accent. Theme resolution:
 user themes > system themes > bundled themes; an absolute path is allowed for experiments.
-`theme = "auto"` currently selects the dark theme (`mandao-dark` by default).
+`theme = "auto"` currently selects the dark theme (`cacharrito-dark` by default).
 The Ember themes remain available. XDG portal colour-scheme detection is pending.
 
 ## Validation (planned)
 
-`mandao --check-config` exits `0` (valid), `2` (invalid) or `1` (I/O). All diagnostics are
+`cacharrito --check-config` exits `0` (valid), `2` (invalid) or `1` (I/O). All diagnostics are
 collected, not just the first.
 
 | Check | Planned rule |
@@ -144,14 +144,14 @@ collected, not just the first.
 | Syntax | `file:line:column` with source snippet and caret |
 | Unknown keys | warning, ignored |
 
-A JSON Schema is generated from the schema spec (`mandao_config::schema::json_schema`);
+A JSON Schema is generated from the schema spec (`cacharrito_config::schema::json_schema`);
 publishing it for editor completion (Taplo/VS Code) is still pending.
 
-## Hot reload (implemented in `mandao-config`; UI wiring pending)
+## Hot reload (implemented in `cacharrito-config`; UI wiring pending)
 
 1. The `HotReload` watcher polls the config and theme files (100 ms, backing off to 1 s
    while nothing changes) instead of using `notify`; editors save by rename, and content
-   hashes ignore Mandao's own identical writes.
+   hashes ignore Cacharrito's own identical writes.
 2. Debounce 250 ms; parse and validate on the watcher thread.
 3. On error: keep the last-known-good config and expose a diagnostics banner (`file:line`).
 4. Live: colors, theme, font, opacity, padding, keybindings, language, tab-bar.
@@ -169,7 +169,7 @@ output, commands, paths, action ids and key names are not.
 
 ## Pending
 
-- [x] Implement `mandao-config` (M8).
+- [x] Implement `cacharrito-config` (M8).
 - [ ] Wire hot reload and the diagnostics banner into the Rune UI.
 - [ ] Add the CLI flags (`--check-config`, `--default-config`, `--init-config`, `--show-config`).
 - [ ] Publish the generated JSON Schema.

@@ -1,4 +1,4 @@
-# opencode-rune: Architecture & Performance Lessons for Mandao
+# opencode-rune: Architecture & Performance Lessons for Cacharrito
 
 Source: `https://github.com/anomalyco/opencode-rune`, shallow clone at commit `5352dcb` (2026-12-12).
 Method: source inspection plus `cargo metadata --no-deps` (cargo 1.99.1) on a Windows host. I did not
@@ -182,10 +182,10 @@ From `perf/tab-switch.md` (Mac, 1280x820 @2x, `perf` profile, 3 tabs x 480 messa
 
 The wins come from avoiding rebuilds and allocations (measured row heights, half-viewport overscan,
 page pool, suffix encoder), not from micro-optimizations. The terminal path is the most relevant to
-Mandao: `crates/terminal` (libghostty-vt FFI + PTY worker + snapshot publishing, 8,952 LOC) and
+Cacharrito: `crates/terminal` (libghostty-vt FFI + PTY worker + snapshot publishing, 8,952 LOC) and
 `features/terminal-surface` (grid paint, retained islands, idle detach, persistence, 11,118 LOC).
 
-## 5. What Mandao should adopt
+## 5. What Cacharrito should adopt
 
 1. **Tiered, machine-checked workspace.** `crates/` (core, UI, terminal engine, storage) ->
    `features/` -> `apps/`, with an `arch-check` script over `cargo metadata`. This is the single
@@ -198,7 +198,7 @@ Mandao: `crates/terminal` (libghostty-vt FFI + PTY worker + snapshot publishing,
 4. **Object-safe host traits at crate boundaries** (`&dyn Host`), keeping generics only at Rune
    `El`/`Tx` callback edges. This keeps leaf crates cached and avoids re-monomorphizing feature code
    in the app crate.
-5. **Fine-grained reactivity + a retained island only where it matters.** For Mandao: the terminal
+5. **Fine-grained reactivity + a retained island only where it matters.** For Cacharrito: the terminal
    grid is the `RetainedRegion` leaf (with an ABA guard on the snapshot); chrome, tabs and settings
    stay ordinary declarative Rune. Size locks on `RenderedCell`/`Grapheme` are directly reusable.
 6. **Memory invariants with measurement discipline:** a documented budget, `size_of` asserts, bounded
@@ -209,34 +209,34 @@ Mandao: `crates/terminal` (libghostty-vt FFI + PTY worker + snapshot publishing,
    matrix. Adopt PGO/startup order only after a baseline exists.
 9. **Packaging hygiene for Arch:** correct `.desktop` with `StartupWMClass`, hicolor icon set,
    URL scheme, AppArmor profile if any sandboxed child process is used, glibc baseline check, and
-   `strip` + unwind self-check. Upstream has no PKGBUILD; Mandao should own its PKGBUILD and keep
+   `strip` + unwind self-check. Upstream has no PKGBUILD; Cacharrito should own its PKGBUILD and keep
    AppImage as a fallback, not the primary path.
 10. **Cheap structural guardrails:** 800-line file cap, folder-shape rules, App-field ceiling,
     naming conventions, and a single `guardrails` entry point.
 
-## 6. What Mandao should avoid or adapt
+## 6. What Cacharrito should avoid or adapt
 
 1. **The zero-tests policy.** It is a defensible choice for a fast-moving UI shell with strong
-   runtime dogfooding, but Mandao's VT parser, state machines, persistence and input encoding need
+   runtime dogfooding, but Cacharrito's VT parser, state machines, persistence and input encoding need
    unit/property/golden tests. Keep fixtures and stories in addition, not instead.
 2. **The 214k-LOC app shell.** Even with slots and a 94-field ratchet, `apps/desktop` is 786 files.
-   Mandao should keep the binary crate thin from day one and push everything but wiring into crates.
+   Cacharrito should keep the binary crate thin from day one and push everything but wiring into crates.
 3. **The plugin tier unless it is needed.** 18 JS plugins, a 372 KB contract and a plugin VM with
-   dormancy sweeps is a large amount of machinery. Mandao's terminal hot path must stay native;
+   dormancy sweeps is a large amount of machinery. Cacharrito's terminal hot path must stay native;
    a plugin layer is only justified for third-party UI integrations.
 4. **wasm/desktop dual targeting.** `opencode-web` forces `cfg(target_arch = "wasm32")` branches
-   across the workspace. Mandao targets Wayland only; skip that tax.
+   across the workspace. Cacharrito targets Wayland only; skip that tax.
 5. **Vendored allocator/linker patches** without measurements. The mimalloc and wgpu/winit patches
-   are justified there by recorded numbers; Mandao should start with the default allocator and
+   are justified there by recorded numbers; Cacharrito should start with the default allocator and
    only patch after its own measurements.
 6. **Dev-channel-only release cadence and team-scale governance.** The 94-field ratchet, 13
-   guardrails and 18 plugins fit a large team; Mandao should start with a smaller subset and grow.
+   guardrails and 18 plugins fit a large team; Cacharrito should start with a smaller subset and grow.
 
-## 7. Bottom line for Mandao
+## 7. Bottom line for Cacharrito
 
 opencode-rune demonstrates that a Rune terminal/desktop app can stay responsive by combining
 (a) a wide, shallow, machine-checked crate graph, (b) a tiny registry kernel, (c) explicit state
 machines, (d) fine-grained reactivity with one retained terminal island, and (e) memory budgets
-enforced by measurement and compile-time locks. For Mandao the transferable core is
+enforced by measurement and compile-time locks. For Cacharrito the transferable core is
 **`terminal` engine crate + `terminal-surface` feature + tiny kernel + explicit machines + measured
 memory budgets**, while deliberately dropping the plugin VM, wasm target and test-free policy.

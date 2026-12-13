@@ -1,9 +1,9 @@
-<h1 align="center">Mandao</h1>
+<h1 align="center">Cacharrito</h1>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terminal-dark.png">
-    <img src="docs/assets/terminal.png" alt="Mandao" width="72">
+    <img src="docs/assets/terminal.png" alt="Cacharrito" width="72">
   </picture>
 </p>
 
@@ -26,27 +26,27 @@
   · <a href="#first-run">First run</a> · <a href="#highlights">Highlights</a> · <a href="#shortcuts">Shortcuts</a>
 </p>
 
-Mandao is a terminal emulator written in Rust: a terminal core over a real PTY, a TOML
+Cacharrito is a terminal emulator written in Rust: a terminal core over a real PTY, a TOML
 configuration layer and a Rune interface. It is one native process, with no Electron and no
 web runtime. The product target is Arch Linux + KDE Plasma 6 + Wayland; Windows 11 + WSL2
 Arch is the development host. It is pre-alpha (workspace version `0.0.1`).
 
-**Try it:** build the workspace, run `cargo run -p mandao`, type `pwd` and press Enter. The
+**Try it:** build the workspace, run `cargo run -p cacharrito`, type `pwd` and press Enter. The
 shell prints the working directory in the terminal pane.
 
 ## My PC, My Software
 
 I put Arch Linux and KDE Plasma on an old HP Pavilion and stopped just before installing my
-usual apps. Mandao is one of the tools I am building myself with Rust and
+usual apps. Cacharrito is one of the tools I am building myself with Rust and
 [Rune](https://github.com/anomalyco/rune).
 
-![My PC, My Software: the project laptop and six project cards, with #002 Mandao highlighted in green](docs/assets/desktop-en.png)
+![My PC, My Software: the project laptop and seven project cards, with #002 Cacharrito highlighted in green](docs/assets/desktop-en.png)
 
 ### How would I document a build that takes a while?
 
 | Project | One journal entry, step by step |
 | :--- | :--- |
-| `#002` **[Mandao](#first-run)** | **Run the build in the terminal.** |
+| `#002` **[Cacharrito](#first-run)** | **Run the build in the terminal.** |
 | `#004` Chivato | Check which processes are using the CPU. |
 | `#001` Capturador | Capture both windows and combine them into one image. |
 | `#003` Cajonera | Move the PNG into the journal folder. |
@@ -60,17 +60,17 @@ is private: run this prompt on a machine that already has the checkout. Linux in
 not validated on the target machine yet.
 
 ```text
-Build and install Mandao for my Linux user from this checkout
+Build and install Cacharrito for my Linux user from this checkout
 (the repository is private; do not clone it from GitHub).
 Install the Arch dependencies listed in docs/BUILD.md: base-devel,
 git, rustup, pkgconf, libxkbcommon, wayland, mesa,
 vulkan-icd-loader, fontconfig, freetype2. Ask before using sudo.
 From the repository root, stop if any step fails:
-cargo build --release -p mandao
+cargo build --release -p cacharrito
 PREFIX="$HOME/.local" bash scripts/install.sh
 Verify the executable and launcher:
-test -x ~/.local/bin/mandao
-test -f ~/.local/share/applications/io.github.javicordero.Mandao.desktop
+test -x ~/.local/bin/cacharrito
+test -f ~/.local/share/applications/io.github.javicordero.Cacharrito.desktop
 Tell me how to launch it or what is missing.
 ```
 
@@ -79,23 +79,23 @@ Tell me how to launch it or what is missing.
 ### Arch Linux / WSL2 Arch
 
 Install the dependencies from [docs/BUILD.md](docs/BUILD.md) and build on the Linux
-filesystem (for example `~/src/mandao`), **never on `/mnt/c`**. From the repository root:
+filesystem (for example `~/src/cacharrito`), **never on `/mnt/c`**. From the repository root:
 
 ```sh
-cargo build --release -p mandao
+cargo build --release -p cacharrito
 PREFIX="$HOME/.local" bash scripts/install.sh
-~/.local/bin/mandao
+~/.local/bin/cacharrito
 ```
 
 `scripts/install.sh` writes the binary, desktop entry, icons, terminfo and shell snippets
-under `~/.local`; it never touches your Mandao configuration. To try the app without
-installing it, run `cargo run -p mandao`.
+under `~/.local`; it never touches your Cacharrito configuration. To try the app without
+installing it, run `cargo run -p cacharrito`.
 
 <details>
 <summary>Uninstall</summary>
 
 `PREFIX="$HOME/.local" bash scripts/uninstall.sh` removes exactly the files installed by
-`install.sh`. Your configuration in `~/.config/mandao` and your shell rc files stay untouched.
+`install.sh`. Your configuration in `~/.config/cacharrito` and your shell rc files stay untouched.
 
 </details>
 
@@ -106,7 +106,7 @@ Install Git, Rust for `x86_64-pc-windows-msvc`, Visual Studio Build Tools with t
 workload and the Windows SDK. Then, from the repository root:
 
 ```powershell
-cargo run -p mandao
+cargo run -p cacharrito
 ```
 
 Debug Rune builds may need a 64 MiB main-thread stack; see
@@ -121,7 +121,7 @@ see [packaging/arch/README.md](packaging/arch/README.md).
 
 ## First run
 
-Run `cargo run -p mandao` (or the installed `mandao`) and type `pwd` in the terminal. Your
+Run `cargo run -p cacharrito` (or the installed `cacharrito`) and type `pwd` in the terminal. Your
 shell runs in a real PTY and prints the current directory. Drag over the output to select it,
 press `Ctrl+Shift+C` to copy it and `Ctrl+Shift+V` to paste it back. The wheel or
 `Shift+PageUp` / `Shift+PageDown` browses the scrollback; typing returns to the live prompt.
@@ -130,17 +130,17 @@ press `Ctrl+Shift+C` to copy it and `Ctrl+Shift+V` to paste it back. The wheel o
 
 - **One native window.** Rune draws the terminal surface and owns the window, GPU and
   platform layer; the terminal core stays Rune-free.
-- **Real PTY, real shell.** Mandao runs your shell; completion, suggestions and history stay
+- **Real PTY, real shell.** Cacharrito runs your shell; completion, suggestions and history stay
   with it.
 - **Terminal basics.** Drag selection, copy and paste, scrollback, font zoom and fullscreen.
 - **TOML configuration.** Themes, keybindings and XDG paths, with an English and a Spanish
   interface.
-- **Bundled themes.** Mandao (dark, the default), Ember Dark and Ember Light.
+- **Bundled themes.** Cacharrito (dark, the default), Ember Dark and Ember Light.
   `theme = "auto"` currently picks the dark theme; system colour detection is pending.
 - **Shell integration assets.** Optional OSC 7/133 snippets for bash, zsh and fish.
 
 Not yet in the UI: tab bars and panes, a settings editor, search, a command palette and
-context menus. The `mandao` terminfo entry ships, but the UI still exports
+context menus. The `cacharrito` terminfo entry ships, but the UI still exports
 `TERM=xterm-256color`. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Shortcuts
@@ -185,15 +185,15 @@ keep their own licenses.
 
 ## Credits
 
-- [Rune](https://github.com/anomalyco/rune) by Anomaly (MIT): the UI framework Mandao is built
-  with. Mandao does not replace Rune.
+- [Rune](https://github.com/anomalyco/rune) by Anomaly (MIT): the UI framework Cacharrito is built
+  with. Cacharrito does not replace Rune.
 - Terminals studied as references: Alacritty, kitty, Ghostty, WezTerm, Rio, foot and Konsole,
   plus their documentation and test suites.
 - Rust libraries used: `alacritty_terminal` (Apache-2.0), `portable-pty`, `unicode-width`,
   `unicode-segmentation`, `serde`, `toml`, `toml_edit`, `thiserror`, `bitflags` and `log`.
 
 No source code was copied from these projects: their mechanisms and behaviour were studied
-from source and documentation, and Mandao's implementation is its own code against documented
+from source and documentation, and Cacharrito's implementation is its own code against documented
 interfaces. See `docs/research/` for the per-project notes.
 
 ---

@@ -6,10 +6,10 @@ inspection plus `git log`/`git show` of the commits cited. I did not build or ru
 failures; the shallow clone was deepened with `git fetch --deepen=3000 --filter=blob:none`.
 
 Scope: concurrency, background work, IPC, and resource lifecycle. The terminal stack
-(`crates/terminal`, `features/terminal-surface`) is the most relevant subsystem for Mandao and gets
+(`crates/terminal`, `features/terminal-surface`) is the most relevant subsystem for Cacharrito and gets
 the deepest treatment.
 
-## 0. TL;DR for Mandao
+## 0. TL;DR for Cacharrito
 
 - opencode-rune has **no async runtime**. No `tokio`, `async-std`, `smol`, `rayon` or `crossbeam`
   anywhere in the workspace manifests. Concurrency is OS threads, blocking sockets, `polling`,
@@ -139,7 +139,7 @@ frame is unflushed, so a full socket buffer never blocks the worker or the UI.
 
 ### 3.3 Publish handoff: UI-driven backpressure
 
-`crates/terminal/src/publish.rs` is the most instructive piece for Mandao.
+`crates/terminal/src/publish.rs` is the most instructive piece for Cacharrito.
 
 - `Handoff` is a single-slot state machine over atomics: `READ` (UI consumed the last snapshot),
   `UNREAD` (a snapshot waits), `WANTED` (it waits and the screen changed again). The worker calls
@@ -172,7 +172,7 @@ either nudges it or, when the tab had not been read for `SHOWN_AGAIN = 50 ms`, s
 deliberate, bounded UI-thread block so a returning tab paints the current screen instead of a stale
 one. `peek()` exists for off-screen views and does not count as a read.
 
-This is a useful pattern, but Mandao should treat the 16 ms block as an option with a hard budget,
+This is a useful pattern, but Cacharrito should treat the 16 ms block as an option with a hard budget,
 not a default: the simpler contract is "return the last snapshot, wake the worker, paint next
 frame".
 
@@ -401,7 +401,7 @@ panel / memory budget. The pools shrink their queues (`QUEUE_SHRINK_THRESHOLD = 
 
 ## 7. Historical debt and fixes (evidence from git)
 
-| Commit | Problem it fixed | Lesson for Mandao |
+| Commit | Problem it fixed | Lesson for Cacharrito |
 |---|---|---|
 | `ca4ee471` | Poller registration leaked on worker unwind (manual `forget()` only on normal exit) | Own registrations with a `Drop` guard |
 | `7beec371` | `recv_timeout` panic when flushing terminal saves on web close/pagehide | Know which target has threads; write synchronously where there is none |
@@ -424,7 +424,7 @@ panel / memory budget. The pools shrink their queues (`QUEUE_SHRINK_THRESHOLD = 
 | `416d853c` | One socket/thread per MCP client | Multiplex client sockets on one poller |
 | `d72aa8ff`, `f2bef161`, `e8940e56` | Idle threads, per-event fan threads | Collapse fan-out threads; elastic pools; fast dormancy exits |
 
-## 8. What Mandao should adopt, and what to avoid
+## 8. What Cacharrito should adopt, and what to avoid
 
 ### 8.1 Adopt
 
@@ -461,7 +461,7 @@ Specific patterns with the strongest latency/robustness payoff:
    close/quit.
 8. **Use epochs for every async answer** (page fetch, search build, SSE stream, health probe). A
    stale reply must be dropped, not applied.
-9. **Use a single poller thread for many sockets** if Mandao ever has several event streams; one
+9. **Use a single poller thread for many sockets** if Cacharrito ever has several event streams; one
    thread per stream does not scale.
 10. **Document lock order and keep callbacks out of locks.** The SSE reactor's comment is a model.
 11. **Recover poisoned locks** (`PoisonError::into_inner`) in a UI app: a panicked worker should not
@@ -474,7 +474,7 @@ Specific patterns with the strongest latency/robustness payoff:
    bounds its *turn*, not the queue. A flood of `Write`/`Paste` commands can grow memory. Prefer a
    bounded channel or merge commands by kind at the sender.
 2. **Blocking the UI thread on a worker reply, even briefly.** The 16 ms `Show` wait is a deliberate
-   tradeoff; in Mandao keep it strictly optional and capped, and only for a returning tab.
+   tradeoff; in Cacharrito keep it strictly optional and capped, and only for a returning tab.
 3. **Sleeping on shared pool threads for retries.** The page worker requeues with `Backoff`
    instead; copy that.
 4. **Reconnecting a socket inside its worker.** opencode-rune creates a new attachment instead.
@@ -490,7 +490,7 @@ Specific patterns with the strongest latency/robustness payoff:
    right shape: bounded storage plus a way to rebuild state.
 10. **`mem::forget`-based registration cleanup.** It works until the path panics.
 
-### 8.3 PTY reader specifics for Mandao
+### 8.3 PTY reader specifics for Cacharrito
 
 - Read into a reusable buffer (opencode-rune uses 16 KiB in the SSE reactor and tungstenite's own
   buffers in the PTY); avoid a `Vec` per chunk.
@@ -499,7 +499,7 @@ Specific patterns with the strongest latency/robustness payoff:
 - Expose a monotonically increasing output sequence/byte count (`cursor` in `SharedState`) so
   search, selection and persistence can refer to a position without locking the emulator.
 - Keep search state in the worker (`find.rs` uses Ghostty's own `find_set_needle` / `find_select`,
-  so it follows reflow, resize, alternate screen and pruning). If Mandao rolls its own search,
+  so it follows reflow, resize, alternate screen and pruning). If Cacharrito rolls its own search,
   run it on the worker or on an immutable snapshot, never on the live emulator from the UI.
 - Use the kernel for backpressure: stop reading when the bounded buffer is full; let the PTY's
   kernel buffer and the child block. Do not silently drop bytes.
@@ -508,10 +508,10 @@ Specific patterns with the strongest latency/robustness payoff:
 
 ## 9. Bottom line
 
-opencode-rune's concurrency is conservative and well-suited to Mandao: threads with clear owners,
+opencode-rune's concurrency is conservative and well-suited to Cacharrito: threads with clear owners,
 channels for commands, atomics for the hot handoff, pollers for readiness, and explicit state
 machines for every rate limit and lifecycle. Its best ideas are not frameworks but disciplines:
 parse off the UI thread, publish immutable snapshots only when the UI has consumed the last one,
 coalesce with measured pressure, sleep until a deadline, tag every async answer with a generation,
 and make teardown unwind-safe. Its weak spots are unbounded command queues, occasional bounded
-UI-thread waits, and a per-connection thread in the Drive endpoint, all avoidable in Mandao.
+UI-thread waits, and a per-connection thread in the Drive endpoint, all avoidable in Cacharrito.

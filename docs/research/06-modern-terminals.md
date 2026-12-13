@@ -1,6 +1,6 @@
 # 06 - Modern terminal research: Rio, Contour, Tabby, Warp, Windows Terminal
 
-Date: 2026-12-11. Target context: Mandao (Rust + Rune terminal, Arch Linux + KDE Plasma + Wayland).
+Date: 2026-12-11. Target context: Cacharrito (Rust + Rune terminal, Arch Linux + KDE Plasma + Wayland).
 
 Method: shallow clones of the real repositories in `%TEMP%\opencode\research\modern-terminals`, source inspected directly; Warp documentation queried through `docs.warp.dev` (its retrieval endpoint) and, since Warp is now open source, its Rust workspace was cloned too. Maintenance dates come from `git log -1` on each clone. No benchmarks were executed by this research; performance figures below are quoted only when a project published them (`docs/extensions.md` in Contour) or when a user measured them (Warp issue #13158), and are marked as such.
 
@@ -61,7 +61,7 @@ Status: Warp is no longer only closed source. Its client is published at `warpdo
 - Block model: the viewport is an ordered list of blocks rather than one flat grid. `BlockGrid`, `BlockId`, `BlockIndex` and `BlockFilterQuery` in `warp_terminal/src/model` implement the storage and filtering. Docs (`docs.warp.dev/terminal/blocks`) describe a block as one command plus its output, copyable, searchable, filterable, bookmarkable and shareable independently.
 - UI/UX: tabs and vertical tabs, split panes, tab configs, themes and custom themes, pane dimming, command palette, sticky command header, block actions.
 - Performance: docs claim "built in Rust with GPU rendering". A real user measurement in open issue #13158 (Linux/Wayland, Intel Iris Xe, 4K) reports ~12-16% GPU when idle and ~60% while typing, attributing it to over-invalidation and full-window repaints per keystroke. Treat that as user-measured, not an official benchmark, but it is directly relevant to Wayland.
-- License risk: AGPL-3.0 is viral. Code from Warp must not be copied into Mandao unless Mandao itself adopts AGPL. Ideas and behavior can be studied independently.
+- License risk: AGPL-3.0 is viral. Code from Warp must not be copied into Cacharrito unless Cacharrito itself adopts AGPL. Ideas and behavior can be studied independently.
 
 ## Windows Terminal and ConPTY
 
@@ -76,9 +76,9 @@ ConPTY is the key lesson for a future Windows build. `src/winconpty/winconpty.h`
 
 Design implications: on Windows there is no raw PTY like Unix; ConPTY runs a conhost that re-renders a console screen, so a modern terminal must treat it as a screen-scraping protocol with quirks (resize/reflow, glyph-width flags). Windows Terminal itself is the client and conhost the server. WT's settings are JSON (`TerminalSettingsModel/defaults.json`, `profiles.schema.json`, fragments), and panes/tabs have detailed specs in `doc/specs` (e.g. `#532 - Panes and Split Windows.md`, `#13000 - In-process ConPTY.md`).
 
-For Mandao: keep a platform PTY abstraction (`vtpty`-style) so Unix PTY now and ConPTY later share the same frontend. Do not reuse WinUI/XAML or the C++ stack.
+For Cacharrito: keep a platform PTY abstraction (`vtpty`-style) so Unix PTY now and ConPTY later share the same frontend. Do not reuse WinUI/XAML or the C++ stack.
 
-## Ideas Mandao should adopt
+## Ideas Cacharrito should adopt
 
 Functional:
 1. Session persistence: a small daemon owning PTYs, UI attach/detach (Contour `vthost`). High value on Wayland where the compositor or app can restart.
@@ -98,17 +98,17 @@ Visual/UX (without copying identity):
 
 ## Risks and what not to copy
 
-- Warp's AGPL-3.0 code is a license trap for Mandao; study behavior, do not copy code.
-- Tabby's Electron/Angular stack brings memory and startup overhead; native Rust is Mandao's advantage.
+- Warp's AGPL-3.0 code is a license trap for Cacharrito; study behavior, do not copy code.
+- Tabby's Electron/Angular stack brings memory and startup overhead; native Rust is Cacharrito's advantage.
 - Windows Terminal's WinUI/C++ architecture is Windows-only; only ConPTY is portable knowledge.
 - Contour's Qt6 GUI is not Rune; adopt its daemon and feature ideas, not its UI stack.
-- Warp issue #13158 is a warning about over-invalidating and repainting the whole window per keystroke, especially on Wayland/iGPU. Mandao should use damage tracking, cached shaped runs and glyph atlases.
+- Warp issue #13158 is a warning about over-invalidating and repainting the whole window per keystroke, especially on Wayland/iGPU. Cacharrito should use damage tracking, cached shaped runs and glyph atlases.
 - Rio at 0.6.0 shows how hard multi-backend GPU support is; keep the renderer surface small and driven by what Rune actually provides.
 - ConPTY is a console host, not a raw PTY; test resize/reflow and glyph-width behavior early on Windows.
 
 ## Recommendation
 
-Build Mandao around a daemonized PTY/session host and a thin UI client from the start; add blocks as metadata over a standards-compliant VT grid driven by shell integration; keep configuration declarative (TOML) with runtime reload; and invest in a damage-driven glyph-atlas renderer with shape caching. Rio (MIT) and Contour (Apache-2.0) are the safest sources for reusable code/ideas; Tabby and Warp are best studied for product design; Windows Terminal for ConPTY semantics when a Windows target arrives.
+Build Cacharrito around a daemonized PTY/session host and a thin UI client from the start; add blocks as metadata over a standards-compliant VT grid driven by shell integration; keep configuration declarative (TOML) with runtime reload; and invest in a damage-driven glyph-atlas renderer with shape caching. Rio (MIT) and Contour (Apache-2.0) are the safest sources for reusable code/ideas; Tabby and Warp are best studied for product design; Windows Terminal for ConPTY semantics when a Windows target arrives.
 
 ## Sources
 

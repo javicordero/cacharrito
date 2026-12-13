@@ -1,6 +1,6 @@
 # 09 · Rune core: the API surface a terminal needs
 
-Research for Mandao v1. This report reads the Rune framework itself
+Research for Cacharrito v1. This report reads the Rune framework itself
 ([anomalyco/rune](https://github.com/anomalyco/rune)) at source level and asks one question: **what
 does Rune actually provide to host a terminal UI, and where would a terminal need its own Rust
 code?**
@@ -10,7 +10,7 @@ code?**
 | anomalyco/rune | `0.0.1`, HEAD `e13b774cb0c982ae2c70de437b066e3d99d4028e` | 2026-12-12 | MIT (`LICENSE`) | Pre-release, no tags, active |
 
 Cloned to `C:\Users\Usuario\AppData\Local\Temp\opencode\research\rune-core\` (never inside the
-Mandao repo). All paths below are relative to that checkout; line numbers are for HEAD
+Cacharrito repo). All paths below are relative to that checkout; line numbers are for HEAD
 `e13b774`. Rust is pinned to `1.99.1` (`rust-toolchain.toml`), edition 2024.
 
 **Short answer.** Rune is a native Rust UI framework, not a terminal toolkit. It gives a terminal
@@ -56,7 +56,7 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
 
 fn main() {
     rune::run(AppSpec::<State> {
-        ..AppSpec::new("Mandao", (900.0, 600.0), State::default, view)
+        ..AppSpec::new("Cacharrito", (900.0, 600.0), State::default, view)
     });
 }
 ```
@@ -417,7 +417,7 @@ Core layout primitives underneath: `row()`, `col()`, `grid()`, `el()`, `.absolut
 
 ## 10. Rust integration: native code and "exposed objects"
 
-There is no host/guest boundary: Mandao *is* Rust, and Rune is a library it links. The integration
+There is no host/guest boundary: Cacharrito *is* Rust, and Rune is a library it links. The integration
 patterns are:
 
 1. **State owns everything.** Put PTY handles, the emulator grid, config and services in `S`;
@@ -585,7 +585,7 @@ rects on Wayland Vulkan. The terminal emulator itself is not something Rune prov
 
 ---
 
-## 14. Gaps that stay in Mandao's Rust code (Rune stays the UI)
+## 14. Gaps that stay in Cacharrito's Rust code (Rune stays the UI)
 
 1. **PTY and process control**: `openpty`/`fork`/`exec`, `TIOCSWINSZ`, `SIGWINCH`, job control,
    signals, child reaping. Use `portable-pty`, `nix`/`rustix` or hand-rolled.
@@ -609,7 +609,7 @@ Prior art in this repo: `docs/research/10-rune-ecosystem.md` notes that opencode
 
 ---
 
-## 15. Recommendation for Mandao
+## 15. Recommendation for Cacharrito
 
 1. Pin one Rune `dev` revision (plus the `[patch.crates-io]` forks at the same rev) and commit
    `Cargo.lock`; expect API churn on every bump.

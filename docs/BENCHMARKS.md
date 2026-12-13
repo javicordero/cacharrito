@@ -6,7 +6,7 @@ WSL2/WSLg numbers are not valid for latency, frame pacing, memory or throughput 
 
 Test counts in this document are snapshots from the day of each measurement. As of
 2026-12-12 the workspace has **336 tests on Windows MSVC and 337 in WSL2 Arch** (wave-8
-re-run on Windows; WSL2 Arch re-verified in wave 7, `...\mandao-perf\wave7\01-wsl-reverify.md`);
+re-run on Windows; WSL2 Arch re-verified in wave 7, `...\cacharrito-perf\wave7\01-wsl-reverify.md`);
 the older 332/333, 283/285 and 274/270 counts below are kept as recorded history, not current
 totals.
 
@@ -29,9 +29,9 @@ ready for the harness `-Compare` / `--compare` option.
 | Metric | Baseline | Notes |
 |---|---:|---|
 | Incremental `cargo build --workspace` | 83.4 s | one run |
-| `target/debug/mandao.exe` | 84,791,808 B | |
-| `mandao-config` tests | 51 passed | |
-| `mandao-core` lib tests | 17 passed | lib target only |
+| `target/debug/cacharrito.exe` | 84,791,808 B | |
+| `cacharrito-config` tests | 51 passed | |
+| `cacharrito-core` lib tests | 17 passed | lib target only |
 | VT integration suite | did not compile | |
 | PTY integration suite | did not compile | |
 | Startup (`--list-scenes --json`) | 15-21 ms, ~5.7 MB WS | warm; range and memory approximate |
@@ -42,7 +42,7 @@ ready for the harness `-Compare` / `--compare` option.
 | Metric | Baseline | Notes |
 |---|---:|---|
 | Cold `cargo check` | 19.4 s | check, not build |
-| `target/debug/mandao` | 217,886,312 B | stale binary from an earlier build |
+| `target/debug/cacharrito` | 217,886,312 B | stale binary from an earlier build |
 
 WSL2/WSLg is not KWin and has no real GPU path. These numbers only describe build cost and
 must not be used for latency, frame pacing, memory or throughput claims.
@@ -61,9 +61,9 @@ the same definition are marked comparable; a `n/a` delta is not a refactor verdi
 | Metric | Before | After | Delta | Comparable? |
 |---|---:|---:|---:|---|
 | Incremental `cargo build --workspace` | 83.4 s | 0.75 s | -82.65 s | **No**: the baseline was a rebuild after a source change; the after run found a warm target with nothing to recompile |
-| `target/debug/mandao.exe` | 84,791,808 B | 88,253,440 B | +3,461,632 B (+4.1%) | Indicative only: debug binary, same target; not a release-size claim |
-| `mandao-config` tests | 51 | 82 | +31 | Yes (test count grew with the refactor) |
-| `mandao-core` tests | 17 (lib target only) | 123 | +106 | Partly: the baseline covered the lib target only |
+| `target/debug/cacharrito.exe` | 84,791,808 B | 88,253,440 B | +3,461,632 B (+4.1%) | Indicative only: debug binary, same target; not a release-size claim |
+| `cacharrito-config` tests | 51 | 82 | +31 | Yes (test count grew with the refactor) |
+| `cacharrito-core` tests | 17 (lib target only) | 123 | +106 | Partly: the baseline covered the lib target only |
 | VT integration suite | did not compile | 59 passed | n/a | Yes |
 | PTY integration suite | did not compile | 9 passed | n/a | Yes |
 | Total tests | 68 passed, 2 suites not compiling | 283 passed, 0 failed | n/a | Yes, with the per-target caveats above |
@@ -87,12 +87,12 @@ or GPU behavior.
 |---|---:|---:|---:|---|
 | Cold `cargo check` | 19.4 s | not re-run | n/a | **No**: `check` is not a build |
 | Incremental `cargo build --workspace` | not recorded | 8.93 s | n/a | No baseline |
-| `target/debug/mandao` | 217,886,312 B (stale binary) | 227,011,128 B | +9,124,816 B (+4.2%) | **No**: the baseline was explicitly a stale binary |
+| `target/debug/cacharrito` | 217,886,312 B (stale binary) | 227,011,128 B | +9,124,816 B (+4.2%) | **No**: the baseline was explicitly a stale binary |
 | Tests | not recorded | 285 passed, 0 failed | n/a | No baseline |
 | Startup (`--list-scenes --json`) | not recorded | median 12.33 ms, max peak RSS 35,520,512 B (n=10) | n/a | No baseline |
 
 The `--skip-build` repeat is consistent: median 11.88 ms and 35,389,440 B max RSS. The
-WSL tree was synced from this checkout to the ext4 mirror (`/root/src/mandao`) before the
+WSL tree was synced from this checkout to the ext4 mirror (`/root/src/cacharrito`) before the
 run because the mirror predated the refactor; artifacts were copied back to
 `target/bench/`. GNU time's CPU resolution (0.01 s) makes the WSL CPU values read as ~0.
 
@@ -109,14 +109,14 @@ powershell -ExecutionPolicy Bypass -File scripts/bench.ps1 -Label after `
   -Compare target/bench/bench-before-<stamp>.csv
 
 # optional cold build in a separate target dir (expensive: minutes and several GB)
-powershell -ExecutionPolicy Bypass -File scripts/bench.ps1 -ColdTarget "$env:TEMP\mandao-cold"
+powershell -ExecutionPolicy Bypass -File scripts/bench.ps1 -ColdTarget "$env:TEMP\cacharrito-cold"
 ```
 
 ```bash
 # WSL Arch / Linux (build on ext4, never on /mnt/c)
 bash scripts/bench.sh --label before
 bash scripts/bench.sh --label after --compare target/bench/bench-before-<stamp>.csv
-bash scripts/bench.sh --cold-target ~/mandao-cold
+bash scripts/bench.sh --cold-target ~/cacharrito-cold
 ```
 
 Both scripts also accept `-SkipBuild`/`--skip-build`, `-SkipTests`/`--skip-tests` and
@@ -125,7 +125,7 @@ Both scripts also accept `-SkipBuild`/`--skip-build`, `-SkipTests`/`--skip-tests
 | Metric family | What it measures |
 |---|---|
 | `build.incremental_s`, `build.cold_s` | `cargo build --workspace` wall time (cold only with an explicit target dir) |
-| `binary.size_bytes` | `target/debug/mandao.exe` / `mandao` |
+| `binary.size_bytes` | `target/debug/cacharrito.exe` / `cacharrito` |
 | `tests.<target>.passed/failed/status`, `tests.total.*`, `tests.exit_code` | `cargo test --workspace --no-fail-fast`, parsed per test binary |
 | `startup.wall_ms.*`, `startup.process_ms.*` | `--list-scenes --json` wall time (Windows: Stopwatch; Linux: `date +%s%N`), mean/median/min/max |
 | `startup.peak_ws_bytes.max`, `startup.cpu_ms.*` | peak working set / RSS and user+system CPU across runs |
@@ -147,13 +147,13 @@ runs, not benchmark results:
 | Host | Build | Binary | Tests | Startup (`--list-scenes --json`) |
 |---|---:|---:|---|---|
 | Windows 11 MSVC | 13.46 s incremental | 84,800,512 B | 274 passed, 0 failed | median 20.13 ms wall, 17.98 ms process, 13.1 MB peak WS |
-| WSL2 Arch (`/root/src/mandao`) † | 165.26 s (fresh target dir) | 220,686,720 B | 270 passed, 6 failed | median 12.65 ms wall (recheck), 34.3 MB peak RSS |
+| WSL2 Arch (`/root/src/cacharrito`) † | 165.26 s (fresh target dir) | 220,686,720 B | 270 passed, 6 failed | median 12.65 ms wall (recheck), 34.3 MB peak RSS |
 
 † Figure from report; no raw artifact retained: the WSL validation run was not preserved
 under `target/bench/`, so this row cannot be reproduced from the repository.
 
-The WSL2 failures were 4 `mandao-config` watch tests (reload timeouts) and 2
-`mandao-core` PTY wake tests; they pass on Windows and are environment-sensitive, not a
+The WSL2 failures were 4 `cacharrito-config` watch tests (reload timeouts) and 2
+`cacharrito-core` PTY wake tests; they pass on Windows and are environment-sensitive, not a
 verdict on the target. WSL2 startup RSS (~34 MB) is not comparable to the Windows peak
 working set (~13 MB): different platforms and different counters. GNU time's CPU time has
 0.01 s resolution, so sub-tick CPU values can read as 0.
@@ -218,17 +218,17 @@ Record these with each run:
 ```bash
 hyperfine --warmup 5 --runs 30 --shell=none \
   'kitty -o font_family="DejaVu Sans Mono" -o font_size=11 true' \
-  'mandao -e true'
+  'cacharrito -e true'
 ```
 
-Requires `mandao -e <command>` (planned, not implemented). Record which flag was used.
+Requires `cacharrito -e <command>` (planned, not implemented). Record which flag was used.
 
 ### M2 - Idle RAM
 
 One tab, idle 60 s after startup:
 
 ```bash
-mandao & pid=$!
+cacharrito & pid=$!
 sleep 60
 grep -E '^(Rss|Pss|Private_Clean|Private_Dirty|Shared_Clean|Shared_Dirty):' \
   /proc/$pid/smaps_rollup
@@ -251,7 +251,7 @@ sudo powertop --time=60 --csv=/tmp/powertop.csv               # energy estimate
 Instrumented CSV (`--trace-latency`, planned), columns `key_ts,present_ts`:
 
 ```bash
-mandao --trace-latency=/tmp/lat.csv
+cacharrito --trace-latency=/tmp/lat.csv
 awk -F, 'NR>1{print $2-$1}' /tmp/lat.csv | sort -n | \
   awk '{a[NR]=$1} END{print "p50",a[int(NR*.5)],"p95",a[int(NR*.95)],"p99",a[int(NR*.99)]}'
 ```
@@ -274,7 +274,7 @@ Large-volume test (200 MB of mixed text):
 ```bash
 head -c 200000000 /dev/urandom | base64 > /tmp/payload.txt
 hyperfine --warmup 1 --runs 10 \
-  'mandao -e cat /tmp/payload.txt' \
+  'cacharrito -e cat /tmp/payload.txt' \
   'kitty cat /tmp/payload.txt'
 ```
 
@@ -297,26 +297,26 @@ Also record frame time p50/p95 and dropped frames with `rune-perf-monitor`.
 
 ```bash
 cargo build --release
-stat -c '%s %n' target/release/mandao
-bloaty target/release/mandao --domain=vm -n 20
+stat -c '%s %n' target/release/cacharrito
+bloaty target/release/cacharrito --domain=vm -n 20
 cargo bloat --release -n 30
 ```
 
-Compare Mandao builds against each other (stripped/unstripped, features on/off). Binary size
-is a Mandao-only metric; do not compare it with kitty (a Python application).
+Compare Cacharrito builds against each other (stripped/unstripped, features on/off). Binary size
+is a Cacharrito-only metric; do not compare it with kitty (a Python application).
 
 ### M8 - Multi-tab memory
 
 Measure 1, 5 and 10 tabs, then fill each tab with 20,000 lines (`seq 1 20000`) and repeat, to
 separate fixed per-tab cost from scrollback cost. Record PSS and GPU memory each time.
-Mandao needs a `--session` or repeated `--new-tab` equivalent (planned).
+Cacharrito needs a `--session` or repeated `--new-tab` equivalent (planned).
 
 ## Report format
 
 One JSON record per run, then a summary table:
 
 ```json
-{"metric":"m2_idle_pss_kb","terminal":"mandao","value":123456,"n":5,
+{"metric":"m2_idle_pss_kb","terminal":"cacharrito","value":123456,"n":5,
  "env":{"kernel":"...","gpu":"...","governor":"performance","font":"DejaVu Sans Mono 11"}}
 ```
 
@@ -349,8 +349,8 @@ Final wave-8 re-measurement of the performance wave on the Windows 11 MSVC devel
 (Ryzen 7 7800X3D, shared desktop, Balanced power plan, no pinning, no thermal control). This
 session ran alone, but OS services, antivirus and the agent itself were still active, so it is
 "as quiet as this host gets", not an isolated machine. Base is the archived pre-wave snapshot
-(`...\mandao-perf\baseline-snapshot\bin\debug\mandao.exe` and the pristine `mandao-config`
-from `src\mandao-src-20261212-002558.tar.gz`); head is the current working tree.
+(`...\cacharrito-perf\baseline-snapshot\bin\debug\cacharrito.exe` and the pristine `cacharrito-config`
+from `src\cacharrito-src-20261212-002558.tar.gz`); head is the current working tree.
 
 Method: paired A/B with the wave-2 runner design (alternating order, discarded warm-up pair,
 block = median of runs, analysis on `d = ln(head/base)`, Wilcoxon signed-rank, Hodges-Lehmann
@@ -358,7 +358,7 @@ ratio with 95% CI, ±2% equivalence bound, minimum 6 pairs). `ab_runner.py` time
 it is used for process startup; for derived numbers (frame marginal, harness medians) the
 wrapper's printed value is analysed by `value_ab.py`, which reuses `ab_runner`'s statistics
 and report. Every wrapper prints one number in ms. Raw `result.json`/`report.md` files and
-`results-notes.md` are under `...\mandao-perf\wave8\raw\`.
+`results-notes.md` are under `...\cacharrito-perf\wave8\raw\`.
 
 | Metric (harness) | Base median | Head median | HL ratio (95% CI) | p | Verdict | Attribution |
 |---|---:|---:|---|---:|---|---|
@@ -401,7 +401,7 @@ Honest caveats:
 - **Watcher CPU is coarse.** Windows quantizes process CPU to the 15.6 ms scheduler tick, the
   values are tied (hence the normal approximation), and the harness process itself is
   included. n=6 pairs of one 20 s block each is the minimum the design can test.
-- **H6 compares frozen copies.** Its base/head are the frozen wave-6 `mandao-config` copies,
+- **H6 compares frozen copies.** Its base/head are the frozen wave-6 `cacharrito-config` copies,
   not the snapshot/current pair, so it isolates H6 rather than the whole wave.
 - **Not re-measured here:** memory, GPU time, frame pacing, key-to-screen latency, wake counts
   and target-hardware behaviour. They remain not measurable on this host (see above).

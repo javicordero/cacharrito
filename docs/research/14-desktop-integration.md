@@ -1,21 +1,21 @@
 # Desktop integration: Wayland, KDE Plasma, packaging, shell
 
-Research note for Mandao (native terminal emulator, Rust + Rune).
+Research note for Cacharrito (native terminal emulator, Rust + Rune).
 Target: Arch Linux, KDE Plasma 6, Wayland session. Host used for this note:
 Windows; everything below is a specification/checklist, not a claim that Rune
 already exposes these protocols.
 
 Canonical identifiers used in this document:
 
-- binary: `mandao`
-- app id / desktop file / icon name: `org.example.Mandao` (placeholder;
+- binary: `cacharrito`
+- app id / desktop file / icon name: `org.example.Cacharrito` (placeholder;
   replace it with the final reverse-DNS id and keep it identical everywhere,
   including case)
 
 ## 1. Wayland protocols a terminal needs
 
-Mandao is a Wayland client. Rune owns the `wl_display` connection, the
-surface and the event loop; Mandao must not open a second Wayland connection
+Cacharrito is a Wayland client. Rune owns the `wl_display` connection, the
+surface and the event loop; Cacharrito must not open a second Wayland connection
 for integration features. If Rune does not expose a protocol, the fix is in
 Rune or in a platform layer on top of Rune's handles, not a parallel
 `wl_display_connect()`.
@@ -150,9 +150,9 @@ Cursor
 
 Install path:
 
-- user: `$XDG_DATA_HOME/applications/org.example.Mandao.desktop`
+- user: `$XDG_DATA_HOME/applications/org.example.Cacharrito.desktop`
   (normally `~/.local/share/applications/`)
-- system/package: `/usr/share/applications/org.example.Mandao.desktop`
+- system/package: `/usr/share/applications/org.example.Cacharrito.desktop`
 
 Example:
 
@@ -160,21 +160,21 @@ Example:
 [Desktop Entry]
 Type=Application
 Version=1.5
-Name=Mandao
+Name=Cacharrito
 GenericName=Terminal Emulator
 Comment=Native terminal emulator built with Rust and Rune
-Exec=mandao
-Icon=org.example.Mandao
+Exec=cacharrito
+Icon=org.example.Cacharrito
 Terminal=false
 Categories=System;TerminalEmulator;
 Keywords=terminal;console;shell;prompt;
 StartupNotify=true
-StartupWMClass=org.example.Mandao
+StartupWMClass=org.example.Cacharrito
 Actions=NewWindow;
 
 [Desktop Action NewWindow]
 Name=New Window
-Exec=mandao
+Exec=cacharrito
 ```
 
 Notes:
@@ -186,7 +186,7 @@ Notes:
   X11/XWayland hint, so keep it consistent rather than contradictory.
 - `Path=` (optional) sets the launcher's working directory. Prefer an
   explicit `--working-directory` argument for "open terminal here".
-- Validate with `desktop-file-validate org.example.Mandao.desktop`.
+- Validate with `desktop-file-validate org.example.Cacharrito.desktop`.
 - Refresh caches: `update-desktop-database ~/.local/share/applications` and
   `kbuildsycoca6` (Plasma 6; `kbuildsycoca5` on Plasma 5). Plasma usually
   watches the directory, but a manual rebuild helps after packaging.
@@ -197,25 +197,25 @@ Use the hicolor theme; it is the fallback inherited by Breeze and every
 other theme:
 
 ```
-/usr/share/icons/hicolor/16x16/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/22x22/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/24x24/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/32x32/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/48x48/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/64x64/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/128x128/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/256x256/apps/org.example.Mandao.png
-/usr/share/icons/hicolor/scalable/apps/org.example.Mandao.svg
+/usr/share/icons/hicolor/16x16/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/22x22/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/24x24/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/32x32/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/48x48/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/64x64/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/128x128/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/256x256/apps/org.example.Cacharrito.png
+/usr/share/icons/hicolor/scalable/apps/org.example.Cacharrito.svg
 ```
 
 - `Icon=` in the desktop file must equal the icon basename
-  (`org.example.Mandao`).
+  (`org.example.Cacharrito`).
 - 22/24 px are used by panels, 32/48 px by the task manager, 128/256 px by
   the launcher. A scalable SVG plus a few PNG sizes is enough; do not ship a
   full icon theme and do not install into `breeze/`.
 - `gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor` is optional
   (KDE reads the directories; skip it if hicolor has no `index.theme`).
-- A monochrome `org.example.Mandao-symbolic` icon is optional for
+- A monochrome `org.example.Cacharrito-symbolic` icon is optional for
   symbolic contexts.
 
 ### 2.3 Dark/light color scheme through the portal
@@ -234,7 +234,7 @@ gdbus call --session --dest org.freedesktop.portal.Desktop \
 - Also watch `SettingChanged(namespace, key, value)`.
 - `org.freedesktop.appearance accent-color` (`(ddd)`, RGB 0..1) is optional;
   use it for chrome if desired, never to rewrite the ANSI palette.
-- If the portal is unavailable, fall back to an explicit Mandao setting.
+- If the portal is unavailable, fall back to an explicit Cacharrito setting.
   A last-resort KDE-only fallback is
   `kreadconfig6 --file kdeglobals --group General --key ColorScheme`, but do
   not parse theme files.
@@ -247,11 +247,11 @@ Use the freedesktop notification service (`org.freedesktop.Notifications`),
 which Plasma implements:
 
 ```sh
-notify-send -a Mandao -i org.example.Mandao -u normal "Mandao" "Build finished"
+notify-send -a Cacharrito -i org.example.Cacharrito -u normal "Cacharrito" "Build finished"
 ```
 
 - `Notify(app_name, replaces_id, app_icon, summary, body, actions, hints,
-  expire_timeout)`; useful hints: `desktop-entry` = `org.example.Mandao`,
+  expire_timeout)`; useful hints: `desktop-entry` = `org.example.Cacharrito`,
   `urgency` (0/1/2), `category`.
 - Use cases: bell (only if enabled), command finished while the window is
   unfocused (requires OSC 133 exit status), paste/clipboard failures.
@@ -280,12 +280,12 @@ than comparing the whole string.
 
 | Item | User install | System/package install |
 |---|---|---|
-| binary | `~/.local/bin/mandao` or `~/.cargo/bin/mandao` | `/usr/bin/mandao` |
-| desktop file | `~/.local/share/applications/org.example.Mandao.desktop` | `/usr/share/applications/org.example.Mandao.desktop` |
+| binary | `~/.local/bin/cacharrito` or `~/.cargo/bin/cacharrito` | `/usr/bin/cacharrito` |
+| desktop file | `~/.local/share/applications/org.example.Cacharrito.desktop` | `/usr/share/applications/org.example.Cacharrito.desktop` |
 | icons | `~/.local/share/icons/hicolor/...` | `/usr/share/icons/hicolor/...` |
-| terminfo | `~/.terminfo/m/mandao` | `/usr/share/terminfo/m/mandao` |
-| shell integration | `~/.local/share/mandao/shell-integration/` | `/usr/share/mandao/shell-integration/` |
-| config | `~/.config/mandao/` | defaults in `/etc/mandao/`, user config in XDG_CONFIG_HOME |
+| terminfo | `~/.terminfo/c/cacharrito` | `/usr/share/terminfo/c/cacharrito` |
+| shell integration | `~/.local/share/cacharrito/shell-integration/` | `/usr/share/cacharrito/shell-integration/` |
+| config | `~/.config/cacharrito/` | defaults in `/etc/cacharrito/`, user config in XDG_CONFIG_HOME |
 
 Respect `XDG_DATA_HOME`, `XDG_DATA_DIRS`, `XDG_CONFIG_HOME` and `DESTDIR`.
 
@@ -297,9 +297,9 @@ cargo install --path . --locked
 cargo install --path . --locked --root "$HOME/.local"
 ```
 
-- Default binary goes to `~/.cargo/bin/mandao`; `--root ~/.local` puts it in
-  `~/.local/bin/mandao`. Make sure that directory is in `PATH`.
-- `cargo uninstall mandao` removes only the binary.
+- Default binary goes to `~/.cargo/bin/cacharrito`; `--root ~/.local` puts it in
+  `~/.local/bin/cacharrito`. Make sure that directory is in `PATH`.
+- `cargo uninstall cacharrito` removes only the binary.
 - `cargo install` does **not** install the desktop file, icons, terminfo or
   shell snippets. Pair it with `scripts/install-assets.sh`, or use the
   install script below.
@@ -314,15 +314,15 @@ packaging):
 set -euo pipefail
 
 repo_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-binary="${BINARY:-$repo_dir/target/release/mandao}"
+binary="${BINARY:-$repo_dir/target/release/cacharrito}"
 prefix="${PREFIX:-$HOME/.local}"
 datadir="${XDG_DATA_HOME:-$HOME/.local/share}"
 bindir="${BINDIR:-$prefix/bin}"
-app_id="org.example.Mandao"
+app_id="org.example.Cacharrito"
 
 [[ -x "$binary" ]] || { echo "build first: cargo build --release --locked" >&2; exit 1; }
 
-install -Dm755 "$binary" "$bindir/mandao"
+install -Dm755 "$binary" "$bindir/cacharrito"
 install -Dm644 "$repo_dir/assets/desktop/$app_id.desktop" \
   "$datadir/applications/$app_id.desktop"
 install -Dm644 "$repo_dir/assets/icons/$app_id.svg" \
@@ -332,8 +332,8 @@ for size in 16 22 24 32 48 64 128 256; do
     "$datadir/icons/hicolor/${size}x${size}/apps/$app_id.png"
 done
 
-if command -v tic >/dev/null && [[ -f "$repo_dir/assets/terminfo/mandao.terminfo" ]]; then
-  tic -x -o "${TERMINFO:-$HOME/.terminfo}" "$repo_dir/assets/terminfo/mandao.terminfo"
+if command -v tic >/dev/null && [[ -f "$repo_dir/assets/terminfo/cacharrito.terminfo" ]]; then
+  tic -x -o "${TERMINFO:-$HOME/.terminfo}" "$repo_dir/assets/terminfo/cacharrito.terminfo"
 fi
 
 command -v update-desktop-database >/dev/null && \
@@ -352,22 +352,22 @@ set -euo pipefail
 prefix="${PREFIX:-$HOME/.local}"
 datadir="${XDG_DATA_HOME:-$HOME/.local/share}"
 bindir="${BINDIR:-$prefix/bin}"
-app_id="org.example.Mandao"
+app_id="org.example.Cacharrito"
 
-rm -f "$bindir/mandao"
+rm -f "$bindir/cacharrito"
 rm -f "$datadir/applications/$app_id.desktop"
 rm -f "$datadir/icons/hicolor/scalable/apps/$app_id.svg"
 for size in 16 22 24 32 48 64 128 256; do
   rm -f "$datadir/icons/hicolor/${size}x${size}/apps/$app_id.png"
 done
-rm -f "${TERMINFO:-$HOME/.terminfo}/m/mandao"
+rm -f "${TERMINFO:-$HOME/.terminfo}/c/cacharrito"
 
 command -v update-desktop-database >/dev/null && \
   update-desktop-database "$datadir/applications" || true
 command -v kbuildsycoca6 >/dev/null && kbuildsycoca6 || true
 
-# Never delete ~/.config/mandao unless the user explicitly asks:
-# rm -rf "$HOME/.config/mandao"
+# Never delete ~/.config/cacharrito unless the user explicitly asks:
+# rm -rf "$HOME/.config/cacharrito"
 ```
 
 Both scripts must be idempotent, must not use `sudo` internally, and must
@@ -379,12 +379,12 @@ leave user configuration alone.
 guess):
 
 ```bash
-pkgname=mandao
+pkgname=cacharrito
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Native terminal emulator built with Rust and Rune"
 arch=('x86_64')
-url="https://github.com/javicordero/mandao"
+url="https://github.com/javicordero/cacharrito"
 license=('MIT')
 depends=('glibc' 'gcc-libs')   # replace/extend with actual linked libraries
 makedepends=('cargo' 'rust' 'ncurses')
@@ -408,22 +408,22 @@ check() {
 
 package() {
   cd "$pkgname-$pkgver"
-  install -Dm755 target/release/mandao "$pkgdir/usr/bin/mandao"
-  install -Dm644 assets/desktop/org.example.Mandao.desktop \
-    "$pkgdir/usr/share/applications/org.example.Mandao.desktop"
-  install -Dm644 assets/icons/org.example.Mandao.svg \
-    "$pkgdir/usr/share/icons/hicolor/scalable/apps/org.example.Mandao.svg"
+  install -Dm755 target/release/cacharrito "$pkgdir/usr/bin/cacharrito"
+  install -Dm644 assets/desktop/org.example.Cacharrito.desktop \
+    "$pkgdir/usr/share/applications/org.example.Cacharrito.desktop"
+  install -Dm644 assets/icons/org.example.Cacharrito.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/org.example.Cacharrito.svg"
   for size in 16 22 24 32 48 64 128 256; do
-    install -Dm644 "assets/icons/${size}x${size}/org.example.Mandao.png" \
-      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/org.example.Mandao.png"
+    install -Dm644 "assets/icons/${size}x${size}/org.example.Cacharrito.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/org.example.Cacharrito.png"
   done
-  tic -x -o "$pkgdir/usr/share/terminfo" assets/terminfo/mandao.terminfo
+  tic -x -o "$pkgdir/usr/share/terminfo" assets/terminfo/cacharrito.terminfo
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
 ```
 
 - `makepkg -si`, `makepkg --printsrcinfo > .SRCINFO`, `namcap PKGBUILD
-  mandao-*.pkg.tar.zst`, and a clean-chroot build (`devtools`, e.g.
+  cacharrito-*.pkg.tar.zst`, and a clean-chroot build (`devtools`, e.g.
   `extra-x86_64-build`) before publishing.
 - Prefer `cargo fetch --locked` + `cargo build --release --frozen` over
   `cargo install` inside `package()`: `cargo install` ignores `$pkgdir`,
@@ -431,8 +431,8 @@ package() {
 - Arch hooks from `desktop-file-utils` and `gtk-update-icon-cache` refresh
   the system desktop/icon caches on install; KDE's `kbuildsycoca6` usually
   runs in the user session.
-- AUR names: `mandao` (source package) and optionally `mandao-bin`
-  (prebuilt). `git clone ssh://aur@aur.archlinux.org/mandao.git`.
+- AUR names: `cacharrito` (source package) and optionally `cacharrito-bin`
+  (prebuilt). `git clone ssh://aur@aur.archlinux.org/cacharrito.git`.
 
 ## 4. Shell integration
 
@@ -458,7 +458,7 @@ if (!shell || !*shell || access(shell, X_OK) != 0) shell = "/bin/sh";
   `-` (`-bash`); default to a normal interactive shell.
 - Do not override `PATH`, `LANG`, `LC_*` or `SSH_AUTH_SOCK`. Set only
   terminal-specific variables: `TERM`, `COLORTERM=truecolor`,
-  `TERM_PROGRAM=mandao`, `TERM_PROGRAM_VERSION=<version>`.
+  `TERM_PROGRAM=cacharrito`, `TERM_PROGRAM_VERSION=<version>`.
 
 ### 4.2 Working directory inheritance
 
@@ -502,13 +502,13 @@ opt-in: they modify the prompt and can conflict with themes.
 Illustrative bash hooks:
 
 ```bash
-__mandao_precmd() {
+__cacharrito_precmd() {
   local status=$?
   printf '\e]7;file://%s%s\e\\' "${HOSTNAME:-localhost}" "$PWD"
   printf '\e]133;D;%s\a\e]133;A\a' "$status"
 }
 PS0='\[\e]133;C\a\]'"$PS0"
-PROMPT_COMMAND="__mandao_precmd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+PROMPT_COMMAND="__cacharrito_precmd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 ```
 
 Zsh: `precmd` prints OSC 7 and `133;D;<status>` + `133;A`; `preexec` prints
@@ -529,14 +529,14 @@ Related sequences (implement deliberately):
 
 ### 4.4 `TERM`, terminfo and remote sessions
 
-- Ship a terminfo entry for `mandao`; install it to
-  `~/.terminfo/m/mandao` or `/usr/share/terminfo/m/mandao`.
-- Compile with `tic -x -o ~/.terminfo assets/terminfo/mandao.terminfo` and
-  verify with `infocmp mandao`.
+- Ship a terminfo entry for `cacharrito`; install it to
+  `~/.terminfo/c/cacharrito` or `/usr/share/terminfo/c/cacharrito`.
+- Compile with `tic -x -o ~/.terminfo assets/terminfo/cacharrito.terminfo` and
+  verify with `infocmp cacharrito`.
 - Until the entry is installed, fall back to `TERM=xterm-256color` and warn;
   otherwise `clear`, colors, alt-screen and keypad sequences break.
-- Remote SSH sessions often lack the `mandao` entry. Document
-  `infocmp -x mandao | ssh host tic -x` or use `xterm-256color` for remote
+- Remote SSH sessions often lack the `cacharrito` entry. Document
+  `infocmp -x cacharrito | ssh host tic -x` or use `xterm-256color` for remote
   shells.
 - Ensure UTF-8 locale handling (`wcwidth` for CJK/emoji) without forcing
   `LANG`.
@@ -578,14 +578,14 @@ gdbus call --session --dest org.freedesktop.portal.Desktop \
   --object-path /org/freedesktop/portal/desktop \
   --method org.freedesktop.portal.Settings.Read \
   org.freedesktop.appearance color-scheme
-notify-send -a Mandao -i org.example.Mandao "Mandao" "Test"
+notify-send -a Cacharrito -i org.example.Cacharrito "Cacharrito" "Test"
 wl-copy "hello" && wl-paste
 wl-copy --primary "hello" && wl-paste --primary
-desktop-file-validate ~/.local/share/applications/org.example.Mandao.desktop
+desktop-file-validate ~/.local/share/applications/org.example.Cacharrito.desktop
 kbuildsycoca6
 fcitx5-diagnose
 makepkg -si
-namcap PKGBUILD mandao-*.pkg.tar.zst
+namcap PKGBUILD cacharrito-*.pkg.tar.zst
 ```
 
 ### 5.3 Suggested test matrix

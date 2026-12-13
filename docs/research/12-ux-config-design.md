@@ -1,6 +1,6 @@
 # 12 · Configuration formats and UX/visual design
 
-**Status:** research · **Date:** 2026-12-11 · **Target:** Arch Linux + KDE Plasma + Wayland · **Scope:** config format, hot reload, XDG, validation, UI, typography, app icon, KDE integration, Mandao identity.
+**Status:** research · **Date:** 2026-12-11 · **Target:** Arch Linux + KDE Plasma + Wayland · **Scope:** config format, hot reload, XDG, validation, UI, typography, app icon, KDE integration, Cacharrito identity.
 
 ---
 
@@ -8,7 +8,7 @@
 
 - **Use TOML** as the only hand-edited format: `serde` + `toml` for reading, `toml_edit` for any programmatic write (preserves comments), and a generated JSON Schema for editor completion.
 - **One config file** (`config.toml`) plus **theme files** (`themes/*.toml`). Keep keybindings and language inside the main file; add an optional `include` list for people who want modular dotfiles.
-- **Themes should accept the Alacritty `[colors.*]` table shape** (plus optional `[ui]` tokens). That gives Mandao thousands of existing themes for free and a familiar schema.
+- **Themes should accept the Alacritty `[colors.*]` table shape** (plus optional `[ui]` tokens). That gives Cacharrito thousands of existing themes for free and a familiar schema.
 - **Hot reload must be last-known-good:** watch the config *directory*, debounce, parse off-thread, apply atomically, keep the old config on error and show a banner with `file:line`.
 - **UI:** Ghostty's restraint (auto-hiding tab bar, no chrome) + Warp's discoverability (command palette), without Warp's block model. Focus is shown with a soft fill, not a blue outline.
 - **Typography:** bundle one OFL mono font (JetBrains Mono) for deterministic cell metrics; use fontconfig only for fallback glyphs (CJK, emoji, symbols). Ligatures off by default.
@@ -30,7 +30,7 @@
 | foot | INI-style | `$XDG_CONFIG_HOME/foot/foot.ini`, then `$XDG_CONFIG_DIRS/foot/foot.ini` | No full reload; `SIGUSR1`/`SIGUSR2` switch dark/light colour themes | Example installed to `/etc/xdg/foot/foot.ini` |
 | Rio | TOML | `$RIO_CONFIG_HOME/config.toml` or `$XDG_CONFIG_HOME/rio/config.toml` | Yes (live config reload) | Embedded defaults |
 | Ghostty | `key = value` | `$XDG_CONFIG_HOME/ghostty/config.ghostty` | Explicit `reload_config` action; repeatable `config-file` | No |
-| **Mandao (proposed)** | **TOML** | **`$XDG_CONFIG_HOME/mandao/config.toml`** | **Watcher + last-known-good** | **`mandao --init-config` (explicit only)** |
+| **Cacharrito (proposed)** | **TOML** | **`$XDG_CONFIG_HOME/cacharrito/config.toml`** | **Watcher + last-known-good** | **`cacharrito --init-config` (explicit only)** |
 
 ### 2.2 Real examples
 
@@ -145,7 +145,7 @@ keybind = ctrl+shift+comma=reload_config
 
 ### 2.3 What each format is good at
 
-| Format | Strengths | Weaknesses | Verdict for Mandao |
+| Format | Strengths | Weaknesses | Verdict for Cacharrito |
 |---|---|---|---|
 | **TOML** | Comments, explicit types, nested tables, arrays of tables, good Rust support (`toml`, `toml_edit`), spans for errors, JSON Schema ecosystem (Taplo) | Verbose for long arrays and keybinding tables; no anchors or expressions | **Recommended** |
 | **Lua** | Full programming: conditionals, functions, modules, computed keymaps; WezTerm proves it scales | Config is code: harder to validate, sandbox and migrate; errors are stack traces; reload re-evaluates side effects (WezTerm docs warn about this) | Not for v1; revisit only for plugins |
@@ -158,28 +158,28 @@ keybind = ctrl+shift+comma=reload_config
 
 ---
 
-## 3. Recommended Mandao configuration
+## 3. Recommended Cacharrito configuration
 
 ### 3.1 Files, precedence and XDG
 
 ```
-$XDG_CONFIG_HOME/mandao/config.toml        # user config (canonical)
-$XDG_CONFIG_HOME/mandao/themes/*.toml      # user themes
-$XDG_DATA_DIRS/mandao/themes/*.toml        # distro/bundled themes
-$XDG_STATE_HOME/mandao/                    # window state, logs
-$XDG_CACHE_HOME/mandao/                    # font/shader caches
+$XDG_CONFIG_HOME/cacharrito/config.toml        # user config (canonical)
+$XDG_CONFIG_HOME/cacharrito/themes/*.toml      # user themes
+$XDG_DATA_DIRS/cacharrito/themes/*.toml        # distro/bundled themes
+$XDG_STATE_HOME/cacharrito/                    # window state, logs
+$XDG_CACHE_HOME/cacharrito/                    # font/shader caches
 ```
 
-Precedence (lowest to highest): **built-in defaults → `/etc/xdg/mandao/config.toml` → files from `[general] include` in order → `config.toml` → CLI flags**.
+Precedence (lowest to highest): **built-in defaults → `/etc/xdg/cacharrito/config.toml` → files from `[general] include` in order → `config.toml` → CLI flags**.
 
-Resolution follows the XDG Base Directory spec: `XDG_CONFIG_HOME` defaults to `~/.config`, `XDG_CONFIG_DIRS` to `/etc/xdg`, `XDG_DATA_HOME` to `~/.local/share`, `XDG_DATA_DIRS` to `/usr/local/share:/usr/share`. On the Windows dev host use `%APPDATA%\mandao\config.toml`; never hard-code paths.
+Resolution follows the XDG Base Directory spec: `XDG_CONFIG_HOME` defaults to `~/.config`, `XDG_CONFIG_DIRS` to `/etc/xdg`, `XDG_DATA_HOME` to `~/.local/share`, `XDG_DATA_DIRS` to `/usr/local/share:/usr/share`. On the Windows dev host use `%APPDATA%\cacharrito\config.toml`; never hard-code paths.
 
 Merge semantics (mirroring Alacritty's `import`): tables merge recursively, scalars are replaced by the later file, arrays replace (not append), and keybindings merge by key chord. Document this once and test it.
 
 ### 3.2 Main config example
 
 ```toml
-# ~/.config/mandao/config.toml
+# ~/.config/cacharrito/config.toml
 schema-version = 1
 
 [general]
@@ -208,8 +208,8 @@ fallback = ["Noto Sans Mono", "Noto Color Emoji"]
 language = "auto"             # auto | en | es
 tab-bar = "auto"              # always | auto | never
 theme = "auto"                # auto | theme name
-theme-dark = "mandao-ember-dark"
-theme-light = "mandao-ember-light"
+theme-dark = "cacharrito-ember-dark"
+theme-light = "cacharrito-ember-light"
 accent = "auto"               # auto | "#e86a33"
 
 [keybindings]
@@ -228,12 +228,12 @@ Design notes:
 - **Keybindings as a map** (`chord = "action"`) is the simplest 90 % case and merges cleanly over defaults. If modal/conditional bindings are ever needed, add `[[keybindings.rules]]` with `key`, `mods`, `action`, `when` without breaking the map.
 - **No `command-palette-key` option**: it is a keybinding, not a UI setting.
 - **`theme = "auto"`** follows the desktop's light/dark preference and uses `theme-dark` / `theme-light`. An explicit name overrides it. A theme file may also be an absolute path (useful for testing and for importing Alacritty themes).
-- **Keep the option count small.** Every option is a compatibility contract. Ghostty's flat list is already huge; Mandao should start with the options above and add only what cannot be inferred.
+- **Keep the option count small.** Every option is a compatibility contract. Ghostty's flat list is already huge; Cacharrito should start with the options above and add only what cannot be inferred.
 
 ### 3.3 Theme format (Alacritty-compatible)
 
 ```toml
-# ~/.config/mandao/themes/ember-dark.toml
+# ~/.config/cacharrito/themes/ember-dark.toml
 schema-version = 1
 name = "Ember Dark"
 mode = "dark"                  # dark | light
@@ -285,7 +285,7 @@ Rules:
 - Accept the Alacritty `[colors.primary|cursor|selection|normal|bright]` shape. Derive missing `[ui]` tokens from background/foreground/accent so an Alacritty theme file works as-is.
 - Theme name resolution: user themes > system themes > bundled themes. `theme = "/abs/path.toml"` is allowed for experiments.
 - Ship 6–8 curated themes: Ember Dark/Light (default), Catppuccin Mocha/Latte, Gruvbox Dark/Light, Solarized Light/Dark.
-- Validate themes (contrast warnings, missing ANSI slots) and expose `mandao --check-theme <file>`.
+- Validate themes (contrast warnings, missing ANSI slots) and expose `cacharrito --check-theme <file>`.
 
 ### 3.4 Language / i18n
 
@@ -303,16 +303,16 @@ language = "auto"   # auto | en | es
 ### 3.5 Defaults, validation and compatibility
 
 **Defaults**
-- Embedded in the binary; `mandao --default-config` prints a fully commented reference (do not write it automatically).
-- `mandao --show-config` prints effective values with their source (`default`, `system`, `user`, `include`, `cli`) like `ghostty +show-config`.
-- Do not create files on first run. Offer `mandao --init-config` and a "Create config file" button in Settings.
+- Embedded in the binary; `cacharrito --default-config` prints a fully commented reference (do not write it automatically).
+- `cacharrito --show-config` prints effective values with their source (`default`, `system`, `user`, `include`, `cli`) like `ghostty +show-config`.
+- Do not create files on first run. Offer `cacharrito --init-config` and a "Create config file" button in Settings.
 
 **Validation**
 - Deserialize with `serde` (`#[serde(default)]`) and collect **all** unknown keys with `serde_ignored`; warn, do not fail.
 - Show `file:line:column` plus a source snippet and caret for syntax errors (the `toml` crate provides spans).
 - Semantic checks after parsing: font size 6–72, opacity 0–1, padding 0–64, scrollback 100–1 000 000, key chord conflicts, unknown actions, theme existence. Accumulate errors instead of stopping at the first.
-- `mandao --check-config` exits `0` (valid), `2` (invalid), `1` (I/O). Use it in CI and in the Settings UI.
-- Generate a JSON Schema with `schemars` at build time, publish it, and start the default config with `#:schema https://.../mandao.schema.json` so Taplo/VS Code complete keys.
+- `cacharrito --check-config` exits `0` (valid), `2` (invalid), `1` (I/O). Use it in CI and in the Settings UI.
+- Generate a JSON Schema with `schemars` at build time, publish it, and start the default config with `#:schema https://.../cacharrito.schema.json` so Taplo/VS Code complete keys.
 
 **Compatibility**
 - `schema-version` is advisory: if the file is newer than the app, load in read-only mode and do not let the Settings UI overwrite it.
@@ -325,7 +325,7 @@ language = "auto"   # auto | en | es
 Recommended behaviour:
 
 1. Watch the **config directory** (not the file inode) with `notify`; editors save via rename, which breaks a file-only watch.
-2. Debounce 250 ms; ignore events caused by Mandao's own writes (generation counter or content hash).
+2. Debounce 250 ms; ignore events caused by Cacharrito's own writes (generation counter or content hash).
 3. Parse and validate on a worker thread, then apply the new config atomically on the UI thread.
 4. On error: keep the running config, show a dismissible banner (`config.toml:12: expected value`) with "Open config" and "Show log". Never crash or silently fall back.
 5. Apply live: colours, theme, font family/size (rebuild the atlas), opacity, padding, keybindings, language, tab-bar mode. Mark restart-required: shell, decorations mode, renderer backend.
@@ -352,11 +352,11 @@ Reference behaviour:
 - **Warp:** discoverable tab actions, tab dropdown, command palette, but heavy block UI.
 - **Tabby:** plugin-heavy toolbar and profile controls; powerful but busy.
 
-Mandao proposal:
+Cacharrito proposal:
 
 - Height 32 px, inside the window (not the KWin titlebar) by default. Auto-hide with one tab; `tab-bar = "always"` for people who want it.
 - Tab widths 100–220 px, flexible; title from OSC 0/2, fallback to the cwd basename; tooltip shows the full title and process.
-- Active tab: `surface` fill, primary text, 2 px accent bar at the bottom (a small Mandao signature). Inactive: transparent, muted text. Hover: `surface-hover`.
+- Active tab: `surface` fill, primary text, 2 px accent bar at the bottom (a small Cacharrito signature). Inactive: transparent, muted text. Hover: `surface-hover`.
 - Close button only on hover/active, 16 px icon in a 24 px hit area; middle-click closes; drag to reorder; `Ctrl+1..9` selects, `Ctrl+Tab` cycles.
 - `+` button after the last tab; overflow chevron with a tab list; a bell dot for activity (never a permanent animation).
 - No pill-shaped tabs, no per-tab shadows, no coloured per-tab themes.
@@ -484,15 +484,15 @@ Test string: `0O 1lI| 5S 2Z rn m {}[]() <> != => -> :: ;; ,, .. " ' ` ~ ^` plus 
 
 ### 6.2 Three directions
 
-1. **Prompt monogram (recommended):** a lowercase `m` built from three 2 px stems, the last stem replaced by a filled cursor block. It reads as both "mandao" and a prompt with a cursor. At 16 px use two stems + cursor.
+1. **Prompt monogram (recommended):** a lowercase `m` built from three 2 px stems, the last stem replaced by a filled cursor block. It reads as both "cacharrito" and a prompt with a cursor. At 16 px use two stems + cursor.
 2. **Double chevron + cursor:** `»` + block cursor = "send/execute". More dynamic, but risks looking like a generic "fast forward".
 3. **Terminal tile with a warm notch:** rounded square with a negative-space prompt and an ember corner. Safe but closer to existing terminal icons.
 
 ### 6.3 Deliverables and identity
 
 - Full-colour: SVG master + PNGs at 16/22/24/32/48/64/128/256/512.
-- Symbolic/monochrome variant for KDE (`mandao-symbolic.svg`) using `currentColor`.
-- Install to `hicolor/{scalable,16x16,...,symbolic}/apps/mandao.svg|png`.
+- Symbolic/monochrome variant for KDE (`cacharrito-symbolic.svg`) using `currentColor`.
+- Install to `hicolor/{scalable,16x16,...,symbolic}/apps/cacharrito.svg|png`.
 - Palette: ink `#16130F`, ember `#E86A33`, paper `#FAF6EF`; no purple-blue gradient (generic terminal), no ghost (Ghostty), no arrow (Warp).
 - Test matrix: 16 px on light, dark, and busy wallpapers; 32 px in KDE "About"; monochrome at 16 px.
 
@@ -504,14 +504,14 @@ Test string: `0O 1lI| 5S 2Z rn m {}[]() <> != => -> :: ;; ,, .. " ' ` ~ ^` plus 
 
 - **Default to server-side decorations (SSD)** so Breeze/Layan titlebars look native; offer `decorations = "client"` for a unified tab+titlebar and `"none"` for tiling users.
 - If client-side (CSD): 32 px titlebar, 16 px buttons, honour KWin's button layout (`kwinrc`, `[org.kde.kdecoration2] ButtonsOnLeft/ButtonsOnRight`) and the active colour scheme.
-- Wayland app id must match the `.desktop` file for icon grouping. Use `io.github.javicordero.Mandao` (reverse DNS, Flathub-friendly) and `io.github.javicordero.Mandao.desktop`.
+- Wayland app id must match the `.desktop` file for icon grouping. Use `io.github.javicordero.Cacharrito` (reverse DNS, Flathub-friendly) and `io.github.javicordero.Cacharrito.desktop`.
 - Do not rely on blur protocols; default opacity 1.0, treat blur as optional eye candy.
 
 ### 7.2 Colours, accent and light/dark
 
 - Light/dark: XDG desktop portal `org.freedesktop.appearance color-scheme` (KDE implements it).
 - Accent: read `~/.config/kdeglobals` `[Colors:Selection] BackgroundNormal` (fallback `[Colors:Window]`) when `accent = "auto"`; use it for focus/selection chrome only, **never** to recolor ANSI slots.
-- `theme = "system"` may map chrome surfaces from `[Colors:Window]`/`[Colors:View]`, but keep the terminal palette from Mandao themes.
+- `theme = "system"` may map chrome surfaces from `[Colors:Window]`/`[Colors:View]`, but keep the terminal palette from Cacharrito themes.
 - Breeze: dense, mostly square, blue accent. Layan: darker, softer, rounded. Match radius and density to the active decoration when CSD; keep the terminal content unstyled by the theme.
 
 ### 7.3 Fonts and icons
@@ -529,7 +529,7 @@ Test string: `0O 1lI| 5S 2Z rn m {}[]() <> != => -> :: ;; ,, .. " ' ` ~ ^` plus 
 
 ---
 
-## 8. Mandao visual identity
+## 8. Cacharrito visual identity
 
 **Concept: "Ember & Ink"** — warm, direct, Latin; the opposite of the cold blue-purple terminal default.
 
@@ -544,7 +544,7 @@ success   #8AA65A    warning   #D9A441    danger        #E05A47
 
 Light: `bg #FAF6EF`, `surface #FFFFFF`, `border #E4DBCC`, `text #1C1916`, `muted #6B6156`, `accent #C24E1F` (darker for contrast).
 
-- **Wordmark:** lowercase `mandao` in a mono face, with a block cursor after it (`mandao▮`) as the lockup; the icon is the `m` mark.
+- **Wordmark:** lowercase `cacharrito` in a mono face, with a block cursor after it (`cacharrito▮`) as the lockup; the icon is the `m` mark.
 - **Voice:** Spanish-first, bilingual UI, short labels, no exclamation marks, no AI-toy tone.
 - **Motion:** 120–160 ms ease-out; no bounce; terminal content never animates.
 - **Iconography:** 1.5 px stroke, rounded caps, monochrome.
@@ -574,7 +574,7 @@ Open questions:
 3. Bundle JetBrains Mono or depend on system fonts?
 4. Is Alacritty theme compatibility worth the coupling, or should themes be native-only?
 5. Settings GUI in v1, or file + `--check-config` first?
-6. Accent: always Mandao ember, or follow KDE when available?
+6. Accent: always Cacharrito ember, or follow KDE when available?
 
 ---
 

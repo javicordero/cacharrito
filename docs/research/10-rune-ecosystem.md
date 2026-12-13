@@ -1,7 +1,7 @@
 # 10 · Rune ecosystem
 
-Research for Mandao v1. Rune is Anomaly's native Rust GPU UI framework and the UI layer Mandao is
-being built on. Both upstream repositories were cloned shallowly outside the Mandao repo and read at
+Research for Cacharrito v1. Rune is Anomaly's native Rust GPU UI framework and the UI layer Cacharrito is
+being built on. Both upstream repositories were cloned shallowly outside the Cacharrito repo and read at
 source level.
 
 | Ref | Version / commit | Date | License | Status |
@@ -10,7 +10,7 @@ source level.
 | [anomalyco/opencode-rune](https://github.com/anomalyco/opencode-rune) | HEAD `eb86c27`, pins Rune `3c6fb2a3f` | 2026-12-12 | MIT (`LICENSE`) | Dev-channel app, active |
 
 Local paths: `C:\Users\Usuario\AppData\Local\Temp\opencode\research\rune-ecosystem\rune` and
-`...\rune-ecosystem\opencode-rune`. The Mandao repo only contains research reports, so this file is
+`...\rune-ecosystem\opencode-rune`. The Cacharrito repo only contains research reports, so this file is
 the only change.
 
 ## 1. What Rune provides
@@ -84,7 +84,7 @@ math), `rune-theme-opencode`, `rune-fx`, `rune-i18n`, `rune-mermaid`, `rune-knob
 (`plugins/<id>/plugin.toml` + `init.js`) is itself powered by Rune's pure-Rust PsychoScript runtime,
 so dialogs, panels and commands can ship without Rust rebuilds.
 
-**Terminal integration (important for Mandao):** Rune has no terminal widget. `crates/terminal` in
+**Terminal integration (important for Cacharrito):** Rune has no terminal widget. `crates/terminal` in
 opencode-rune wraps `libghostty-vt` v1.4.0 (MIT, commit `83fb95624b`) via a Zig `build.rs`, renders
 cells/selection/scrollback/cursor in Rune, and streams PTY bytes over OpenCode's `/api/pty`
 WebSocket. It is an OpenCode-server client, not a local PTY/terminal emulator, but its Ghostty-VT
@@ -135,7 +135,7 @@ release binary:
 - **AppImage:** pinned type2 runtime + squashfs (`mksquashfs`, zstd).
 - **DEB/RPM:** normalized versions (`0.0.0-dev-484` → `0.0.0~dev.484`), rpm spec, optional strip and
   a glibc ceiling check.
-- No snapshot/Flatpak. No Arch PKGBUILD exists in either repo; Mandao should ship its own
+- No snapshot/Flatpak. No Arch PKGBUILD exists in either repo; Cacharrito should ship its own
   `PKGBUILD` (AUR) plus the same .desktop/icon layout.
 
 **Runtime requirements:** Rune `dlopen`s `libxkbcommon.so.0` and `libwayland-client.so.0` (no
@@ -170,9 +170,9 @@ Rune is Wayland-native through winit plus its own Wayland host code
 - KDE Plasma specifics: no Plasma-specific code was found; a Rune app is a normal Wayland client.
   Layer-shell overlays depend on compositor support.
 
-## 7. What Mandao needs: ecosystem vs in-house
+## 7. What Cacharrito needs: ecosystem vs in-house
 
-| Need | Rune ecosystem | Mandao |
+| Need | Rune ecosystem | Cacharrito |
 |---|---|---|
 | Window, GPU surface, layout, springs, text shaping | Rune `rune` | Use |
 | Text input, IME, clipboard, selection, accessibility | Rune `rune`/`rune-edit`/`rune-kit` | Use |
@@ -183,9 +183,9 @@ Rune is Wayland-native through winit plus its own Wayland host code
 | VT parser / escape-sequence state machine | none in Rune | **Build** or reuse `libghostty-vt` / `alacritty_terminal` / `wezterm-term` (see reports 01 and 04) |
 | PTY spawn, resize, signals, process groups | none in Rune | **Build** (`openpty`/`fork`/`exec`, `TIOCSWINSZ`, `SIGWINCH`) or use `portable-pty` |
 | Tabs, splits, sessions, detach/attach | none | **Build** (see report 07) |
-| Config format, keybindings, profiles, themes | Rune has `prefs` only | **Build** a Mandao config layer |
+| Config format, keybindings, profiles, themes | Rune has `prefs` only | **Build** a Cacharrito config layer |
 | Shell integration, OSC 7/8/52/133 | none | **Build** |
-| Linux packaging (PKGBUILD, .desktop, icons) | opencode-rune script as reference | **Build** Mandao packaging |
+| Linux packaging (PKGBUILD, .desktop, icons) | opencode-rune script as reference | **Build** Cacharrito packaging |
 
 ## 8. Risks
 
@@ -211,7 +211,7 @@ Rune is Wayland-native through winit plus its own Wayland host code
 
 ## 9. Recommendation
 
-1. **Use Rune for Mandao's UI shell** (windows, chrome, settings, dialogs, tabs) and `rune-kit`
+1. **Use Rune for Cacharrito's UI shell** (windows, chrome, settings, dialogs, tabs) and `rune-kit`
    for standard controls; pin one Rune rev, commit `Cargo.lock`, and vendor/mirror dependencies for
    reproducible Arch builds.
 2. **Keep the terminal core independent of Rune:** VT parser, screen model, PTY and scrollback as
@@ -223,4 +223,4 @@ Rune is Wayland-native through winit plus its own Wayland host code
    `package-linux.sh` and `crates/terminal`'s Ghostty build, but treat `opencode-rune` as a
    reference application (no stable crates are published from it).
 5. **Budget for upstream maintenance:** expect to re-pin Rune and its forks a few times per year
-   and to fix compile breaks; wrap Rune behind a small Mandao UI module to keep that cost bounded.
+   and to fix compile breaks; wrap Rune behind a small Cacharrito UI module to keep that cost bounded.

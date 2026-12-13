@@ -1,6 +1,6 @@
 # 07 · Session, tab and pane management
 
-Research for Mandao v1. Reference implementations: **Zellij** (Rust, MIT) and **tmux** (C, ISC).
+Research for Cacharrito v1. Reference implementations: **Zellij** (Rust, MIT) and **tmux** (C, ISC).
 Both were cloned shallowly outside the repo and read at source level.
 
 | Ref | Version / commit | Date | License | Status |
@@ -9,7 +9,7 @@ Both were cloned shallowly outside the repo and read at source level.
 | tmux/tmux | `next-3.9` (`configure.ac:3`), `9ffbc38` | 2026-12-11 | ISC (per-file header, e.g. `cmd-attach-session.c`) | Active |
 
 Local paths: `C:\Users\Usuario\AppData\Local\Temp\opencode\research\session-mgmt\zellij` and `...\tmux`.
-The Mandao repo currently has no commits, so this report is the only file written.
+The Cacharrito repo currently has no commits, so this report is the only file written.
 
 ## 1. Data models
 
@@ -125,9 +125,9 @@ Zellij is also client/server, but in Rust and with WASM plugins:
   (`zellij-server/src/background_jobs.rs:428`) and `find_resurrectable_sessions` (:1293).
   This restores layout, cwd and pane commands, not the memory of running processes.
 
-### What makes sense for Mandao
+### What makes sense for Cacharrito
 
-Mandao is a desktop terminal emulator on Arch/KDE/Wayland, not a multiplexer daemon. The valuable
+Cacharrito is a desktop terminal emulator on Arch/KDE/Wayland, not a multiplexer daemon. The valuable
 parts are tabs, splits, focus and layout restore. tmux-style attach/detach only matters if a session
 must outlive the window (SSH, remote work, persistent daemon). For v1 the recommendation is:
 
@@ -155,9 +155,9 @@ Reusable ideas (and the exact source to read):
 tmux contributes design ideas, not crates: the window/winlink indirection (a window can be shown in
 several sessions), the layout tree, and "bindings are commands".
 
-## 5. Proposed minimal model for Mandao v1
+## 5. Proposed minimal model for Cacharrito v1
 
-Conceptual Rust model (names are proposals, not existing Mandao APIs):
+Conceptual Rust model (names are proposals, not existing Cacharrito APIs):
 
 ```rust
 struct TerminalSession {

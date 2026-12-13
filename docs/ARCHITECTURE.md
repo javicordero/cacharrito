@@ -1,12 +1,12 @@
-# Mandao Architecture
+# Cacharrito Architecture
 
 - **Status:** v1 architecture, reconciled from ADRs 01-03 and research 00-16 · **Date:** 2026-12-11
-- **Project:** Mandao, a native terminal emulator in Rust with a Rune UI · **Target:** Arch Linux + KDE Plasma 6 + Wayland · **Dev host:** Windows 11 + WSL2 Arch
+- **Project:** Cacharrito, a native terminal emulator in Rust with a Rune UI · **Target:** Arch Linux + KDE Plasma 6 + Wayland · **Dev host:** Windows 11 + WSL2 Arch
 - **Companion:** `docs/PLAN.md` for milestones, ownership and verifiable acceptance
 
 ## 1. Vision
 
-Mandao targets simple daily terminal use: a native Rust process, a Rune-drawn UI, no
+Cacharrito targets simple daily terminal use: a native Rust process, a Rune-drawn UI, no
 Electron or web runtime, and no second windowing stack. VT correctness comes first, then latency,
 then features. The core is Rune-free so it is headlessly testable and survives Rune's 0.0.x churn;
 Rune owns window, GPU, text and platform. Output is untrusted (OSC 52 reads denied, links never
@@ -24,34 +24,34 @@ multi-window, Windows as a product target, process resurrection.
 ```text
 ┌────────────────────────────────────────────────────────────────────┐
 │ Rune: window · wgpu/Vulkan · shaping · input/IME · clipboard/primary│
-│       accessibility · Wayland connection (the only one)             │
+│       accessibility · Wayland connection (the only one)            │
 ├────────────────────────────────────────────────────────────────────┤
-│ mandao (bin): ui/terminal · tabs · panes · settings · menu · links  │
-│               i18n facade · CLI · wiring                            │
+│ cacharrito (bin): ui/terminal · tabs · panes · settings · menu     │
+│        links · i18n facade · CLI · wiring                          │
 ├────────────────────────────────────────────────────────────────────┤
-│ mandao-config: TOML schema · merge · validate · themes · keys ·     │
-│                XDG paths · hot reload                               │
+│ cacharrito-config: TOML schema · merge · validate · themes · keys ·│
+│                XDG paths · hot reload                              │
 ├────────────────────────────────────────────────────────────────────┤
-│ mandao-core: session · pty · osc · vt · unicode                     │
+│ cacharrito-core: session · pty · osc · vt · unicode                │
 ├────────────────────────────────────────────────────────────────────┤
-│ OS: Unix PTY (target) / ConPTY (Windows dev) · XDG · terminfo       │
+│ OS: Unix PTY (target) / ConPTY (Windows dev) · XDG · terminfo      │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-Dependencies point downward only. `mandao-core` and `mandao-config` never depend on Rune,
-winit, wgpu or Wayland; `mandao` is the only Rune-dependent crate. Rune is not substituted.
+Dependencies point downward only. `cacharrito-core` and `cacharrito-config` never depend on Rune,
+winit, wgpu or Wayland; `cacharrito` is the only Rune-dependent crate. Rune is not substituted.
 
 ## 3. Crates and modules
 
 ```text
-mandao/
+cacharrito/
 ├─ Cargo.toml · Cargo.lock · rust-toolchain.toml · deny.toml
 ├─ crates/
-│  ├─ mandao-core/        # lib, no Rune
+│  ├─ cacharrito-core/        # lib, no Rune
 │  │  └─ src/{lib,vt,unicode,osc,pty,session}/   # input encoding in session/encoder.rs
-│  ├─ mandao-config/      # lib, no Rune
+│  ├─ cacharrito-config/      # lib, no Rune
 │  │  └─ src/{lib,schema,merge,validate,theme,keybind,watch,paths}
-│  └─ mandao/             # bin + Rune UI
+│  └─ cacharrito/             # bin + Rune UI
 │     └─ src/{main,ui/{app,appearance,keys,screen,terminal,scenes,wake},i18n}/  # cli, tabs, panes, settings, menu and links are pending
 ├─ locales/{en,es}/       # catalogs, embedded in the binary
 ├─ assets/{icons,desktop,terminfo,shell-integration,themes}/
@@ -59,9 +59,9 @@ mandao/
 └─ docs/{architecture,research,ARCHITECTURE.md,PLAN.md}
 ```
 
-Public interfaces (frozen at scaffold): `mandao-core` exposes `Emulator`, `PtySession`,
+Public interfaces (frozen at scaffold): `cacharrito-core` exposes `Emulator`, `PtySession`,
 `SessionManager`, `FrameDamage`, `ScreenView`, `CellView`, `TermModes`, `TermEvent`, the input
-types and `CoreConfig` (plain structs, no file I/O). `mandao-config` exposes `MandaoConfig`,
+types and `CoreConfig` (plain structs, no file I/O). `cacharrito-config` exposes `CacharritoConfig`,
 `ConfigPaths`, `Loaded` and `Diagnostics`. The Rune crate consumes only these types.
 
 ## 4. Pinned dependencies
@@ -82,7 +82,7 @@ types and `CoreConfig` (plain structs, no file I/O). `mandao-config` exposes `Ma
 
 `notify` is not a dependency: the config watcher polls file metadata and content hashes behind
 its own `Watcher` trait (a native backend can replace it later). `serde_json` is used by
-`mandao-config` to emit the JSON Schema.
+`cacharrito-config` to emit the JSON Schema.
 
 Banned in v1: a second `wgpu`/`winit`/`vte`, `arboard`, `copypasta`, `termwiz`, `wezterm-term`, `avt`,
 and GPL/AGPL code. `deny.toml` allows MIT, Apache-2.0, BSD-3-Clause, CC0-1.0 and Unicode-3.0
@@ -102,7 +102,7 @@ child process ──master PTY──► reader thread (read 64 KiB)
                                    ▼
               FrameDamage + TermEvent → ViewBuffer (damaged rows)
                                    ▼
-   mandao ui/terminal ─► Rune commit/layout/paint ─► wgpu ─► Vulkan/Wayland
+   cacharrito ui/terminal ─► Rune commit/layout/paint ─► wgpu ─► Vulkan/Wayland
 ```
 
 - **Threads per pane:** three OS threads. One reader (blocking reads, backpressure when the
@@ -117,7 +117,7 @@ child process ──master PTY──► reader thread (read 64 KiB)
   prompt-mark events. The `OscRouter` scans the stream without rewriting it, keeps
   split-sequence state and caps payloads (1 MiB; 8 MiB for OSC 52/8).
 - **Input:** Rune `WindowEvent` → `ui/` mapping → `KeyInput`/`MouseInput`/`PasteInput`/
-  `FocusInput` → Mandao `InputEncoder` → writer queue. Keyboard and paste are wired. Wheel and drag control the local viewport;
+  `FocusInput` → Cacharrito `InputEncoder` → writer queue. Keyboard and paste are wired. Wheel and drag control the local viewport;
   mouse reporting to applications and focus mapping remain pending. IME preedit is rendered only; `Commit` is the only text written to the
   PTY. Ctrl+C is the byte `0x03`, never a terminal-generated signal.
 
@@ -164,24 +164,24 @@ p95 > 16 ms, cell seams at 100/125/150% beyond rounding, or `cat` of 200 MB base
   preserved, temp file + fsync + atomic rename + one backup). One `config.toml` plus
   `themes/*.toml`; optional `[general] include`. Keybindings are a TOML map
   `"chord" = "action"` merged over defaults; `[[keybindings.rules]]` is reserved for context bindings.
-- **Paths:** XDG Base Directory. User `$XDG_CONFIG_HOME/mandao/`, system
-  `$XDG_CONFIG_DIRS/mandao/` (usually `/etc/xdg/mandao/`), themes also under `$XDG_DATA_DIRS`;
-  state/cache under their XDG roots. Windows dev: `%APPDATA%\mandao\`.
+- **Paths:** XDG Base Directory. User `$XDG_CONFIG_HOME/cacharrito/`, system
+  `$XDG_CONFIG_DIRS/cacharrito/` (usually `/etc/xdg/cacharrito/`), themes also under `$XDG_DATA_DIRS`;
+  state/cache under their XDG roots. Windows dev: `%APPDATA%\cacharrito\`.
 - **Precedence:** built-in defaults → system config → includes → user config → CLI. Tables merge
   recursively; scalars and arrays are replaced; keybindings merge by chord.
 - **Defaults/validation:** embedded defaults, nothing created on first run. Collect all
   diagnostics; unknown keys warn and are ignored. `Loaded::exit_code` already returns 0 valid /
   2 invalid / 1 I/O; the `--check-config`, `--default-config`, `--init-config` and
   `--show-config` (with source attribution) CLI flags are planned.
-- **Hot reload:** `mandao-config`'s polling watcher (no `notify`) checks the config and theme
-  files every 100 ms, debounces 250 ms, ignores Mandao's own writes by content hash, parses
+- **Hot reload:** `cacharrito-config`'s polling watcher (no `notify`) checks the config and theme
+  files every 100 ms, debounces 250 ms, ignores Cacharrito's own writes by content hash, parses
   off-thread and keeps the last-known-good config with a diagnostics banner on error. The Rune
   UI still loads the config once at startup; applying reloads and drawing the banner is pending.
 - **Themes:** Alacritty `[colors.*]` compatible plus optional `[ui]`; paired light/dark.
   `theme = "auto"` is meant to follow the XDG portal `color-scheme` but currently resolves to
   dark (portal read pending); KDE accent for chrome only, never the ANSI palette.
-- **i18n:** Mandao's own `Messages` facade over embedded Rust catalogs
-  (`crates/mandao/src/i18n/{en,es}.rs`); English default, Spanish shipped;
+- **i18n:** Cacharrito's own `Messages` facade over embedded Rust catalogs
+  (`crates/cacharrito/src/i18n/{en,es}.rs`); English default, Spanish shipped;
   `language = "auto" | "en" | "es"`; `auto` resolves `LC_ALL` → `LC_MESSAGES` → `LANG`.
   `rune-i18n` was evaluated but is not used; a `locales/<lang>/` tree is the target layout.
   `en`/`es` parity is enforced by a test. Terminal output, commands, paths, action ids and key
@@ -208,8 +208,8 @@ and p95 in raw JSON). Startup and multi-tab memory are measured first; targets c
 
 - **Unix/Arch (product):** `openpty` + `setsid`/`TIOCSCTTY`, `TIOCSWINSZ` → `SIGWINCH`,
   SIGHUP/SIGKILL termination, job control; shell from the passwd entry, then `$SHELL`, then
-  `/bin/sh`; `TERM=mandao` when terminfo is installed, otherwise `xterm-256color` + warning;
-  `TERM_PROGRAM=mandao`; XDG paths; Wayland and SSD through Rune; XDG portals; PKGBUILD/AUR.
+  `/bin/sh`; `TERM=cacharrito` when terminfo is installed, otherwise `xterm-256color` + warning;
+  `TERM_PROGRAM=cacharrito`; XDG paths; Wayland and SSD through Rune; XDG portals; PKGBUILD/AUR.
 - **Windows (development only):** ConPTY, no Unix signals/process groups (Ctrl+C is input),
   `%APPDATA%`, DX12 through Rune, Job Object with kill-on-close, close the output pipe before
   `ClosePseudoConsole` and never from the reader thread. Debug builds need a 64 MiB main-thread
@@ -234,29 +234,29 @@ Resolved contradictions between ADRs 01-03 and research 00-16; each row is a dec
 
 | ID | Decisión | Alternativa | Motivo |
 |---|---|---|---|
-| D1 | Emulation engine `alacritty_terminal =0.26.0` behind Mandao's `Emulator` trait | `avt 0.21` (08), `libghostty-vt` (03/10), `vte` + own screen (15), `wezterm-term` (04) | It exposes the mode surface input encoding needs, per-line damage, reflow, selection and ref tests; `avt` lacks modes/OSC, `libghostty-vt` is an unstable C ABI, `wezterm-term` is unpublished, an own screen is months of edge cases |
+| D1 | Emulation engine `alacritty_terminal =0.26.0` behind Cacharrito's `Emulator` trait | `avt 0.21` (08), `libghostty-vt` (03/10), `vte` + own screen (15), `wezterm-term` (04) | It exposes the mode surface input encoding needs, per-line damage, reflow, selection and ref tests; `avt` lacks modes/OSC, `libghostty-vt` is an unstable C ABI, `wezterm-term` is unpublished, an own screen is months of edge cases |
 | D2 | Parse on the UI thread with a 256 KiB / 2 ms budget; move off-thread only if measured p95 exceeds it | Parse on a worker now (11) | One owner of `Term` state is simpler; the move is a gated fallback behind the same interface |
-| D3 | Three workspace crates: `mandao-core`, `mandao-config`, `mandao` | Two crates (01), seven native crates (03 D14) | Core and config build and test without Rune's multi-minute build; splitting the Rune crate further adds no compile win |
+| D3 | Three workspace crates: `cacharrito-core`, `cacharrito-config`, `cacharrito` | Two crates (01), seven native crates (03 D14) | Core and config build and test without Rune's multi-minute build; splitting the Rune crate further adds no compile win |
 | D4 | Keep `Term::resize` reflow; drop the "no reflow" wording | Disable reflow (03 D11), reflow as P1 (15) | The engine reflows and is tested; disabling it is worse UX. Scrollback fidelity is simply not a v1 acceptance gate. **Implemented:** `Term::resize` reflows and the resize suite covers it |
 | D5 | Alternate screen: 1049 only in v1; a fork is triggered if tmux/vim/less/htop/fzf fail | Implement 47/1047/1048 now (15 P0), accept the gap (01) | The engine lacks the grid semantics and the OSC router cannot fix them; a real-app failure decides |
 | D6 | Reader thread + bounded 8 MiB output buffer + `Waker`; unbounded writer queue | 1 MiB bounded channel (03) | Never drops bytes and applies backpressure; the exact cap is measured, not asserted |
 | D7 | Core owns the logical split tree; `rune-kit` widgets are presentation | `rune-kit` owns tabs/splits (03 D2) | One testable source of truth, headless layout tests, UI can change without losing session semantics |
-| D8 | System config under `$XDG_CONFIG_DIRS/mandao` (usually `/etc/xdg`) | `/etc/mandao` (14) | XDG Base Directory compliance; packaging respects the same rule |
+| D8 | System config under `$XDG_CONFIG_DIRS/cacharrito` (usually `/etc/xdg`) | `/etc/cacharrito` (14) | XDG Base Directory compliance; packaging respects the same rule |
 | D9 | Scrollback 10k default, 100k hard max, 64 MiB byte budget; config range 100-100,000 | Config range up to 1,000,000 (02) | Memory must be bounded by lines and bytes; the effective limit is the minimum of the three |
-| D10 | Mandao's `Messages` facade over embedded EN/ES catalogs; `rune-i18n` evaluated but not used | Fluent now (12) | One engine only; the catalogs and locale negotiation stay in Mandao |
-| D11 | Ship `mandao` terminfo; `TERM=mandao` when installed, else `xterm-256color` + warning | xterm only (01), mandao entry (02) | Correct caps when possible, safe fallback always |
-| D12 | Search is exposed by core as `SearchQuery` (a Mandao newtype over the engine's regex search) over scrollback; the cancellable UI worker and ~10k match cap are pending | Rune selection-only search | The grid lives in core; the worker keeps the UI responsive |
+| D10 | Cacharrito's `Messages` facade over embedded EN/ES catalogs; `rune-i18n` evaluated but not used | Fluent now (12) | One engine only; the catalogs and locale negotiation stay in Cacharrito |
+| D11 | Ship `cacharrito` terminfo; `TERM=cacharrito` when installed, else `xterm-256color` + warning | xterm only (01), cacharrito entry (02) | Correct caps when possible, safe fallback always |
+| D12 | Search is exposed by core as `SearchQuery` (a Cacharrito newtype over the engine's regex search) over scrollback; the cancellable UI worker and ~10k match cap are pending | Rune selection-only search | The grid lives in core; the worker keeps the UI responsive |
 | D13 | No session daemon in v1; layout + cwd restore in v1.1 | Daemonized PTY host from the start (06) | Attach/detach/resurrection is a different product; replacing Kitty does not require it |
 | D14 | Clipboard and primary only through Rune `Tx`; OSC 52 copy-only, reads denied, focus-gated | `arboard` (08) | No second Wayland/X11 connection and no blocking OS clipboard call on the UI thread |
-| D15 | Identity `io.github.javicordero.Mandao` for app_id, desktop basename and `Icon=` | `org.example.Mandao` placeholder (14) | One stable id everywhere; the final reverse-DNS is confirmed by Javier before the first public release |
+| D15 | Identity `io.github.javicordero.Cacharrito` for app_id, desktop basename and `Icon=` | `org.example.Cacharrito` placeholder (14) | One stable id everywhere; the final reverse-DNS is confirmed by Javier before the first public release |
 | D16 | One Rune git rev plus the matching `[patch.crates-io]` set, recorded in `Cargo.lock`; candidate `037b027` (build-verified, 16) pending confirmation | `e13b774` (03/09), `3c6fb2a` (10) | Forks and patches must move together; only a revision verified by a build spike is safe to pin |
-| D17 | License allow-list MIT/Apache-2.0/BSD-3-Clause/CC0-1.0/Unicode-3.0; Mandao's own license TBD (MIT recommended) | MIT/Apache/BSD only (01) | `notify` is CC0 and ICU4X is Unicode-3.0; the project license is Javier's decision |
+| D17 | License allow-list MIT/Apache-2.0/BSD-3-Clause/CC0-1.0/Unicode-3.0; Cacharrito's own license TBD (MIT recommended) | MIT/Apache/BSD only (01) | `notify` is CC0 and ICU4X is Unicode-3.0; the project license is Javier's decision |
 | D18 | v1 input: mouse 1000/1002/1003/1005/1006, focus 1004, paste 2004, Kitty flags 1/2/4 + basic modifyOtherKeys; 1015 v1.x, 1016 later | Full P0 list immediately (15) | The encoder is cheap, but every mode needs an application test matrix; parity comes first |
 
 ## 13. Open questions (Javier/Main)
 
 - **Q1:** Confirm the Rune revision and fork set to pin (D16); it blocks `M0` reproducibility.
-- **Q2:** Confirm the final app id reverse-DNS and Mandao's own license (D15, D17).
+- **Q2:** Confirm the final app id reverse-DNS and Cacharrito's own license (D15, D17).
 - **Q3:** Settings GUI scope in v1 (basic page vs file-only + `--check-config`).
 - **Q4:** Single-instance default and cwd forwarding; whether attach/detach is ever a goal (v1 says no, D13).
 - **Q5:** Default scrollback line count, byte budget and PTY buffer cap after measurement (D6, D9).

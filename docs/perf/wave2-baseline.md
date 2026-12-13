@@ -1,5 +1,7 @@
 # Wave 2 performance baseline (Windows dev host)
 
+This report predates the Cacharrito rename. Commands and paths refer to the original build.
+
 **Status:** measured baseline from the wave-2 performance pass (2026-12-12). These are
 development-host numbers, not target-hardware numbers, and they are not acceptance results.
 The target is Arch Linux + KDE Plasma 6 + Wayland; nothing here was measured there, and

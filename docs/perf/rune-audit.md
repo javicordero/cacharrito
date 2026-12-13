@@ -1,4 +1,4 @@
-# Mandao · row projection and idle audit (2026-12-12)
+# Cacharrito · row projection and idle audit (2026-12-12)
 
 Windows 11 MSVC, Ryzen 7 7800X3D, Rust 1.99.1, release, locked dependencies,
 Rune 037b027. Base 594dc966 with only the ignored probe added; candidate
@@ -7,7 +7,7 @@ not M12 results. [Raw observations](rune-audit.json).
 
 ## Preparing a damaged row
 
-Run `cargo test --locked --release -p mandao --bin mandao row_projection_probe -- --ignored --nocapture`.
+Run `cargo test --locked --release -p cacharrito --bin cacharrito row_projection_probe -- --ignored --nocapture`.
 For the base, copy just this test into the same test module. Alternate fresh test
 processes AB/BA three times. Each process runs blank, ASCII and indexed colour
 in that order, 50,000 calls to the actual `paint_row` per case after one sample.
@@ -51,7 +51,7 @@ deadline via [wake_after](https://github.com/anomalyco/rune/blob/037b027/crates/
 text followed by DEC 2026 in one batch; the old empty-damage heuristic missed
 this case. The session test checks that expiry needs no PTY wake.
 
-Idle smoke: build with `cargo build --release --locked -p mandao`, launch
+Idle smoke: build with `cargo build --release --locked -p cacharrito`, launch
 each executable without arguments in ABBA order, allow 3 s to settle, then
 sample the parent process for 6 s without input. Windows Process.TotalProcessorTime
 delta, Threads.Count and WorkingSet64 at the end; a window handle was present.

@@ -7,7 +7,7 @@ question only: does Rune build and start on the development host, and at what co
 Rune checkout: [anomalyco/rune](https://github.com/anomalyco/rune) at commit
 `037b02768f45a04c81775a2c343dbeda7373f67f` (2026-12-12), shallow clone (`git clone --depth 1`),
 MIT. Local clone: `C:\Users\Usuario\AppData\Local\Temp\opencode\research\rune-build`
-(never inside the Mandao repo). `rust-toolchain.toml` pins Rust `1.99.1`.
+(never inside the Cacharrito repo). `rust-toolchain.toml` pins Rust `1.99.1`.
 
 ## TL;DR
 
@@ -179,8 +179,8 @@ Assumed or untested:
 
 ## Viability conclusion
 
-Rune is viable as Mandao's UI framework on this development host: it compiles and runs on both
+Rune is viable as Cacharrito's UI framework on this development host: it compiles and runs on both
 the Windows host and the WSL2 Arch environment, with WSLg standing in for a Wayland session.
 The one host-specific blocker is the Windows debug stack size, which has a known linker-level
 fix. What remains is validation on the real target (Arch Linux + KDE Plasma + Wayland) and a
-decision on how Mandao sets the Windows stack reserve for debug builds.
+decision on how Cacharrito sets the Windows stack reserve for debug builds.

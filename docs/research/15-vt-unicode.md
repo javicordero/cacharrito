@@ -1,18 +1,18 @@
 # 15. VT/ANSI emulation and Unicode semantics
 
-**Project:** Mandao (#002) · **Type:** research report · **Date:** 2026-12-11
-**Question:** which ANSI/VT and Unicode semantics must Mandao implement to be a credible Kitty replacement, what do existing Rust crates cover, and how is it tested?
+**Project:** Cacharrito (#002) · **Type:** research report · **Date:** 2026-12-11
+**Question:** which ANSI/VT and Unicode semantics must Cacharrito implement to be a credible Kitty replacement, what do existing Rust crates cover, and how is it tested?
 
-Everything below belongs in a UI-agnostic terminal core (`mandao-core`) that Rune renders. No Rune API is assumed here.
+Everything below belongs in a UI-agnostic terminal core (`cacharrito-core`) that Rune renders. No Rune API is assumed here.
 
-**Method:** the sources were checked out on 2026-12-11 in `C:\Users\Usuario\AppData\Local\Temp\opencode\research\vt-unicode` and inspected directly: alacritty (0.26.1-dev), the `vte` crate (0.15), kitty (with `versionadded 1.0.0` bidi docs), GNOME VTE, libvterm, vttest, esctest, terminal-wg specifications, `unicode-width` and `unicode-segmentation` (1.14.0). No Mandao file was modified.
+**Method:** the sources were checked out on 2026-12-11 in `C:\Users\Usuario\AppData\Local\Temp\opencode\research\vt-unicode` and inspected directly: alacritty (0.26.1-dev), the `vte` crate (0.15), kitty (with `versionadded 1.0.0` bidi docs), GNOME VTE, libvterm, vttest, esctest, terminal-wg specifications, `unicode-width` and `unicode-segmentation` (1.14.0). No Cacharrito file was modified.
 
 ---
 
 ## 0. Recommendation
 
 1. **Parser:** use `vte` 0.15 (`std` + `ansi`) as the escape parser and write our own screen model. The parser is the commodity; screen semantics, input encoding and Kitty extensions are where parity is won.
-2. **Unicode:** `unicode-segmentation` 1.14 (UAX #29) + `unicode-width` 0.2, but always compute width **per grapheme cluster** through one Mandao function with an explicit policy (§7.3). Never store a cluster wider than the cells reserved for it.
+2. **Unicode:** `unicode-segmentation` 1.14 (UAX #29) + `unicode-width` 0.2, but always compute width **per grapheme cluster** through one Cacharrito function with an explicit policy (§7.3). Never store a cluster wider than the cells reserved for it.
 3. **v1 scope:** everything marked **P0** in §10. It is the set required for shells, tmux, editors, pagers, `git`, `fzf`, `htop`, Neovim/Helix and Kitty-style key handling.
 4. **Testing:** kitty's JSON test data + libvterm + alacritty ref tests in CI; vttest and esctest manually in a real PTY (§9).
 5. **Not v1:** bidi/RTL, Kitty graphics, sixel, iTerm2 images, text sizing. Design the line/cell model so they can be added without rewriting the grid.
@@ -21,15 +21,15 @@ Everything below belongs in a UI-agnostic terminal core (`mandao-core`) that Run
 
 ## 1. Stream and parser layer
 
-Mandao needs the VT500-series state machine documented by Paul Williams: `ground`, `escape`, `escape_intermediate`, `csi_entry`, `csi_param`, `csi_intermediate`, `csi_ignore`, `dcs_entry`, `dcs_param`, `dcs_intermediate`, `dcs_passthrough`, `dcs_ignore`, `osc_string`, `sos_pm_apc_string`.
+Cacharrito needs the VT500-series state machine documented by Paul Williams: `ground`, `escape`, `escape_intermediate`, `csi_entry`, `csi_param`, `csi_intermediate`, `csi_ignore`, `dcs_entry`, `dcs_param`, `dcs_intermediate`, `dcs_passthrough`, `dcs_ignore`, `osc_string`, `sos_pm_apc_string`.
 
 Requirements:
 
 - **UTF-8 decoding** with replacement of malformed input by U+FFFD (overlongs, surrogates, > U+10FFFF, truncated sequences at read boundaries).
-- **7-bit and 8-bit C1.** In UTF-8 mode (the default) 0x80–0x9F bytes are UTF-8 continuation bytes: a C1 control only exists as `C2 80`…`C2 9F` and must not be executed as a control. 0x9B as a raw byte is only CSI when the terminal is in a non-UTF-8 (8-bit) mode. The `vte` crate documents that it "only supports 7-bit codes"; Mandao should accept `ESC [` always and 8-bit C1 only in a legacy mode.
+- **7-bit and 8-bit C1.** In UTF-8 mode (the default) 0x80–0x9F bytes are UTF-8 continuation bytes: a C1 control only exists as `C2 80`…`C2 9F` and must not be executed as a control. 0x9B as a raw byte is only CSI when the terminal is in a non-UTF-8 (8-bit) mode. The `vte` crate documents that it "only supports 7-bit codes"; Cacharrito should accept `ESC [` always and 8-bit C1 only in a legacy mode.
 - **OSC** terminated by BEL (0x07) or ST (`ESC \`); **DCS** only by ST; **APC/PM/SOS** consumed until ST and ignored (APC is used by Kitty graphics, later).
 - **Parameters:** up to 32 numeric params, colon sub-params, private markers `? > < = !`, intermediates 0x20–0x2F, final byte 0x40–0x7E. Defaults: omitted/zero usually means 1 for CSI movement counts; `CSI m` with no params is SGR 0.
-- **Bounds and timeouts (security):** cap OSC payloads (e.g. 8 MiB for OSC 52/8, 1 MiB for the rest), cap DCS, drop unterminated strings after a timeout, and bound synchronized-output (2026) to a timeout (the `vte` `Processor` already implements a sync timeout). The `vte` parser has a 1 KiB OSC buffer in `no_std` and an uncapped `Vec` with `std`, so Mandao must impose its own cap.
+- **Bounds and timeouts (security):** cap OSC payloads (e.g. 8 MiB for OSC 52/8, 1 MiB for the rest), cap DCS, drop unterminated strings after a timeout, and bound synchronized-output (2026) to a timeout (the `vte` `Processor` already implements a sync timeout). The `vte` parser has a 1 KiB OSC buffer in `no_std` and an uncapped `Vec` with `std`, so Cacharrito must impose its own cap.
 
 **C0 controls:** NUL (ignored), BEL, BS, HT, LF, VT (treated as LF), FF (treated as LF), CR, SO, SI, CAN/SUB (abort sequence), ESC, DEL (ignored).
 **C1 (7-bit equivalents):** IND `ESC D`, NEL `ESC E`, HTS `ESC H`, RI `ESC M`, SS2 `ESC N`, SS3 `ESC O`, DCS `ESC P`, SPA `ESC V`, EPA `ESC W`, SOS `ESC X`, DECID `ESC Z`, CSI `ESC [`, ST `ESC \`, OSC `ESC ]`, PM `ESC ^`, APC `ESC _`.
@@ -234,17 +234,17 @@ Always cluster; answer `CSI ? 2027 $ p` with `CSI ? 2027 ; 1 $ y`. Do not normal
 
 | Suite | What it covers | How to run | Caveats |
 |---|---|---|---|
-| **vttest** | VT100–VT420/xterm behavior: movement, screen features, charsets, double-size, keyboard, reports, insert/delete, reset | `git clone https://github.com/ThomasDickey/vttest-snapshots`, `./configure && make`, then `./vttest` **inside Mandao** | Interactive menu; automate with pexpect for CI. Menus 1–6, 8, 10 relevant; 7 (VT52) optional |
-| **esctest** | Automated xterm-ideal escape-sequence tests (hundreds: cursor, erase, modes, margins, OSC, DCS…) | `git clone https://gitlab.freedesktop.org/terminal-wg/esctest`, run **inside Mandao**: `python2 esctest.py --expected-terminal=xterm --max-vt-level=4` | Python 2.7 shebang; needs a py2.7 runtime or a port. Tests xterm, not Kitty |
+| **vttest** | VT100–VT420/xterm behavior: movement, screen features, charsets, double-size, keyboard, reports, insert/delete, reset | `git clone https://github.com/ThomasDickey/vttest-snapshots`, `./configure && make`, then `./vttest` **inside Cacharrito** | Interactive menu; automate with pexpect for CI. Menus 1–6, 8, 10 relevant; 7 (VT52) optional |
+| **esctest** | Automated xterm-ideal escape-sequence tests (hundreds: cursor, erase, modes, margins, OSC, DCS…) | `git clone https://gitlab.freedesktop.org/terminal-wg/esctest`, run **inside Cacharrito**: `python2 esctest.py --expected-terminal=xterm --max-vt-level=4` | Python 2.7 shebang; needs a py2.7 runtime or a port. Tests xterm, not Kitty |
 | **GNOME VTE tests** | Parser, modes, UTF-8, Unicode width, sixel, tab stops, pastify | `meson setup build && meson test -C build` (needs GTK build deps) | Unit tests, not end-to-end; useful as reference vectors |
-| **kitty test suite** | Parser, screen, grapheme breaks, UTF-8 decode, mouse, keys, bidi, styles, clipboard | In the kitty source tree: `make test` (runs `python3 setup.py test`) | Best data-driven conformance source. `kitty_tests/*.json` (`parser_tests.json`, `screen_tests.json`, `GraphemeBreakTest.json`, `utf8_decode_tests.json`) can be reused by Mandao's own harness |
+| **kitty test suite** | Parser, screen, grapheme breaks, UTF-8 decode, mouse, keys, bidi, styles, clipboard | In the kitty source tree: `make test` (runs `python3 setup.py test`) | Best data-driven conformance source. `kitty_tests/*.json` (`parser_tests.json`, `screen_tests.json`, `GraphemeBreakTest.json`, `utf8_decode_tests.json`) can be reused by Cacharrito's own harness |
 | **libvterm tests** | Parser, screen, wrapping, tabs, mouse, save/restore, UTF-8, reflow + vttest-derived cases | `make && make test` (Perl `t/run-test.pl` + `t/.libs/harness`) | Small, readable, easy to port cases |
 | **alacritty ref tests** | Golden grid snapshots for CSI/ED/EL/scroll/alt-screen/hyperlinks/colors | `cargo test -p alacritty_terminal` (`tests/ref/*`) | Alacritty-specific model |
 | **termwiz tests** | Parser, cell/surface, grapheme width | `cargo test -p termwiz` (plus `wezterm-cell`, `wezterm-surface`) | WezTerm-shaped |
 | **terminal-wg** | Not a test suite: a specifications venue | `https://terminal-wg.pages.freedesktop.org` (e.g. the bidi recommendation) | Use as normative reference, not executable |
 | **vtebench** | Throughput benchmark | `https://github.com/alacritty/vtebench` | Performance regression only |
 
-Recommended CI matrix: Mandao's own golden tests generated from kitty/libvterm cases + `cargo test` for parser/width invariants; nightly/manual vttest + esctest in a PTY.
+Recommended CI matrix: Cacharrito's own golden tests generated from kitty/libvterm cases + `cargo test` for parser/width invariants; nightly/manual vttest + esctest in a PTY.
 
 ---
 
@@ -252,13 +252,13 @@ Recommended CI matrix: Mandao's own golden tests generated from kitty/libvterm c
 
 Versions inspected: `vte` 0.15, `alacritty_terminal` 0.26.1-dev, `termwiz` from the current WezTerm tree.
 
-| Crate | Provides | Gaps for Mandao |
+| Crate | Provides | Gaps for Cacharrito |
 |---|---|---|
 | **`vte` 0.15** (parser + `ansi` Processor) | Williams state machine; UTF-8; C0/ESC/CSI/OSC/DCS dispatch; params/subparams; `Perform`/`Handler` traits; mode bookkeeping; synchronized-output timeout; Kitty keyboard mode stack; modifyOtherKeys; SGR/mode/color enums; hyperlink; charset mapping; RGB contrast helpers | No screen, grid or scrollback; no width/grapheme clustering; 7-bit only (no C1); no OSC semantics; no graphics; no bidi; no payload caps with `std` |
 | **`alacritty_terminal` 0.26** | Full grid + scrollback + damage; selection/vi mode; 1049; mouse 1000/1002/1003/1005/1006; focus 1004; bracketed paste 2004; synchronized updates 2026; Kitty keyboard modes + modifyOtherKeys; OSC 0/1/2/4/8/10/11/12/52; true color; underline styles; wide/zero-width cells; DECCOLM, origin, charsets | 47/1047/1048 not handled (only 1049); no 1001/1015/1016/2027/2031; no OSC 7/22/133/1337/9/99/777; no DECRQSS/XTGETTCAP; no bidi; no graphics; grapheme model is base char + zero-width chars (no UAX #29 clusters); width per char via `unicode-width`; input encoding lives in the Alacritty GUI crate, not the library |
 | **`termwiz`** (WezTerm) | Escape parser (`wezterm-escape-parser`); `Surface` line storage with grapheme clusters (`finl_unicode`); custom `WcWidth` tables (`wezterm-char-props`); Kitty keyboard flags; Kitty image protocol; OSC 133/1337 parsing; bidi plumbing (`wezterm-bidi`) | API is WezTerm-shaped and split across `termwiz`, `wezterm-cell`, `wezterm-surface`, `wezterm-escape-parser`; not a drop-in terminal core; adopting it means adopting WezTerm's model; Rune integration is ours regardless |
 
-**Conclusion:** none of the three is a complete Kitty replacement. `vte` + a Mandao screen is the cleanest split; `alacritty_terminal` is the fastest path to a working grid but would need patches for alt-screen modes, graphemes and Kitty-specific OSC; `termwiz` has the best Unicode cell model but the least suitable API boundary.
+**Conclusion:** none of the three is a complete Kitty replacement. `vte` + a Cacharrito screen is the cleanest split; `alacritty_terminal` is the fastest path to a working grid but would need patches for alt-screen modes, graphemes and Kitty-specific OSC; `termwiz` has the best Unicode cell model but the least suitable API boundary.
 
 ---
 

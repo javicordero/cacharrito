@@ -1,6 +1,6 @@
 # 08 · Rust libraries for a terminal on Rune
 
-**Scope:** terminal emulation, PTY, text, rendering, clipboard, config/i18n for Mandao
+**Scope:** terminal emulation, PTY, text, rendering, clipboard, config/i18n for Cacharrito
 (target: Arch Linux + KDE Plasma + Wayland).
 **Survey date:** 2026-12-11. Versions are the latest published on crates.io at that date.
 **Host:** the dependency measurements were resolved for `x86_64-unknown-linux-gnu` (the
@@ -11,7 +11,7 @@ survey machine is Windows, the target is not).
 Rune (github.com/anomalyco/rune) is not a neutral toolkit for this project: its workspace
 already pins most of the stack a terminal would otherwise add.
 
-| Area | Rune dependency | Consequence for Mandao |
+| Area | Rune dependency | Consequence for Cacharrito |
 |---|---|---|
 | Window + event loop | `winit 0.30.13` (`wayland`, `wayland-dlopen`, `rwh_06`), `vendor/winit` | Rune owns the event loop and the Wayland connection. A crate with its own winit/calloop loop is a conflict. |
 | GPU | `wgpu ~30.0.1` + `vendor/wgpu-hal` (`rune-gpu`, `rune-render`) | Never add a second wgpu. |
@@ -94,7 +94,7 @@ both in one binary duplicates the font database.
 
 ## 8. Final matrix
 
-### Recommended for Mandao
+### Recommended for Cacharrito
 
 1. **avt 0.21** - emulation core. Only 1 transitive dep, `no_std`, tested, actively
    maintained, and it deliberately stops where Rune starts (input, rendering).
@@ -112,13 +112,13 @@ both in one binary duplicates the font database.
 ### Alternatives (valid, with trade-offs)
 
 - **vt100 0.18** - simplest complete screen; less complete than avt.
-- **vte 0.15** - parser only, if Mandao wants its own grid.
+- **vte 0.15** - parser only, if Cacharrito wants its own grid.
 - **alacritty_terminal 0.26** - batteries included, but integrate `Term`/`Grid` only;
   its `EventLoop` owns PTY threads and would compete with Rune's loop.
 - **termwiz 0.23** - input decoding and surface model; 95 deps and unstable API.
 - **swash / cosmic-text / fontdb** - good general Rust libraries, but on Rune they
   duplicate `rune-text`; use Rune's text APIs instead.
-- **rust-i18n / fluent-bundle** - if Mandao ever runs outside Rune; otherwise
+- **rust-i18n / fluent-bundle** - if Cacharrito ever runs outside Rune; otherwise
   `rune-i18n`.
 - **wgpu** - only through Rune's workspace version (`~30.0.1`), never as a second
   dependency.
