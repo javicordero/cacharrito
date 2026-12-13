@@ -2,7 +2,7 @@
 
 **A native terminal emulator in Rust with a UI drawn by Rune.**
 
-Mandao is project **#002** of _«nothing installed. time to build.»_ by Javier Cordero. It is
+Mandao is project **#002** of _«My PC, My Software»_ by Javier Cordero. It is
 being developed with [Rune](https://github.com/anomalyco/rune), Anomaly's UI framework: one
 Rust process, no Electron and no web runtime. The product target is Arch Linux + KDE Plasma 6 +
 Wayland; Windows 11 + WSL2 Arch is the development host.

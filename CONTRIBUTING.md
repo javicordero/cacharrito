@@ -1,7 +1,7 @@
 # Contributing to Mandao
 
 Mandao is a native terminal emulator in Rust whose UI is drawn by Rune. It is project #002
-of «nothing installed. time to build.» by Javier Cordero, targeting Arch Linux + KDE Plasma 6
+of «My PC, My Software» by Javier Cordero, targeting Arch Linux + KDE Plasma 6
 + Wayland.
 
 ## Status
