@@ -160,11 +160,9 @@ pub const ADVANCE_EPSILON: f32 = 0.05;
 /// The terminal grid only works with a fixed-pitch face. JetBrains Mono is the intended
 /// terminal font but is not bundled or installed everywhere, so each platform names its own
 /// monospace faces; `Family::SystemMono` (Cascadia Mono then Consolas on Windows, fontconfig
-/// `monospace` on Linux, SF Mono on macOS) is the last resort.
+/// `monospace` on Linux) is the last resort.
 const PLATFORM_MONO: &str = if cfg!(windows) {
     "Cascadia Mono, Consolas"
-} else if cfg!(target_os = "macos") {
-    "SF Mono, Menlo"
 } else {
     "Noto Sans Mono, DejaVu Sans Mono"
 };
