@@ -1,116 +1,161 @@
-# Mandao
+<h1 align="center">Mandao</h1>
 
-**A native terminal emulator in Rust with a UI drawn by Rune.**
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/terminal-dark.png">
+    <img src="docs/assets/terminal.png" alt="Mandao" width="72">
+  </picture>
+</p>
 
-Mandao is project **#002** of _«My PC, My Software»_ by Javier Cordero. It is
-being developed with [Rune](https://github.com/anomalyco/rune), Anomaly's UI framework: one
-Rust process, no Electron and no web runtime. The product target is Arch Linux + KDE Plasma 6 +
-Wayland; Windows 11 + WSL2 Arch is the development host.
+<p align="center"><strong>A native terminal emulator in Rust, with its whole UI drawn by Rune.</strong></p>
 
-[Español](README.es.md) · [Documentation](docs/README.md) · [Architecture](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md)
+<p align="center">Terminal for Arch Linux + KDE Plasma · Pre-alpha · Project #002 in <em>My PC, My Software</em></p>
 
-## Status
+<p align="center">
+  <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-28282E?style=flat-square&amp;labelColor=202025"></a>
+  <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust_+_Rune-28282E?style=flat-square&amp;logo=rust&amp;logoColor=94D294&amp;labelColor=202025"></a>
+  <a href="docs/ARCHITECTURE.md"><img alt="License: TBD" src="https://img.shields.io/badge/License-TBD-28282E?style=flat-square&amp;labelColor=202025"></a>
+</p>
 
-> **Pre-alpha: early implementation.** The three-crate Cargo workspace exists (M0 done) and
-> builds on Windows MSVC. The VT core, PTY/session layer and configuration are implemented
-> (M1-M4, M8; M2/M3 acceptance suites still pending); the Rune UI draws a terminal surface
-> backed by a real PTY, with reproducible scenes for headless captures (M5). The default UI is a single terminal.
+<p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
-| Area | State |
-|---|---|
-| Architecture and ADRs | v1 architecture reconciled; `docs/ARCHITECTURE.md` + 4 ADRs |
-| Implementation plan | `docs/PLAN.md` (M0-M13, parallel waves, release gate) |
-| Code / workspace | Three-crate workspace (`mandao-core`, `mandao-config`, `mandao`); core, PTY/sessions, config and the Rune terminal surface implemented |
-| Builds and tests | Builds on Windows MSVC and WSL2 Arch; `cargo test --workspace`, `cargo fmt --all --check` and `cargo clippy` pass on both (336 tests on Windows, 337 in WSL2 Arch, verified 2026-12-12) |
-| Benchmarks | Dev-host baseline and harness only; no target-hardware numbers (see [docs/BENCHMARKS.md](docs/BENCHMARKS.md)) |
-| License | **TBD** (open question Q2; MIT recommended) |
-| Rune revision | Pinned to `037b027` by git; Q1 final confirmation pending |
+<p align="center">
+  <a href="#my-pc-my-software">The project</a> · <a href="#install-with-ai">Install with AI</a> · <a href="#manual-installation">Manual installation</a>
+  · <a href="#first-run">First run</a> · <a href="#highlights">Highlights</a> · <a href="#shortcuts">Shortcuts</a>
+</p>
 
-## Pending
+Mandao is a terminal emulator written in Rust: a terminal core over a real PTY, a TOML
+configuration layer and a Rune interface. It is one native process, with no Electron and no
+web runtime. The product target is Arch Linux + KDE Plasma 6 + Wayland; Windows 11 + WSL2
+Arch is the development host. It is pre-alpha (workspace version `0.0.1`).
 
-- Q1: final confirmation of the Rune revision and fork set (the workspace pins `037b027`).
-- The project license is **Q2** (TBD; MIT recommended).
-- Remaining work: input and OSC acceptance tests, everyday shell compatibility and performance validation.
-- Validation on the real Arch Linux + KDE Plasma + Wayland machine (WSLg is not enough).
-- Target-hardware benchmark data; the dev-host baseline is not a product measurement.
+**Try it:** build the workspace, run `cargo run -p mandao`, type `pwd` and press Enter. The
+shell prints the working directory in the terminal pane.
 
-## A simple terminal
+## My PC, My Software
 
-One terminal surface with the project's charcoal and green palette. Drag to
-select, copy with Ctrl+Shift+C, paste with Ctrl+Shift+V, and browse history
-with the wheel or Shift+PageUp / Shift+PageDown. Typing returns to the prompt.
-Mandao uses your existing shell for [completion and history](docs/USAGE.md#daily-use).
+I put Arch Linux and KDE Plasma on an old HP Pavilion and stopped just before installing my
+usual apps. Mandao is one of the tools I am building myself with Rust and
+[Rune](https://github.com/anomalyco/rune).
 
-### Not planned for v1
+### How would I document a build that takes a while?
 
-Tab bars, splits, a settings editor, command palette, search UI or context menus.
+| Project | One journal entry, step by step |
+| :--- | :--- |
+| `#002` **[Mandao](#first-run)** | **Run the build in the terminal.** |
+| `#004` Chivato | Check which processes are using the CPU. |
+| `#001` Capturador | Capture both windows and combine them into one image. |
+| `#003` Cajonera | Move the PNG into the journal folder. |
+| `#005` Papelillo | Write the explanation in Markdown. |
+| `#000` My PC, My Software | Publish the entry in English and Spanish. |
 
-Session daemon with attach/detach; command blocks; bidi/RTL; sixel or Kitty graphics;
-plugins; multi-window; Windows as a product target; process resurrection.
+## Install with AI
 
-## Build
+No release or Arch package is published yet, so there is nothing to download. The repository
+is private: run this prompt on a machine that already has the checkout. Linux installation is
+not validated on the target machine yet.
 
-Requirements and host setup are in [docs/BUILD.md](docs/BUILD.md). From the repository root:
+```text
+Build and install Mandao for my Linux user from this checkout
+(the repository is private; do not clone it from GitHub).
+Install the Arch dependencies listed in docs/BUILD.md: base-devel,
+git, rustup, pkgconf, libxkbcommon, wayland, mesa,
+vulkan-icd-loader, fontconfig, freetype2. Ask before using sudo.
+From the repository root, stop if any step fails:
+cargo build --release -p mandao
+PREFIX="$HOME/.local" bash scripts/install.sh
+Verify the executable and launcher:
+test -x ~/.local/bin/mandao
+test -f ~/.local/share/applications/io.github.javicordero.Mandao.desktop
+Tell me how to launch it or what is missing.
+```
+
+## Manual installation
+
+### Arch Linux / WSL2 Arch
+
+Install the dependencies from [docs/BUILD.md](docs/BUILD.md) and build on the Linux
+filesystem (for example `~/src/mandao`), **never on `/mnt/c`**. From the repository root:
 
 ```sh
-cargo check -p mandao-core -p mandao-config
-cargo check -p mandao
-cargo test --workspace
-cargo fmt --all --check
-cargo clippy -- -D warnings
-cargo deny check
+cargo build --release -p mandao
+PREFIX="$HOME/.local" bash scripts/install.sh
+~/.local/bin/mandao
 ```
 
-The toolchain is pinned to Rust **1.99.1** (`rust-toolchain.toml`, edition 2024) and Rune is a
-pinned git dependency with a matching `[patch.crates-io]` set; `Cargo.lock` is canonical.
+`scripts/install.sh` writes the binary, desktop entry, icons, terminfo and shell snippets
+under `~/.local`; it never touches your Mandao configuration. To try the app without
+installing it, run `cargo run -p mandao`.
 
-## Run
+<details>
+<summary>Uninstall</summary>
 
-`cargo run -p mandao` opens the Rune window with one terminal pane running your shell over a
-real PTY. Headless captures use Rune's tooling (`--list-scenes`, `--snap --scene <name>`,
-`--headless`). The rest of the CLI is planned; see [docs/USAGE.md](docs/USAGE.md) and
-[docs/CONFIG.md](docs/CONFIG.md).
+`PREFIX="$HOME/.local" bash scripts/uninstall.sh` removes exactly the files installed by
+`install.sh`. Your configuration in `~/.config/mandao` and your shell rc files stay untouched.
 
-## Tests
+</details>
 
-`cargo test --workspace` passes on Windows MSVC: config, core library, VT integration
-(including the Alacritty ref recordings), PTY integration and the mandao UI/i18n suites. The
-plan requires it to pass on both Windows MSVC and WSL2 Arch, with deterministic tests that do
-not need a desktop session; it now passes on both (336 tests on Windows MSVC and 337 in WSL2
-Arch, verified 2026-12-12; the difference is platform-gated tests). Fuzzing and the rest of the
-M12 harness are tracked in M12 of the plan.
+<details>
+<summary>Build on Windows 11</summary>
 
-## Repository structure
+Install Git, Rust for `x86_64-pc-windows-msvc`, Visual Studio Build Tools with the C++
+workload and the Windows SDK. Then, from the repository root:
 
-Current:
-
-```text
-mandao/
-├─ crates/
-│  ├─ mandao-core/      # VT, Unicode, OSC, PTY, sessions, input encoding (no Rune)
-│  ├─ mandao-config/    # TOML schema, merge, themes, keybindings (no Rune)
-│  └─ mandao/           # Rune UI, CLI and wiring
-├─ assets/              # icons, desktop entry, terminfo, shell integration, themes
-├─ packaging/arch/      # PKGBUILD template (unpublished)
-├─ scripts/             # install/uninstall/bench helpers
-└─ docs/                # architecture, ADRs, research, plan and user docs
+```powershell
+cargo run -p mandao
 ```
 
-Target layout (from the architecture; some directories are still to be created):
+Debug Rune builds may need a 64 MiB main-thread stack; see
+[docs/BUILD.md](docs/BUILD.md) and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
-```text
-mandao/
-├─ crates/
-│  ├─ mandao-core/      # VT, Unicode, OSC, PTY, sessions, input encoding (no Rune)
-│  ├─ mandao-config/    # TOML schema, merge, themes, keybindings (no Rune)
-│  └─ mandao/           # Rune UI, CLI and wiring
-├─ locales/{en,es}/     # embedded message catalogs (target layout)
-├─ assets/              # icons, desktop entry, terminfo, themes, shell integration
-├─ packaging/arch/      # PKGBUILD
-├─ scripts/             # install/uninstall/bench helpers
-├─ tests/ · benches/
-└─ docs/
-```
+</details>
+
+### Arch package
+
+`packaging/arch/PKGBUILD` is an unpublished, unvalidated template. Do not install it as-is;
+see [packaging/arch/README.md](packaging/arch/README.md).
+
+## First run
+
+Run `cargo run -p mandao` (or the installed `mandao`) and type `pwd` in the terminal. Your
+shell runs in a real PTY and prints the current directory. Drag over the output to select it,
+press `Ctrl+Shift+C` to copy it and `Ctrl+Shift+V` to paste it back. The wheel or
+`Shift+PageUp` / `Shift+PageDown` browses the scrollback; typing returns to the live prompt.
+
+## Highlights
+
+- **One native window.** Rune draws the terminal surface and owns the window, GPU and
+  platform layer; the terminal core stays Rune-free.
+- **Real PTY, real shell.** Mandao runs your shell; completion, suggestions and history stay
+  with it.
+- **Terminal basics.** Drag selection, copy and paste, scrollback, font zoom and fullscreen.
+- **TOML configuration.** Themes, keybindings and XDG paths, with an English and a Spanish
+  interface.
+- **Bundled themes.** Mandao (dark, the default), Ember Dark and Ember Light.
+  `theme = "auto"` currently picks the dark theme; system colour detection is pending.
+- **Shell integration assets.** Optional OSC 7/133 snippets for bash, zsh and fish.
+
+Not yet in the UI: tab bars and panes, a settings editor, search, a command palette and
+context menus. The `mandao` terminfo entry ships, but the UI still exports
+`TERM=xterm-256color`. See [docs/PLAN.md](docs/PLAN.md).
+
+## Shortcuts
+
+Defaults, remappable in `config.toml`:
+
+| Action | Default shortcut |
+| --- | --- |
+| Select text | Drag |
+| Copy the selection | `Ctrl+Shift+C` |
+| Paste | `Ctrl+Shift+V` |
+| Browse history | Wheel, `Shift+PageUp` / `Shift+PageDown` |
+| Toggle fullscreen | `F11` |
+| Larger / smaller / default font | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` |
+| Reload configuration | `Ctrl+Shift+Comma` |
+| Quit | `Ctrl+Shift+Q` |
+
+There are no default shortcuts for tabs. Unbound keys go to the shell, and on KDE/Wayland
+the compositor may grab a combination first. See [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
 ## Documentation
 
@@ -136,10 +181,17 @@ keep their own licenses.
 
 ## Credits
 
-- [Rune](https://github.com/anomalyco/rune) by Anomaly (MIT): the UI framework Mandao is built with. Mandao does not replace Rune.
-- Terminals studied as references: Alacritty, kitty, Ghostty, WezTerm, Rio, foot and Konsole, plus their documentation and test suites.
-- Rust libraries used or evaluated: `alacritty_terminal` (Apache-2.0), `portable-pty`, `vte`, `unicode-width`, `unicode-segmentation`, `serde`, `toml`, `toml_edit`, `notify`.
+- [Rune](https://github.com/anomalyco/rune) by Anomaly (MIT): the UI framework Mandao is built
+  with. Mandao does not replace Rune.
+- Terminals studied as references: Alacritty, kitty, Ghostty, WezTerm, Rio, foot and Konsole,
+  plus their documentation and test suites.
+- Rust libraries used: `alacritty_terminal` (Apache-2.0), `portable-pty`, `unicode-width`,
+  `unicode-segmentation`, `serde`, `toml`, `toml_edit`, `thiserror`, `bitflags` and `log`.
 
 No source code was copied from these projects: their mechanisms and behaviour were studied
 from source and documentation, and Mandao's implementation is its own code against documented
 interfaces. See `docs/research/` for the per-project notes.
+
+---
+
+<p align="center"><a href="https://github.com/javicordero"><strong>Javier Cordero</strong></a> · <a href="https://x.com/javicordero_dev">X</a> · <a href="https://www.linkedin.com/in/javier-cordero-toscano/">LinkedIn</a></p>
