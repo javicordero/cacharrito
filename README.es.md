@@ -12,11 +12,11 @@
 <p align="center">Terminal para Arch Linux + KDE Plasma · Pre-alfa · Proyecto #002 de <em>My PC, My Software</em></p>
 
 <p align="center">
-  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-28282E?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=94D294"></a>
-  <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-28282E?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=94D294"></a>
-  <a href="docs/PLAN.md"><img alt="Pre-alfa" src="https://img.shields.io/badge/Pre--alpha-28282E?style=flat-square&amp;labelColor=202025"></a>
-  <a href="docs/ARCHITECTURE.md"><img alt="Licencia: TBD" src="https://img.shields.io/badge/License-TBD-28282E?style=flat-square&amp;labelColor=202025"></a>
-  <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-28282E?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=94D294"></a>
+  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=94D294"></a>
+  <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=94D294"></a>
+  <a href="docs/PLAN.md"><img alt="Pre-alfa" src="https://img.shields.io/badge/Pre--alpha-2E6B2E?style=flat-square&amp;labelColor=202025"></a>
+  <a href="docs/ARCHITECTURE.md"><img alt="Licencia: TBD" src="https://img.shields.io/badge/License-TBD-2E6B2E?style=flat-square&amp;labelColor=202025"></a><br>
+  <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=94D294"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
