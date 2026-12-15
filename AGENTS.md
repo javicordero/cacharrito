@@ -179,3 +179,7 @@ acceptance suites (M2/M3), validation on the real Arch + KDE machine and target-
 measurements are pending. Tab bars and panes, the settings UI, search, command palette and
 context menus are deferred per `docs/PLAN.md`. Q1 (Rune revision/fork set) and Q2 (license)
 are Javier's decisions.
+
+## Linux desktop integration
+
+Before adding or changing a Linux desktop integration, consult the catalog and candidates in `../rune-desktop-guidelines/arquitectura-linux.md` and review `../desktop-platform/README.md` ([public repository](https://github.com/javicordero/desktop-platform)). Reuse an existing contract or Rune API before duplicating code. Record shared needs in the guide; extract only when two consumers need the same contract. Keep builds independent of private access.
