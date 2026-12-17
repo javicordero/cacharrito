@@ -7,6 +7,9 @@
   `rune-desktop-guidelines/iconos/terminal/README.md` (revision
   `2c22d16a8cbfe03e0a1c8ccd08b8ddb89cbd768a`).
 - Dimensions: 36 × 32 px, 8-bit RGBA with transparency.
+- The same official glyph is imported as the product master
+  `assets/icons/io.github.javicordero.Cacharrito-36x32.png` (byte-for-byte copy, same
+  SHA-256) and generates the window, desktop-entry, hicolor and packaging icons.
 
 | File | What it is | SHA-256 |
 |---|---|---|
@@ -32,8 +35,25 @@ The plain icon fails on the dark background because its body is `#28282E`. The l
 background passes. The plate is neutral, comes from the Cacharrito palette (Ember Light
 background) and is never added by default in both themes.
 
-These files are documentation only. Product icons (window, desktop entry, packaging) remain
-in `assets/icons/`.
+These files are documentation only. Product icons (window, desktop entry, packaging) live
+in `assets/icons/` and are derived from the same official `icon.png`.
+
+## Product icons
+
+- Master: `assets/icons/io.github.javicordero.Cacharrito-36x32.png`, 36 × 32 px RGBA,
+  byte-for-byte copy of `rune-desktop-guidelines/iconos/terminal/icon.png`
+  (SHA-256 `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`).
+- Generator: `bash scripts/rasterize-icons.sh` (Python 3 standard library only). It verifies
+  the master hash and fails if it changes.
+- Method: centre the complete glyph on a square transparent canvas preserving 36:32, scale
+  with nearest-neighbour sampling (no smoothing or recolouring) to the hicolor PNG sizes
+  16, 22, 24, 32, 48, 64, 128, 256 and 512, represent the same pixel grid as crisp `<rect>`
+  runs in the scalable SVG, and derive the symbolic SVG by painting the foreground pixels
+  (`#D4D4D8` lights and `#94D294` cursor) as `currentColor` on transparency.
+- The 256 px PNG is embedded in the binary and passed to `rune::set_app_icon` for the
+  window icon; `scripts/install.sh`, `scripts/uninstall.sh` and
+  `packaging/arch/PKGBUILD` install or remove the same hicolor set.
+- Full details and derivative list: `assets/icons/README.md`.
 
 ## Project map for the README
 

@@ -121,17 +121,21 @@ Follow `../rune-desktop-guidelines/rendimiento/README.md`. Cacharrito's web iden
 ## Icons and README header
 
 - The official glyph is `../rune-desktop-guidelines/iconos/terminal/icon.png` (published,
-  36 × 32 px, RGBA). The documentation copy is `docs/assets/terminal.png`, imported byte for
-  byte with SHA-256 `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`;
-  provenance is recorded in `docs/assets/README.md`.
+  36 × 32 px, RGBA, SHA-256
+  `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`). The documentation
+  copy is `docs/assets/terminal.png`, imported byte for byte; provenance is recorded in
+  `docs/assets/README.md`.
+- The product master is `assets/icons/io.github.javicordero.Cacharrito-36x32.png`, an
+  identical byte-for-byte copy of the official glyph. `assets/icons/` holds the generated
+  product icons for the window, desktop entry and packaging. Never edit them by hand: run
+  `bash scripts/rasterize-icons.sh`, which verifies the master hash and derives the 16-512
+  PNGs, scalable SVG and symbolic SVG (see `assets/icons/README.md`).
 - Never recolour, resize or redraw the official glyph. The README header may use a
   presentation plate for one theme only: `docs/assets/terminal-dark.png` is the same glyph
   over the Ember Light background `#F4EFE6` because the plain icon fails WCAG 3:1 on GitHub's
   dark background (see `docs/assets/README.md`).
-- `assets/icons/` holds Cacharrito's existing product icons for the window, desktop entry and
-  packaging. They are a different identity: do not replace them with the web glyph unless
-  Javier asks. When the web publishes a new `icon.png`, verify the hash and reimport the
-  documentation copy.
+- When the web publishes a new `icon.png`, verify the hash, reimport both the documentation
+  copy and the product master, regenerate the derivatives and update the recorded hashes.
 
 ## Palette profile
 
