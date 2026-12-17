@@ -29,20 +29,43 @@ pub struct Metrics {
 }
 
 impl Metrics {
-    /// Measure one cell of the terminal grid in `font`.
+    /// Measure one cell of the terminal grid in `font`, and report whether it resolved to
+    /// a fixed-pitch face.
     ///
     /// The width comes from the monospaced reference advances rather than a single glyph:
     /// 'M' (the widest common ASCII glyph) and ' ' (the narrowest) must agree, which the family
     /// resolution in `appearance` validates together with a wide glyph spanning two cells.
     /// `cell_advance` keeps painted text from overlapping if a proportional face ever slips
     /// through, and the line height stays the style's own.
-    pub fn measure(font: TextStyle) -> Self {
+    ///
+    /// A live window loads system fonts asynchronously: until `Family::SystemMono` registers,
+    /// the first shaping silently falls back to the sans face (Inter) and returns its wider
+    /// advances. `fixed_pitch` separates that provisional result from the real grid face so
+    /// the caller can avoid caching it as final.
+    pub(super) fn measure_checked(font: TextStyle) -> (Self, bool) {
+        let line_h = font.line_px().max(1.0);
+        if let Some((advances, _widest, fixed_pitch)) = rune::text::ascii_metrics(font)
+            && fixed_pitch
+            && let Some(&cell) = advances.get(usize::from(b'M' - b' '))
+            && cell >= 1.0
+        {
+            return (
+                Self {
+                    cell_w: cell,
+                    line_h,
+                },
+                true,
+            );
+        }
         let m = rune::text::advance("M", font);
         let space = rune::text::advance(" ", font);
-        Self {
-            cell_w: cell_advance(m, space),
-            line_h: font.line_px().max(1.0),
-        }
+        (
+            Self {
+                cell_w: cell_advance(m, space),
+                line_h,
+            },
+            false,
+        )
     }
 }
 
@@ -225,13 +248,12 @@ fn paint_backgrounds(
     let mut rects = Vec::with_capacity(4);
     let mut run: Option<(usize, Color)> = None;
 
-    for col in 0..row.cells.len() {
+    for (col, cell) in row.cells.iter().enumerate() {
         // Nothing past the last visible cell can start a run: stop once the open run, if
         // any, has been closed. A blank row leaves the loop immediately.
         if run.is_none() && col >= end {
             break;
         }
-        let cell = &row.cells[col];
         if cell.width == 0 {
             continue;
         }
@@ -575,10 +597,25 @@ mod tests {
         let style = TextStyle::new(11.5, 400.0).family(rune::Family::SystemMono);
         let m = rune::text::advance("M", style);
         let space = rune::text::advance(" ", style);
-        let metrics = Metrics::measure(style);
+        let (metrics, resolved) = Metrics::measure_checked(style);
+        assert!(resolved);
         assert!(metrics.cell_w > 1.0);
         assert_eq!(metrics.cell_w, cell_advance(m, space));
         assert_eq!(metrics.line_h, style.line_px().max(1.0));
+    }
+
+    #[test]
+    fn provisional_sans_fallback_is_reported_unresolved() {
+        let sans = TextStyle::new(14.0, 400.0).family(rune::Family::Sans);
+        let (metrics, resolved) = Metrics::measure_checked(sans);
+        assert!(!resolved, "a proportional face is not a resolved grid face");
+        assert!(metrics.cell_w > 1.0);
+
+        let mono = TextStyle::new(14.0, 400.0).family(rune::Family::SystemMono);
+        let (mono_metrics, resolved) = Metrics::measure_checked(mono);
+        assert!(resolved);
+        assert!(mono_metrics.cell_w > 1.0);
+        assert!(mono_metrics.cell_w < metrics.cell_w);
     }
 
     #[test]

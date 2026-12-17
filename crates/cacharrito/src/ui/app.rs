@@ -52,9 +52,10 @@ pub struct Cacharrito {
     config: CacharritoConfig,
     theme: TermTheme,
     appearance: Appearance,
-    /// Last `(appearance.revision, Metrics)` measured; the font only changes with the
-    /// appearance revision, so frames in between reuse the shaping result.
-    metrics: Cell<Option<(u64, Metrics)>>,
+    /// Last `(appearance.revision, resolved, Metrics)` measured. `resolved` is false when
+    /// Rune measured a provisional fallback face before its system-mono fonts finished loading;
+    /// such a result is re-measured on the next view instead of being reused.
+    metrics: Cell<Option<(u64, bool, Metrics)>>,
     messages: Messages,
     bindings: BTreeMap<Chord, Action>,
     paths: Option<ConfigPaths>,
@@ -167,16 +168,23 @@ impl Cacharrito {
         )
     }
 
-    /// Cell metrics for the current appearance, measured once per appearance revision.
+    /// Cell metrics for the current appearance, measured once the font resolves to a grid face.
+    ///
+    /// On a live window Rune resolves `Family::SystemMono` asynchronously: the first
+    /// measurement can fall back to the sans face before the mono system fonts register.
+    /// Caching only by appearance revision kept that provisional width forever and drew the
+    /// cursor and cell backgrounds on a wider grid. An unresolved measurement is therefore
+    /// not reused; the next view re-measures it.
     fn metrics(&self) -> Metrics {
         let revision = self.appearance.revision;
-        if let Some((cached, metrics)) = self.metrics.get()
-            && cached == revision
+        if let Some((cached_revision, resolved, metrics)) = self.metrics.get()
+            && cached_revision == revision
+            && resolved
         {
             return metrics;
         }
-        let metrics = Metrics::measure(self.appearance.font);
-        self.metrics.set(Some((revision, metrics)));
+        let (metrics, resolved) = Metrics::measure_checked(self.appearance.font);
+        self.metrics.set(Some((revision, resolved, metrics)));
         metrics
     }
 
@@ -935,13 +943,40 @@ mod tests {
         let mut app = Cacharrito::new(loaded);
         let first = app.metrics();
         let cached = app.metrics.get().expect("cached after the first read");
-        assert_eq!(cached.1, first);
+        assert!(cached.1, "the test host has a fixed-pitch monospace face");
+        assert_eq!(cached.2, first);
 
         app.config.font.size += 2.0;
         app.appearance = Appearance::from_config(&app.config, &app.theme);
         let second = app.metrics();
         assert_ne!(app.metrics.get().unwrap().0, cached.0);
         assert!(second.cell_w > 0.0);
+    }
+
+    #[test]
+    fn unresolved_metrics_are_re_measured_on_the_next_view() {
+        let mut app = Cacharrito::new(Loaded::default());
+        app.appearance.font = rune::TextStyle::new(14.0, 400.0)
+            .lh(18.9)
+            .family(rune::Family::Sans);
+        let _ = app.metrics();
+        let cached = app.metrics.get().expect("measured once");
+        assert!(
+            !cached.1,
+            "the sans fallback must not be cached as resolved"
+        );
+
+        app.appearance.font = rune::TextStyle::new(14.0, 400.0)
+            .lh(18.9)
+            .family(rune::Family::SystemMono);
+        let mono = app.metrics();
+        let cached = app.metrics.get().expect("re-measured");
+        assert!(cached.1);
+        assert_eq!(cached.2, mono);
+        assert!(
+            mono.cell_w < 12.0,
+            "mono cell is narrower than the Inter fallback"
+        );
     }
 
     #[test]

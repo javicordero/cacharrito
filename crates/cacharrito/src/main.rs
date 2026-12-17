@@ -17,6 +17,14 @@ fn main() {
     if rune_updater::entry("cacharrito", env!("CARGO_PKG_VERSION")) {
         return;
     }
+    // Begin discovering the system fonts on Rune's background font worker while the window
+    // and GPU are created. A live window loads the system monospace family asynchronously and
+    // silently falls back to sans (Inter) until it registers, which would give the first
+    // terminal measurement a cell width nearly half as wide again. Headless tooling keeps its
+    // synchronous, deterministic font path.
+    if !rune::tooling::is_headless() {
+        rune::text::prewarm_system_fonts();
+    }
     rune::set_app_id("io.github.javicordero.Cacharrito");
     let spec = AppSpec {
         scenes: ui::scenes::SCENES,
