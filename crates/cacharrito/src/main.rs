@@ -26,6 +26,12 @@ fn main() {
         rune::text::prewarm_system_fonts();
     }
     rune::set_app_id("io.github.javicordero.Cacharrito");
+    if let Err(error) = rune::set_app_icon(
+        include_bytes!("../../../assets/icons/256x256/io.github.javicordero.Cacharrito.png")
+            .as_slice(),
+    ) {
+        eprintln!("cacharrito: cannot set window icon: {error}");
+    }
     let spec = AppSpec {
         scenes: ui::scenes::SCENES,
         setup: Some(ui::app::setup),
