@@ -213,6 +213,8 @@ pub enum Action {
     SplitRight,
     SplitDown,
     ClosePane,
+    FocusNextPane,
+    FocusPreviousPane,
     Search,
     CommandPalette,
     ReloadConfig,
@@ -225,7 +227,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 18] = [
+    pub const ALL: [Action; 20] = [
         Action::Copy,
         Action::Paste,
         Action::NewTab,
@@ -235,6 +237,8 @@ impl Action {
         Action::SplitRight,
         Action::SplitDown,
         Action::ClosePane,
+        Action::FocusNextPane,
+        Action::FocusPreviousPane,
         Action::Search,
         Action::CommandPalette,
         Action::ReloadConfig,
@@ -257,6 +261,8 @@ impl Action {
             Self::SplitRight => "split-right",
             Self::SplitDown => "split-down",
             Self::ClosePane => "close-pane",
+            Self::FocusNextPane => "focus-next-pane",
+            Self::FocusPreviousPane => "focus-previous-pane",
             Self::Search => "search",
             Self::CommandPalette => "command-palette",
             Self::ReloadConfig => "reload-config",
@@ -281,16 +287,22 @@ pub fn default_bindings() -> BTreeMap<String, String> {
         ("ctrl+shift+v", "paste"),
         ("ctrl+shift+t", "new-tab"),
         ("ctrl+shift+w", "close-tab"),
+        ("ctrl+shift+f", "search"),
         ("ctrl+tab", "next-tab"),
         ("ctrl+shift+tab", "previous-tab"),
         ("ctrl+pagedown", "next-tab"),
         ("ctrl+pageup", "previous-tab"),
         ("ctrl+shift+comma", "reload-config"),
+        ("ctrl+comma", "open-settings"),
         ("f11", "toggle-fullscreen"),
         ("ctrl+plus", "increase-font-size"),
         ("ctrl+minus", "decrease-font-size"),
         ("ctrl+0", "reset-font-size"),
         ("ctrl+shift+q", "quit"),
+        ("ctrl+shift+enter", "split-right"),
+        ("ctrl+shift+backspace", "close-pane"),
+        ("f6", "focus-next-pane"),
+        ("shift+f6", "focus-previous-pane"),
     ]
     .into_iter()
     .map(|(chord, action)| (chord.to_owned(), action.to_owned()))

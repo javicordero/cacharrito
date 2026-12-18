@@ -277,6 +277,29 @@ impl Default for UiConfig {
     }
 }
 
+/// Finished-command notifications. The in-app tab indicator is the first
+/// phase and is off by default; system notifications are recognised by the
+/// schema but have no effect yet (the settings panel says so).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotificationsConfig {
+    /// Mark a tab whose long command finished while it was not visible.
+    pub enabled: bool,
+    /// Minimum command duration in seconds (OSC 133 `C` to `D`).
+    pub after_seconds: u32,
+    /// Reserved for system notifications in a later phase; currently inert.
+    pub system: bool,
+}
+
+impl Default for NotificationsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            after_seconds: 10,
+            system: false,
+        }
+    }
+}
+
 /// Fully resolved Cacharrito configuration (defaults < system < includes < user < CLI).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CacharritoConfig {
@@ -285,6 +308,7 @@ pub struct CacharritoConfig {
     pub window: WindowConfig,
     pub font: FontConfig,
     pub ui: UiConfig,
+    pub notifications: NotificationsConfig,
     /// Chord → action id, merged over the built-in defaults.
     pub keybindings: BTreeMap<String, String>,
 }
@@ -301,6 +325,7 @@ impl Default for CacharritoConfig {
             window: WindowConfig::default(),
             font: FontConfig::default(),
             ui: UiConfig::default(),
+            notifications: NotificationsConfig::default(),
             keybindings: keybind::default_bindings(),
         }
     }

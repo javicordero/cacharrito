@@ -212,6 +212,16 @@ fn apply_edits(document: &mut DocumentMut, edits: &PartialConfig) -> Result<(), 
         set_enum(table, "tab-bar", ui.tab_bar)?;
         set_string(table, "accent", &ui.accent);
     }
+    if let Some(notifications) = &edits.notifications {
+        let table = section(document, "notifications")?;
+        set_bool(table, "enabled", notifications.enabled);
+        set_integer(
+            table,
+            "after-seconds",
+            notifications.after_seconds.map(i64::from),
+        );
+        set_bool(table, "system", notifications.system);
+    }
     if let Some(keybindings) = &edits.keybindings {
         let table = section(document, "keybindings")?;
         for (chord, action) in keybindings {
@@ -277,6 +287,28 @@ mod tests {
     use crate::schema::{FontSection, GeneralSection};
     use crate::test_support::TempDir;
     use crate::{ConfigError, SCHEMA_VERSION};
+
+    #[test]
+    fn notifications_save_and_preserve_other_keys() {
+        use crate::schema::NotificationsSection;
+        let dir = TempDir::new("save-notifications");
+        let path = dir.paths().config_file;
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "schema-version = 1\n[font]\nsize = 9.0\n").unwrap();
+        let edits = PartialConfig {
+            notifications: Some(NotificationsSection {
+                enabled: Some(true),
+                after_seconds: Some(30),
+                system: Some(false),
+            }),
+            ..Default::default()
+        };
+        save(&path, &edits).expect("saves");
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains("enabled = true"), "{written}");
+        assert!(written.contains("after-seconds = 30"), "{written}");
+        assert!(written.contains("size = 9.0"), "{written}");
+    }
 
     fn font_size(size: f32) -> PartialConfig {
         PartialConfig {

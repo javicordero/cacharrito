@@ -42,6 +42,9 @@ pub(crate) mod limits {
     pub const OPACITY_MAX: f64 = 1.0;
     pub const PADDING_MIN: i64 = 0;
     pub const PADDING_MAX: i64 = 64;
+    /// Bounds for `notifications.after-seconds`.
+    pub const NOTIFY_AFTER_MIN: i64 = 1;
+    pub const NOTIFY_AFTER_MAX: i64 = 3600;
 }
 
 pub mod migrate;
@@ -59,6 +62,7 @@ pub struct PartialConfig {
     pub window: Option<WindowSection>,
     pub font: Option<FontSection>,
     pub ui: Option<UiSection>,
+    pub notifications: Option<NotificationsSection>,
     pub keybindings: Option<BTreeMap<String, String>>,
 }
 
@@ -97,6 +101,14 @@ pub struct FontSection {
     pub line_height: Option<f32>,
     pub ligatures: Option<bool>,
     pub fallback: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct NotificationsSection {
+    pub enabled: Option<bool>,
+    pub after_seconds: Option<u32>,
+    pub system: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -258,6 +270,9 @@ impl PartialConfig {
         if let Some(ui) = self.ui {
             ui.apply(&mut config.ui);
         }
+        if let Some(notifications) = self.notifications {
+            notifications.apply(&mut config.notifications);
+        }
         if let Some(keybindings) = self.keybindings {
             config.keybindings.extend(keybindings);
         }
@@ -327,6 +342,20 @@ impl FontSection {
     }
 }
 
+impl NotificationsSection {
+    fn apply(self, config: &mut crate::NotificationsConfig) {
+        if let Some(value) = self.enabled {
+            config.enabled = value;
+        }
+        if let Some(value) = self.after_seconds {
+            config.after_seconds = value;
+        }
+        if let Some(value) = self.system {
+            config.system = value;
+        }
+    }
+}
+
 impl UiSection {
     fn apply(self, config: &mut UiConfig) {
         if let Some(value) = self.language {
@@ -387,6 +416,11 @@ theme-dark = "cacharrito-dark"
 theme-light = "cacharrito-ember-light"
 tab-bar = "auto"             # always | auto | never
 accent = "auto"              # auto | "#e86a33"
+
+[notifications]
+enabled = false               # mark tabs whose long commands finished unseen
+after-seconds = 10            # minimum command duration (1-3600)
+system = false                # reserved: system notifications are not implemented yet
 
 [keybindings]
 "ctrl+shift+c" = "copy"
@@ -702,6 +736,7 @@ mod tests {
             }),
             font: Some(FontSection::default()),
             ui: Some(UiSection::default()),
+            notifications: Some(NotificationsSection::default()),
             keybindings: Some(BTreeMap::new()),
         };
         let mut out = std::collections::BTreeSet::new();

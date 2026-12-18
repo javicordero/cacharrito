@@ -176,6 +176,20 @@ pub const ROOT: &[Field] = &[
             leaf("accent", JsonKind::String),
         ],
     ),
+    table(
+        "notifications",
+        &[
+            leaf("enabled", JsonKind::Boolean),
+            leaf(
+                "after-seconds",
+                JsonKind::Integer {
+                    min: limits::NOTIFY_AFTER_MIN,
+                    max: limits::NOTIFY_AFTER_MAX,
+                },
+            ),
+            leaf("system", JsonKind::Boolean),
+        ],
+    ),
     string_map(
         "keybindings",
         "Map of chord (e.g. \"ctrl+shift+t\") to action id.",

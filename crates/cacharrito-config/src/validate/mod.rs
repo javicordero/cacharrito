@@ -78,6 +78,17 @@ pub fn validate(config: &CacharritoConfig, diagnostics: &mut Diagnostics) {
         ),
     );
 
+    let notify_after = i64::from(config.notifications.after_seconds);
+    check_range(
+        (limits::NOTIFY_AFTER_MIN..=limits::NOTIFY_AFTER_MAX).contains(&notify_after),
+        format!(
+            "notifications.after-seconds must be between {} and {} (got {})",
+            limits::NOTIFY_AFTER_MIN,
+            limits::NOTIFY_AFTER_MAX,
+            config.notifications.after_seconds
+        ),
+    );
+
     if config.ui.accent != "auto" && Rgb::parse(&config.ui.accent).is_err() {
         diagnostics.push(Diagnostic::error(
             DiagnosticKind::Semantic,
@@ -244,6 +255,41 @@ mod tests {
                 .iter()
                 .any(|d| d.message.contains("more than once"))
         );
+    }
+
+    #[test]
+    fn notifications_parse_apply_and_validate() {
+        let parsed = crate::schema::parse(
+            std::path::Path::new("test.toml"),
+            "schema-version = 1\n[notifications]\nenabled = true\nafter-seconds = 25\nsystem = true\n",
+        )
+        .expect("valid layer");
+        assert!(
+            parsed.diagnostics.is_empty(),
+            "{}",
+            parsed.diagnostics.render()
+        );
+        let mut config = CacharritoConfig::default();
+        assert!(!config.notifications.enabled && !config.notifications.system);
+        assert_eq!(config.notifications.after_seconds, 10);
+        parsed.config.apply(&mut config);
+        assert!(config.notifications.enabled && config.notifications.system);
+        assert_eq!(config.notifications.after_seconds, 25);
+
+        config.notifications.after_seconds = 0;
+        let mut diagnostics = Diagnostics::default();
+        validate(&config, &mut diagnostics);
+        assert!(diagnostics.has_errors());
+        assert!(
+            diagnostics
+                .entries
+                .iter()
+                .any(|d| d.message.contains("notifications.after-seconds"))
+        );
+        config.notifications.after_seconds = 7200;
+        let mut diagnostics = Diagnostics::default();
+        validate(&config, &mut diagnostics);
+        assert!(diagnostics.has_errors());
     }
 
     #[test]

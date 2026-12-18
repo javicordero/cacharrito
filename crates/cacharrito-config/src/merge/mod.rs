@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use crate::schema::{
-    FontSection, GeneralSection, PaddingSection, PartialConfig, UiSection, WindowSection,
+    FontSection, GeneralSection, NotificationsSection, PaddingSection, PartialConfig, UiSection,
+    WindowSection,
 };
 
 impl PartialConfig {
@@ -15,6 +16,11 @@ impl PartialConfig {
         merge_section(&mut self.window, later.window, WindowSection::merge);
         merge_section(&mut self.font, later.font, FontSection::merge);
         merge_section(&mut self.ui, later.ui, UiSection::merge);
+        merge_section(
+            &mut self.notifications,
+            later.notifications,
+            NotificationsSection::merge,
+        );
         if let Some(keybindings) = later.keybindings {
             self.keybindings
                 .get_or_insert_with(BTreeMap::new)
@@ -69,6 +75,14 @@ impl UiSection {
         merge_option(&mut self.theme_light, later.theme_light);
         merge_option(&mut self.tab_bar, later.tab_bar);
         merge_option(&mut self.accent, later.accent);
+    }
+}
+
+impl NotificationsSection {
+    fn merge(&mut self, later: Self) {
+        merge_option(&mut self.enabled, later.enabled);
+        merge_option(&mut self.after_seconds, later.after_seconds);
+        merge_option(&mut self.system, later.system);
     }
 }
 
