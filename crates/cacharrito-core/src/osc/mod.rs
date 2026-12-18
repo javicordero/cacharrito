@@ -367,12 +367,17 @@ fn hyperlink(rest: &[u8]) -> Option<TermEvent> {
 }
 
 fn prompt_mark(rest: &[u8]) -> Option<PromptMark> {
-    match rest.first()? {
+    let kind = *rest.first()?;
+    let payload = rest.get(1..).unwrap_or(&[]);
+    match kind {
+        // A, B and C may carry `;options`; the first field is all Cacharrito needs.
         b'A' => Some(PromptMark::PromptStart),
         b'B' => Some(PromptMark::CommandStart),
+        b'C' => Some(PromptMark::CommandOutput),
         b'D' => {
-            let code = rest
-                .strip_prefix(b"D;")
+            let code = payload
+                .strip_prefix(b";")
+                .and_then(|code| code.split(|&byte| byte == b';').next())
                 .and_then(|code| std::str::from_utf8(code).ok())
                 .and_then(|code| code.trim().parse::<i32>().ok());
             Some(PromptMark::CommandFinished(code))
@@ -600,6 +605,50 @@ mod tests {
             vec![TermEvent::PromptMark(PromptMark::CommandFinished(Some(
                 130
             )))]
+        );
+    }
+
+    #[test]
+    fn prompt_marks_cover_b_c_and_ignore_options() {
+        let mut router = OscRouter::new();
+        assert_eq!(
+            collect(&mut router, b"\x1b]133;B;aid=1\x07"),
+            vec![TermEvent::PromptMark(PromptMark::CommandStart)]
+        );
+        assert_eq!(
+            collect(&mut router, b"\x1b]133;C;cmdline_url=file:///tmp\x07"),
+            vec![TermEvent::PromptMark(PromptMark::CommandOutput)]
+        );
+        assert_eq!(
+            collect(&mut router, b"\x1b]133;A;aid=7\x07"),
+            vec![TermEvent::PromptMark(PromptMark::PromptStart)]
+        );
+        assert_eq!(
+            collect(&mut router, b"\x1b]133;D;0;aid=7\x07"),
+            vec![TermEvent::PromptMark(PromptMark::CommandFinished(Some(0)))]
+        );
+        assert_eq!(
+            collect(&mut router, b"\x1b]133;D;aid=7\x07"),
+            vec![TermEvent::PromptMark(PromptMark::CommandFinished(None))]
+        );
+    }
+
+    #[test]
+    fn prompt_marks_b_c_and_options_split_across_chunks() {
+        let mut router = OscRouter::new();
+        let mut events = Vec::new();
+        for byte in
+            b"\x1b]133;B;aid=1\x07\x1b]133;C;cmdline_url=file:///tmp\x07\x1b]133;D;2;aid=1\x07"
+        {
+            events.extend(collect(&mut router, &[*byte]));
+        }
+        assert_eq!(
+            events,
+            vec![
+                TermEvent::PromptMark(PromptMark::CommandStart),
+                TermEvent::PromptMark(PromptMark::CommandOutput),
+                TermEvent::PromptMark(PromptMark::CommandFinished(Some(2))),
+            ]
         );
     }
 

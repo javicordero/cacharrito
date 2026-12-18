@@ -108,12 +108,18 @@ impl PollingWatcher {
         for file in &self.extra_files {
             collect(file, &self.snapshot, &mut files);
         }
+        let state_file = crate::state::state_path(&self.paths);
         for dir in self.watch_dirs() {
             let Ok(entries) = std::fs::read_dir(&dir) else {
                 continue;
             };
             for entry in entries.flatten() {
                 let path = entry.path();
+                // Session state is not configuration, even if XDG_STATE_HOME happens to
+                // resolve to the same directory as XDG_CONFIG_HOME.
+                if state_file.as_ref() == Some(&path) {
+                    continue;
+                }
                 if path
                     .extension()
                     .is_some_and(|extension| extension == "toml")
@@ -666,6 +672,34 @@ mod tests {
         assert!(
             elapsed < Duration::from_secs(2),
             "drop blocked for {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn session_state_inside_the_config_dir_is_not_watched_as_config() {
+        let dir = TempDir::new("watch-state-ignored");
+        let mut paths = dir.paths();
+        paths.state_dir = paths.config_dir.clone();
+        std::fs::create_dir_all(&paths.config_dir).unwrap();
+        let mut watcher = PollingWatcher::new(paths.clone());
+        assert!(watcher.poll().is_empty());
+
+        std::fs::write(
+            paths.state_dir.join(crate::state::STATE_FILE),
+            "schema-version = 1\nlast-cwd = \"/tmp\"\n",
+        )
+        .unwrap();
+        assert!(
+            watcher.poll().is_empty(),
+            "state.toml must be ignored by the config watcher"
+        );
+
+        std::fs::write(&paths.config_file, "[general]\nscrollback = 2000\n").unwrap();
+        assert_eq!(
+            watcher.poll(),
+            vec![ChangedFile {
+                path: paths.config_file.clone()
+            }]
         );
     }
 }

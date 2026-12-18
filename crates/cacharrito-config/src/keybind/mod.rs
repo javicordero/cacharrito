@@ -279,6 +279,12 @@ pub fn default_bindings() -> BTreeMap<String, String> {
     [
         ("ctrl+shift+c", "copy"),
         ("ctrl+shift+v", "paste"),
+        ("ctrl+shift+t", "new-tab"),
+        ("ctrl+shift+w", "close-tab"),
+        ("ctrl+tab", "next-tab"),
+        ("ctrl+shift+tab", "previous-tab"),
+        ("ctrl+pagedown", "next-tab"),
+        ("ctrl+pageup", "previous-tab"),
         ("ctrl+shift+comma", "reload-config"),
         ("f11", "toggle-fullscreen"),
         ("ctrl+plus", "increase-font-size"),

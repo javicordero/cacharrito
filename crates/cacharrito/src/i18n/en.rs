@@ -49,5 +49,10 @@ pub(super) fn lookup(message: Message) -> &'static str {
         Message::TerminalExited => "The shell exited.",
         Message::TerminalExitedHint => "Press Enter to restart it or close this pane.",
         Message::TerminalNoSession => "No session attached",
+        // tabs
+        Message::TabBar => "Tabs",
+        Message::TabNew => "New tab",
+        Message::TabClose => "Close tab",
+        Message::TabUntitled => "Terminal",
     }
 }

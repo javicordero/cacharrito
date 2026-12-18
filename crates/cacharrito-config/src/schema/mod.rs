@@ -363,7 +363,7 @@ schema-version = 1
 include = []                 # extra TOML files, loaded in order before this file
 live-reload = true
 # shell = "/bin/zsh --login"  # defaults to the login shell
-working-directory = "inherit" # inherit | home
+working-directory = "last"    # inherit | home | last
 confirm-close = "multiple"   # never | multiple | always
 scrollback = 10000
 

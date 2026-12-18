@@ -45,9 +45,9 @@ anything.
 
 | Path | Contents |
 |---|---|
-| `crates/cacharrito-core/` | VT engine over `alacritty_terminal`, Unicode/width, OSC, PTY, sessions, input encoding. Never depends on Rune. |
-| `crates/cacharrito-config/` | TOML schema, merge, validation, themes, keybindings, XDG paths, save and hot-reload watcher. Never depends on Rune. |
-| `crates/cacharrito/` | Rune UI (`ui/app.rs`, `ui/terminal.rs`, `ui/keys.rs`, `ui/scenes.rs`), i18n catalogs (EN/ES), CLI entry. The only Rune crate. |
+| `crates/cacharrito-core/` | VT engine over `alacritty_terminal`, Unicode/width, OSC 7/133, PTY, sessions/tabs, cwd fallback, input encoding. Never depends on Rune. |
+| `crates/cacharrito-config/` | TOML schema, merge, validation, themes, keybindings, XDG paths, save, session state (`state.rs`) and hot-reload watcher. Never depends on Rune. |
+| `crates/cacharrito/` | Rune UI (`ui/app.rs`, `ui/tabs.rs`, `ui/terminal.rs`, `ui/keys.rs`, `ui/scenes.rs`), i18n catalogs (EN/ES), CLI (`main.rs`, `cli.rs`). The only Rune crate. |
 | `assets/` | Product icons (SVG and hicolor PNGs), desktop entry, terminfo, shell integration, bundled themes. |
 | `docs/` | Architecture and ADRs, research, plan, user docs, performance artifacts. |
 | `packaging/arch/` | Unpublished PKGBUILD template and its packaging notes. |
@@ -177,12 +177,13 @@ it. Never publish local paths, private data or measurements without context.
 
 ## Current status
 
-Pre-alpha. The three-crate workspace exists (M0 done); the VT core, PTY/sessions,
-configuration and the Rune terminal surface are implemented. Unicode/input and OSC
-acceptance suites (M2/M3), validation on the real Arch + KDE machine and target-hardware
-measurements are pending. Tab bars and panes, the settings UI, search, command palette and
-context menus are deferred per `docs/PLAN.md`. Q1 (Rune revision/fork set) and Q2 (license)
-are Javier's decisions.
+Pre-alpha. The three-crate workspace exists (M0 done); the VT core, PTY/sessions, tabs
+(open/switch/close with a 32 px Rune bar and default shortcuts), last-cwd persistence
+(`$XDG_STATE_HOME/cacharrito/state.toml`, `working-directory = "last"`), `--working-directory`
+and configuration are implemented. Unicode/input and OSC acceptance suites (M2/M3), validation
+on the real Arch + KDE machine and target-hardware measurements are pending. Split panes,
+tab drag/reorder/rename, settings UI, search, command palette and context menus are deferred
+per `docs/PLAN.md`. Q1 (Rune revision/fork set) and Q2 (license) are Javier's decisions.
 
 ## Linux desktop integration
 

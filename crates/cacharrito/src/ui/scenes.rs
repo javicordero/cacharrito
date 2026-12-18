@@ -29,6 +29,8 @@ pub const SCENES: &[Scene] = &[
     ("terminal-scrollback", terminal_scrollback),
     ("terminal-attrs", terminal_attrs),
     ("terminal-widths", terminal_widths),
+    ("tabs-dark", tabs_dark),
+    ("tabs-light", tabs_light),
 ];
 
 const COLS: u16 = 80;
@@ -39,7 +41,7 @@ const SCROLLBACK_LINES: usize = 10_000;
 
 /// A deterministic shell transcript for checking the default palette and spacing.
 /// The prompt and command output are fixture data, not UI chrome.
-fn terminal_daily(app: &mut Cacharrito) {
+fn daily_screen() -> OwnedScreen {
     let mut emulator = VtEmulator::new(TermSize::new(COLS, ROWS), ScrollbackConfig::default());
     feed(
         &mut emulator,
@@ -53,7 +55,24 @@ fn terminal_daily(app: &mut Cacharrito) {
             "\x1b[32m❯\x1b[0m cargo run -p cacharrito",
         ),
     );
-    app.load_scene("terminal-daily", OwnedScreen::from_view(&emulator.view()));
+    OwnedScreen::from_view(&emulator.view())
+}
+
+fn terminal_daily(app: &mut Cacharrito) {
+    app.load_scene("terminal-daily", daily_screen());
+}
+
+const TABS: &[(&str, bool)] = &[("build", true), ("cacharrito", false), ("logs", false)];
+
+fn tabs_dark(app: &mut Cacharrito) {
+    app.load_scene("tabs-dark", daily_screen());
+    app.set_scene_tabs(TABS);
+}
+
+fn tabs_light(app: &mut Cacharrito) {
+    app.load_scene("tabs-light", daily_screen());
+    app.set_scene_theme("cacharrito-ember-light");
+    app.set_scene_tabs(TABS);
 }
 
 fn terminal_empty(app: &mut Cacharrito) {

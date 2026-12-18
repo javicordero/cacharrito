@@ -64,6 +64,11 @@ pub enum Message {
     TerminalExited,
     TerminalExitedHint,
     TerminalNoSession,
+    // tabs
+    TabBar,
+    TabNew,
+    TabClose,
+    TabUntitled,
 }
 
 impl Message {
@@ -109,6 +114,10 @@ impl Message {
         Self::TerminalExited,
         Self::TerminalExitedHint,
         Self::TerminalNoSession,
+        Self::TabBar,
+        Self::TabNew,
+        Self::TabClose,
+        Self::TabUntitled,
     ];
 
     /// Stable catalog key (`area.key`), independent of the language.
@@ -154,6 +163,10 @@ impl Message {
             Self::TerminalExited => "terminal.exited",
             Self::TerminalExitedHint => "terminal.exited-hint",
             Self::TerminalNoSession => "terminal.no-session",
+            Self::TabBar => "tab.bar",
+            Self::TabNew => "tab.new",
+            Self::TabClose => "tab.close",
+            Self::TabUntitled => "tab.untitled",
         }
     }
 }

@@ -11,7 +11,7 @@ use crate::paths::expand_tilde;
 use crate::schema::PartialConfig;
 use crate::{CacharritoConfig, ConfigError, ConfigPaths, Loaded};
 
-mod save;
+pub(crate) mod save;
 
 pub use save::{SaveReport, save};
 

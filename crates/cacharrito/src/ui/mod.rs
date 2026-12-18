@@ -10,5 +10,6 @@ pub mod appearance;
 pub mod keys;
 pub mod scenes;
 pub mod screen;
+pub mod tabs;
 pub mod terminal;
 pub mod wake;

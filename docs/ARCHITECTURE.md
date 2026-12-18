@@ -12,12 +12,13 @@ then features. The core is Rune-free so it is headlessly testable and survives R
 Rune owns window, GPU, text and platform. Output is untrusted (OSC 52 reads denied, links never
 auto-open, payloads capped). The default dark palette follows the project website.
 
-**v1 scope:** one visible terminal, VT core, PTY, scrollback, selection, clipboard,
-keyboard and paste, TOML configuration, themes and hot reload. The shell handles
-completion, suggestions and command history. See the scope update in [PLAN.md](PLAN.md).
-**Not v1:** tab bars, splits, settings editor, command palette, search UI, context menus,
- session daemon/attach-detach, command blocks, bidi/RTL, sixel/Kitty graphics, plugins,
-multi-window, Windows as a product target, process resurrection.
+**v1 scope:** VT core, PTY, scrollback, selection, clipboard, keyboard and paste, tabs (tab bar,
+open/switch/close, per-tab sessions), last-cwd restore, TOML configuration, themes and hot
+reload. The shell handles completion, suggestions and command history. See the scope update
+in [PLAN.md](PLAN.md).
+**Not v1:** splits/panes, tab drag/reorder/rename, settings editor, command palette, search UI,
+context menus, session daemon/attach-detach, command blocks, bidi/RTL, sixel/Kitty graphics,
+plugins, multi-window, Windows as a product target, process resurrection.
 
 ## 2. Layers
 
@@ -50,9 +51,9 @@ cacharrito/
 │  ├─ cacharrito-core/        # lib, no Rune
 │  │  └─ src/{lib,vt,unicode,osc,pty,session}/   # input encoding in session/encoder.rs
 │  ├─ cacharrito-config/      # lib, no Rune
-│  │  └─ src/{lib,schema,merge,validate,theme,keybind,watch,paths}
+│  │  └─ src/{lib,schema,merge,validate,theme,keybind,watch,paths,state}
 │  └─ cacharrito/             # bin + Rune UI
-│     └─ src/{main,ui/{app,appearance,keys,screen,terminal,scenes,wake},i18n}/  # cli, tabs, panes, settings, menu and links are pending
+│     └─ src/{main,cli,ui/{app,appearance,keys,screen,tabs,terminal,scenes,wake},i18n}/  # panes, settings, menu and links are pending
 ├─ locales/{en,es}/       # catalogs, embedded in the binary
 ├─ assets/{icons,desktop,terminfo,shell-integration,themes}/
 ├─ packaging/arch/ · scripts/ · tests/ · benches/
@@ -115,7 +116,9 @@ child process ──master PTY──► reader thread (read 64 KiB)
 - **Engine events:** `EventListener` forwards `PtyWrite` replies to the PTY and queues title,
   bell, clipboard store/load, color request, cursor-shape, hyperlink, working-directory and
   prompt-mark events. The `OscRouter` scans the stream without rewriting it, keeps
-  split-sequence state and caps payloads (1 MiB; 8 MiB for OSC 52/8).
+  split-sequence state and caps payloads (1 MiB; 8 MiB for OSC 52/8). OSC 133 maps
+  `A` (PromptStart), `B` (CommandStart), `C` (CommandOutput, added for the snippets) and
+  `D[;exit]` (CommandFinished); trailing `;options` after any mark are accepted and ignored.
 - **Input:** Rune `WindowEvent` → `ui/` mapping → `KeyInput`/`MouseInput`/`PasteInput`/
   `FocusInput` → Cacharrito `InputEncoder` → writer queue. Keyboard and paste are wired. Wheel and drag control the local viewport;
   mouse reporting to applications and focus mapping remain pending. IME preedit is rendered only; `Commit` is the only text written to the
@@ -133,10 +136,17 @@ SessionManager
 
 One PTY per terminal pane; IDs are generation-tagged `u64` newtypes in maps, never process-global
 singletons. Closing a pane terminates its PTY, removes the leaf and gives the space to the
-sibling; closing a tab drops all panes; closing the last tab closes the window. Focus is per tab;
-directional focus walks the tree; split resize changes `ratio`. No daemon and no attach/detach in
-v1; v1.1 persists layout + cwd only, never running processes. `SessionManager::poll` drains all
-panes, applies at most one resize per frame and returns one merged `FrameDamage`.
+sibling; closing a tab drops all panes; closing the last tab closes the window. A shell exiting
+closes its tab immediately. Focus is per tab; directional focus walks the tree; split resize
+changes `ratio`. New tabs spawn in the active pane's cwd (validated `is_dir`); the focused pane's
+cwd is tracked from OSC 7 and, on Linux, `/proc/<pgid>/cwd` via `tcgetpgrp`, with the initial
+spawn directory as fallback. `$XDG_STATE_HOME/cacharrito/state.toml` stores `last-cwd`
+(`schema-version = 1`, 0700/0600, atomic write); startup precedence is CLI > explicit config >
+last saved > fallback, and corrupt/future/missing state is ignored. No daemon and no
+attach/detach in v1; v1.1 persists layout + cwd only, never running processes.
+`SessionManager::poll` drains all panes, applies at most one resize per frame and returns one
+merged `FrameDamage`; the UI uses `poll_if_needed_for` so background tab damage never reaches
+the focused view buffer.
 
 ## 7. Damage and rendering
 
@@ -169,10 +179,12 @@ p95 > 16 ms, cell seams at 100/125/150% beyond rounding, or `cat` of 200 MB base
   state/cache under their XDG roots. Windows dev: `%APPDATA%\cacharrito\`.
 - **Precedence:** built-in defaults → system config → includes → user config → CLI. Tables merge
   recursively; scalars and arrays are replaced; keybindings merge by chord.
-- **Defaults/validation:** embedded defaults, nothing created on first run. Collect all
-  diagnostics; unknown keys warn and are ignored. `Loaded::exit_code` already returns 0 valid /
-  2 invalid / 1 I/O; the `--check-config`, `--default-config`, `--init-config` and
-  `--show-config` (with source attribution) CLI flags are planned.
+- **Defaults/validation:** embedded defaults, nothing in `config.toml` is created on first run;
+  `working-directory` defaults to `last` (`inherit`/`home` overrides). `state.toml` lives under
+  the XDG state dir and is never treated as config by the watcher. Collect all diagnostics;
+  unknown keys warn and are ignored. `Loaded::exit_code` already returns 0 valid / 2 invalid /
+  1 I/O; `--working-directory DIR` is implemented via `rune::extra_args()`, while
+  `--check-config`, `--default-config`, `--init-config` and `--show-config` are planned.
 - **Hot reload:** `cacharrito-config`'s polling watcher (no `notify`) checks the config and theme
   files every 100 ms, debounces 250 ms, ignores Cacharrito's own writes by content hash, parses
   off-thread and keeps the last-known-good config with a diagnostics banner on error. The Rune

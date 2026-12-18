@@ -9,7 +9,7 @@
 | Decision | Status |
 |---|---|
 | D1 one `App`/`AppSpec` window | **Implemented** |
-| D2 `rune-kit` tabs/splits | Pending (M7) |
+| D2 tabs/splits | Tabs **implemented** with Rune primitives (`ui/tabs.rs`, no `rune-kit` dependency); splits pending (M7) |
 | D3 Path A terminal surface | **Implemented** (`ui/terminal.rs`: `rich` rows + `Shape` backgrounds) |
 | D4 row damage + overlays | Row damage **implemented**; retained overlays for selection/preedit are pending |
 | D5 stick-to-bottom scroll | Core scroll model implemented; UI scroll input pending |
@@ -32,7 +32,7 @@ Cacharrito is a native Rust terminal on Rune. Rune owns the window, GPU surface,
 | ID | Decision | Rejected alternative |
 |---|---|---|
 | D1 | One `App` + one `AppSpec<AppState>` window in v1; `WindowSpec` reserved for detachable tabs/multi-window; Settings is an in-window page. | Multi-window from day one (per-window state pairs complicate shared PTY ownership). |
-| D2 | Tabs/splits from `rune-kit` (`TabStrip`, `TabItem`, `SplitPane`) wrapped by the `cacharrito` UI; own components only for the terminal surface and overlays. | Hand-written tab strip/splitter in v1. |
+| D2 | Tabs/splits from `rune-kit` (`TabStrip`, `TabItem`, `SplitPane`) wrapped by the `cacharrito` UI; own components only for the terminal surface and overlays. | Hand-written tab strip/splitter in v1. **Update 2026-12-18:** the 32 px tab bar is implemented with Rune primitives in `ui/tabs.rs` (no `rune-kit` dependency, `Cargo.lock` unchanged); splits remain pending. |
 | D3 | v1 grid = **Path A**: Rune text rows (`rich`) + `Shape` cell backgrounds; a `TerminalSurface` trait hides the renderer. | Path B (`Pixels` + `update_rects`) now; Path C (`ElementShader`/`Compositor`) in v1. |
 | D4 | Damage crosses the boundary as row ranges with column bounds + a full flag; the UI bumps per-row generations; cursor/selection/preedit are separate overlays in a retained layer. | Per-cell rectangles; whole-grid rebuild per byte. |
 | D5 | `stick_bottom` while at the bottom, disabled when the user scrolls up; scrollback from the core ring buffer. | Custom scroll state; always-sticky. |
@@ -48,7 +48,7 @@ Cacharrito is a native Rust terminal on Rune. Rune owns the window, GPU surface,
 
 ## App structure
 
-The `cacharrito` crate builds `AppSpec<Cacharrito>` (`init`, `view`, `poll`, `setup`, `on_key`, `scenes`) in `ui/app.rs`; state (PTY session, screen, config, row buffer, cursor) lives in `Cacharrito`. `poll` drains PTY bytes when woken and applies at most one resize per frame; `setup` opens the session, attaches the publishing emulator and starts the wake bridge. The terminal pane paints rows through `TerminalSurface` and keeps the cursor in its own memoized element; `ui/scenes.rs` defines deterministic captures. Settings (M9) is not implemented.
+The `cacharrito` crate builds `AppSpec<Cacharrito>` (`init`, `view`, `poll`, `setup`, `on_key`, `scenes`) in `ui/app.rs`; state (PTY sessions/tabs, screen, config, row buffer, cursor) lives in `Cacharrito`, the 32 px tab bar is drawn with Rune primitives in `ui/tabs.rs`, and `cli.rs` parses `--working-directory` from `rune::extra_args()`. `poll` drains PTY bytes when woken, resizes every tab when the requested grid changes, and applies at most one pending PTY resize per frame; `setup` opens the first tab, attaches the publishing emulator and starts the wake bridge. The terminal pane paints rows through `TerminalSurface` and keeps the cursor in its own memoized element; `ui/scenes.rs` defines deterministic captures. Settings (M9) is not implemented.
 
 ## Terminal grid rendering (D3)
 
@@ -106,7 +106,7 @@ The `cacharrito` crate builds `AppSpec<Cacharrito>` (`init`, `view`, `poll`, `se
 
 ## i18n and themes (D13)
 
-The i18n runtime is Cacharrito's own `Messages` facade with embedded `en`/`es` catalogs (no `rune-i18n` dependency); translate chrome only (menus, settings, errors), never terminal output. Themes are one Cacharrito TOML (Alacritty-compatible `[colors.*]` + `[ui]`): the ANSI table becomes terminal `Color`s and `[ui]` maps onto Rune `tok::Theme`/`Theme::from_json` and rune-kit `Kit` tokens. `theme = "auto"` follows `Cx::env().system_dark`/the XDG portal; hot reload applies atomically, keeps the last known good config and updates fonts via `Tx::set_font_families`/`add_font`.
+The i18n runtime is Cacharrito's own `Messages` facade with embedded `en`/`es` catalogs (no `rune-i18n` dependency); translate chrome only (menus, tabs, settings, errors), never terminal output. Themes are one Cacharrito TOML (Alacritty-compatible `[colors.*]` + `[ui]`): the ANSI table becomes terminal `Color`s and `[ui]` maps onto Cacharrito's `Appearance` tokens (no `rune-kit` dependency). `theme = "auto"` follows `Cx::env().system_dark`/the XDG portal; hot reload applies atomically, keeps the last known good config and updates fonts via `Tx::set_font_families`/`add_font`.
 
 ## Rust/Rune boundary (D14)
 

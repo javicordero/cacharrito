@@ -1,10 +1,11 @@
 # Configuration
 
 **Status:** the schema is **implemented in `cacharrito-config`** (M8): parsing, merging,
-validation, themes, keybindings, XDG paths, saving and a hot-reload watcher exist and are
-tested. The Settings UI (M9) and the CLI flags (`--check-config`, `--init-config`,
-`--show-config`) are still pending. Items that remain design are marked *planned*. The document
-reflects ADR 02 and `docs/research/12-ux-config-design.md`, with limits reconciled in
+validation, themes, keybindings, XDG paths, saving, session state and a hot-reload watcher
+exist and are tested. `cacharrito --working-directory DIR` is implemented. The Settings UI
+(M9) and the remaining CLI flags (`--check-config`, `--init-config`, `--show-config`) are
+still pending. Items that remain design are marked *planned*. The document reflects ADR 02
+and `docs/research/12-ux-config-design.md`, with limits reconciled in
 `docs/ARCHITECTURE.md`.
 
 - Format: TOML 1.1 (`toml` + `serde` to read, `toml_edit` to write while preserving comments).
@@ -19,7 +20,7 @@ $XDG_CONFIG_HOME/cacharrito/config.toml        # user config (usually ~/.config/
 $XDG_CONFIG_HOME/cacharrito/themes/*.toml      # user themes
 $XDG_CONFIG_DIRS/cacharrito/config.toml        # system config (usually /etc/xdg/cacharrito)
 $XDG_DATA_DIRS/cacharrito/themes/*.toml        # distro/bundled themes
-$XDG_STATE_HOME/cacharrito/                    # window state, logs
+$XDG_STATE_HOME/cacharrito/state.toml          # last working directory (mode 0700/0600)
 $XDG_CACHE_HOME/cacharrito/                    # font/shader caches
 %APPDATA%\cacharrito\config.toml               # Windows development host
 ```
@@ -30,6 +31,22 @@ in order → user config → CLI flags**.
 Merge semantics: tables merge recursively; scalars and arrays are replaced by the later file;
 keybindings merge by chord.
 
+### Working directory and session state
+
+- `general.working-directory` = `"last"` (default), `"home"` or `"inherit"`.
+- Startup precedence: explicit `--working-directory DIR` (or `--working-directory=DIR`) >
+explicit `home`/`inherit` config > the last saved directory (`last`) > current directory/home
+fallback. A relative CLI path is resolved against the current process directory; an invalid
+path exits with an error.
+- `last-cwd` is stored in `$XDG_STATE_HOME/cacharrito/state.toml` (`schema-version = 1`),
+written atomically when the focused cwd changes, tabs open/switch/close or the app quits. The
+state directory is `0700` and the file `0600` on Unix. Missing, corrupt, future-schema or
+unusable state is ignored and falls back without creating the target directory.
+- New tabs inherit the active pane's working directory after checking `is_dir`.
+- The directory is tracked from OSC 7 (shell integration) and, on Linux, the PTY foreground
+process group's `/proc/<pgid>/cwd`; other platforms use OSC 7 and the initial spawn directory.
+- The config watcher ignores `state.toml` even when `state_dir` and `config_dir` coincide.
+
 ## Example `config.toml` (proposed, fully commented)
 
 ```toml
@@ -39,7 +56,7 @@ schema-version = 1
 [general]
 include = []                  # optional extra TOML files, loaded in order
 # Leave shell unset to use the platform default.
-working-directory = "inherit"  # inherit | home
+working-directory = "last"     # inherit | home | last
 confirm-close = "multiple"     # never | multiple | always
 live-reload = true
 scrollback = 10000            # lines; range 100-100000 (hard max), also byte-capped
@@ -59,7 +76,7 @@ fallback = ["Noto Sans Mono", "Noto Color Emoji"]
 
 [ui]
 language = "auto"            # auto | en | es
-tab-bar = "auto"             # always | auto | never
+tab-bar = "auto"             # always | auto (hide with one tab) | never
 theme = "auto"               # auto | theme name | absolute path
 theme-dark = "cacharrito-dark"
 theme-light = "cacharrito-ember-light"
@@ -68,6 +85,12 @@ accent = "auto"              # auto | "#e86a33"
 [keybindings]
 "ctrl+shift+c" = "copy"
 "ctrl+shift+v" = "paste"
+"ctrl+shift+t" = "new-tab"
+"ctrl+shift+w" = "close-tab"
+"ctrl+tab" = "next-tab"
+"ctrl+shift+tab" = "previous-tab"
+"ctrl+pagedown" = "next-tab"
+"ctrl+pageup" = "previous-tab"
 "ctrl+shift+comma" = "reload-config"
 ```
 
@@ -157,8 +180,9 @@ publishing it for editor completion (Taplo/VS Code) is still pending.
 4. Live: colors, theme, font, opacity, padding, keybindings, language, tab-bar.
    Restart-required: shell, decorations mode, renderer backend.
 
-The Rune UI currently loads the configuration once at startup; applying reloads and drawing
-the banner is pending.
+The Rune UI applies settled reloads (theme, appearance, keybindings, language and tab-bar);
+drawing the diagnostics banner is pending. Session state in `state.toml` is excluded from
+the watcher and never goes through config validation or hot reload.
 
 ## Language
 
@@ -170,7 +194,7 @@ output, commands, paths, action ids and key names are not.
 ## Pending
 
 - [x] Implement `cacharrito-config` (M8).
-- [ ] Wire hot reload and the diagnostics banner into the Rune UI.
+- [ ] Draw the reload diagnostics banner in the Rune UI (valid reloads are applied).
 - [ ] Add the CLI flags (`--check-config`, `--default-config`, `--init-config`, `--show-config`).
 - [ ] Publish the generated JSON Schema.
 - [ ] Validate theme compatibility with more real Alacritty theme files.

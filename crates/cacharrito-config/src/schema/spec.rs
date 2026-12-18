@@ -90,7 +90,10 @@ pub const ROOT: &[Field] = &[
             leaf("include", JsonKind::StringArray),
             leaf("live-reload", JsonKind::Boolean),
             commented("shell", JsonKind::String),
-            leaf("working-directory", JsonKind::Enum(&["inherit", "home"])),
+            leaf(
+                "working-directory",
+                JsonKind::Enum(&["inherit", "home", "last"]),
+            ),
             leaf(
                 "confirm-close",
                 JsonKind::Enum(&["never", "multiple", "always"]),

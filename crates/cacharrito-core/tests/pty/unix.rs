@@ -117,6 +117,46 @@ fn terminate_kills_process_group_descendants() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Linux exposes the foreground process group's cwd through `/proc`.
+#[cfg(target_os = "linux")]
+#[test]
+fn foreground_cwd_follows_the_child_process() {
+    let dir = std::env::temp_dir().join(format!("cacharrito-pty-cwd-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let script = format!(
+        "cd '{}' && printf cacharrito-cwd-ready && sleep 60",
+        dir.display()
+    );
+    let mut pty = spawn(PtyOptions::new(size(24, 80), sh(&script))).expect("spawn");
+    let output = wait_for_output(&mut pty, TIMEOUT, |bytes| {
+        contains(bytes, "cacharrito-cwd-ready")
+    });
+    assert!(
+        contains(&output, "cacharrito-cwd-ready"),
+        "output: {:?}",
+        String::from_utf8_lossy(&output)
+    );
+
+    let expected = std::fs::canonicalize(&dir).expect("canonical temp dir");
+    let deadline = Instant::now() + TIMEOUT;
+    loop {
+        if pty
+            .foreground_cwd()
+            .is_some_and(|cwd| std::fs::canonicalize(cwd).is_ok_and(|cwd| cwd == expected))
+        {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "foreground cwd never became {}",
+            expected.display()
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    pty.terminate(Duration::from_millis(100));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// True when `pid` exists and is not a zombie.
 fn process_alive(pid: u32) -> bool {
     if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {

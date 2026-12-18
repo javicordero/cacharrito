@@ -228,13 +228,22 @@ mod tests {
     #[test]
     fn default_bindings_resolve_and_unsupported_ones_are_dropped() {
         let mut defaults = cacharrito_config::keybind::default_bindings();
-        assert!(!defaults.contains_key("ctrl+shift+t"));
         defaults.insert("ctrl+shift+enter".into(), "split-right".into());
         let bindings = bindings(&defaults);
         assert_eq!(
             bindings.get(&"ctrl+shift+q".parse().unwrap()),
             Some(&Action::Quit)
         );
+        for (chord, action) in [
+            ("ctrl+shift+t", Action::NewTab),
+            ("ctrl+shift+w", Action::CloseTab),
+            ("ctrl+tab", Action::NextTab),
+            ("ctrl+shift+tab", Action::PreviousTab),
+            ("ctrl+pagedown", Action::NextTab),
+            ("ctrl+pageup", Action::PreviousTab),
+        ] {
+            assert_eq!(bindings.get(&chord.parse().unwrap()), Some(&action));
+        }
         assert!(
             bindings.values().all(|action| is_supported(*action)),
             "unsupported defaults must not be captured"

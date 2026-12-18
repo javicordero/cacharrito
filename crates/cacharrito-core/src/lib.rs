@@ -898,6 +898,7 @@ pub struct Hyperlink {
 pub enum PromptMark {
     PromptStart,
     CommandStart,
+    CommandOutput,
     CommandFinished(Option<i32>),
 }
 
@@ -1136,6 +1137,14 @@ pub trait PtySession: Send {
     fn drain_output(&mut self, max: usize) -> Vec<u8>;
     fn try_exit(&mut self) -> Result<Option<ExitStatus>, PtyError>;
     fn terminate(&mut self, grace: Duration);
+
+    /// Working directory of the PTY's foreground process group, when the platform exposes it.
+    ///
+    /// Linux reads `/proc/<pgid>/cwd` for the group returned by `tcgetpgrp` on the PTY master;
+    /// other platforms and test doubles fall back to OSC 7 and the spawn directory.
+    fn foreground_cwd(&self) -> Option<std::path::PathBuf> {
+        None
+    }
 }
 
 // ---------------------------------------------------------------------------

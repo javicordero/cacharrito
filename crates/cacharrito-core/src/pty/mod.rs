@@ -470,6 +470,23 @@ impl PtySession for Pty {
     fn terminate(&mut self, grace: Duration) {
         self.terminate_inner(grace);
     }
+
+    fn foreground_cwd(&self) -> Option<std::path::PathBuf> {
+        #[cfg(target_os = "linux")]
+        {
+            let master = self.master.as_ref()?;
+            let pid = master.process_group_leader()?;
+            if pid <= 0 {
+                return None;
+            }
+            let cwd = std::fs::read_link(format!("/proc/{pid}/cwd")).ok()?;
+            cwd.is_dir().then_some(cwd)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            None
+        }
+    }
 }
 
 impl Drop for Pty {

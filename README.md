@@ -122,9 +122,11 @@ see [packaging/arch/README.md](packaging/arch/README.md).
 ## First run
 
 Run `cargo run -p cacharrito` (or the installed `cacharrito`) and type `pwd` in the terminal. Your
-shell runs in a real PTY and prints the current directory. Drag over the output to select it,
-press `Ctrl+Shift+C` to copy it and `Ctrl+Shift+V` to paste it back. The wheel or
-`Shift+PageUp` / `Shift+PageDown` browses the scrollback; typing returns to the live prompt.
+shell runs in a real PTY and prints the current directory. Cacharrito reopens in the last
+working directory where it was closed; `--working-directory DIR` overrides it for one launch.
+Drag over the output to select it, press `Ctrl+Shift+C` to copy it and `Ctrl+Shift+V` to paste it
+back. The wheel or `Shift+PageUp` / `Shift+PageDown` browses the scrollback; typing returns to
+the live prompt.
 
 ## Highlights
 
@@ -133,15 +135,19 @@ press `Ctrl+Shift+C` to copy it and `Ctrl+Shift+V` to paste it back. The wheel o
 - **Real PTY, real shell.** Cacharrito runs your shell; completion, suggestions and history stay
   with it.
 - **Terminal basics.** Drag selection, copy and paste, scrollback, font zoom and fullscreen.
+- **Tabs and last directory.** Open, switch and close tabs with their own shell and state; new
+  tabs inherit the active directory and the next launch reopens the last one.
 - **TOML configuration.** Themes, keybindings and XDG paths, with an English and a Spanish
   interface.
 - **Bundled themes.** Cacharrito (dark, the default), Ember Dark and Ember Light.
   `theme = "auto"` currently picks the dark theme; system colour detection is pending.
-- **Shell integration assets.** Optional OSC 7/133 snippets for bash, zsh and fish.
+- **Shell integration assets.** Optional OSC 7/133/0 snippets for bash, zsh and fish, with
+  clean folder and running-command tab titles.
 
-Not yet in the UI: tab bars and panes, a settings editor, search, a command palette and
-context menus. The `cacharrito` terminfo entry ships, but the UI still exports
-`TERM=xterm-256color`. See [docs/PLAN.md](docs/PLAN.md).
+Not yet in the UI: split panes, a settings editor, search, a command palette and context
+menus. The `cacharrito` terminfo entry ships, but the UI still exports `TERM=xterm-256color`.
+The tab bar auto-hides with one tab (`tab-bar = "auto"`); `always` and `never` are also
+available. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Shortcuts
 
@@ -156,10 +162,14 @@ Defaults, remappable in `config.toml`:
 | Toggle fullscreen | `F11` |
 | Larger / smaller / default font | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` |
 | Reload configuration | `Ctrl+Shift+Comma` |
+| New tab | `Ctrl+Shift+T` |
+| Close tab | `Ctrl+Shift+W` |
+| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` |
 | Quit | `Ctrl+Shift+Q` |
 
-There are no default shortcuts for tabs. Unbound keys go to the shell, and on KDE/Wayland
-the compositor may grab a combination first. See [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
+Tabs can also be clicked, closed with the tab's × button or a middle click, and created with
+the `+` button. Unbound keys go to the shell, and on KDE/Wayland the compositor may grab a
+combination first. See [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
 ## Documentation
 

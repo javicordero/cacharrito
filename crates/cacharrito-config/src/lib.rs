@@ -16,6 +16,7 @@ pub mod loader;
 pub mod merge;
 pub mod paths;
 pub mod schema;
+pub mod state;
 #[cfg(test)]
 mod test_support;
 pub mod theme;
@@ -148,9 +149,10 @@ pub(crate) fn resolve_theme_path(path: &Path, base: &Path) -> PathBuf {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum WorkingDirectory {
-    #[default]
     Inherit,
     Home,
+    #[default]
+    Last,
 }
 
 /// When closing a window asks for confirmation.
@@ -440,9 +442,37 @@ mod tests {
     fn default_config_is_usable() {
         let config = CacharritoConfig::default();
         assert_eq!(config.general.scrollback_lines, 10_000);
+        assert_eq!(config.general.working_directory, WorkingDirectory::Last);
         assert_eq!(config.ui.language, Language::Auto);
         assert!(config.general.live_reload);
         assert!(!config.keybindings.is_empty());
+    }
+
+    #[test]
+    fn working_directory_accepts_last_and_explicit_overrides() {
+        let parsed = schema::parse(
+            Path::new("test.toml"),
+            "schema-version = 1\n[general]\nworking-directory = \"last\"\n",
+        )
+        .expect("valid layer");
+        assert!(parsed.diagnostics.is_empty());
+        let mut config = CacharritoConfig::default();
+        parsed.config.apply(&mut config);
+        assert_eq!(config.general.working_directory, WorkingDirectory::Last);
+        for (source, expected) in [
+            ("inherit", WorkingDirectory::Inherit),
+            ("home", WorkingDirectory::Home),
+        ] {
+            let parsed = schema::parse(
+                Path::new("test.toml"),
+                &format!("schema-version = 1\n[general]\nworking-directory = \"{source}\"\n"),
+            )
+            .expect("valid layer");
+            assert!(parsed.diagnostics.is_empty());
+            let mut config = CacharritoConfig::default();
+            parsed.config.apply(&mut config);
+            assert_eq!(config.general.working_directory, expected);
+        }
     }
 
     #[test]

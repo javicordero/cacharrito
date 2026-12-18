@@ -24,7 +24,7 @@ pub mod encoder;
 pub mod layout;
 
 use std::collections::{BTreeMap, VecDeque};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Condvar, Mutex};
@@ -405,7 +405,21 @@ impl TerminalSession {
 
         self.compact(true);
         self.reap_exit();
+        self.refresh_foreground_cwd();
         (damage, parsed)
+    }
+
+    /// Refresh the pane's working directory from the PTY foreground process group when
+    /// the platform can report it (Linux `/proc/<pgid>/cwd`). OSC 7 and the initial spawn
+    /// directory remain the fallback when the query is unavailable.
+    fn refresh_foreground_cwd(&mut self) {
+        let Some(cwd) = self.pty.as_ref().and_then(|pty| pty.foreground_cwd()) else {
+            return;
+        };
+        if !cwd.is_dir() || self.cwd.as_ref() == Some(&cwd) {
+            return;
+        }
+        self.cwd = Some(cwd);
     }
 
     /// Drain the engine event queue into the PTY and the UI queue.
@@ -517,6 +531,20 @@ pub struct Pane {
 /// must call it when there is work, so the event loop never polls blindly.
 pub trait PaneSpawner: Send {
     fn spawn(&mut self, size: TermSize, wake: WakeHandle) -> Result<TerminalSession, PtyError>;
+
+    /// Spawn in an explicit working directory when the spawner supports it.
+    ///
+    /// The default preserves existing test spawners and ignores the directory; production
+    /// uses [`ShellSpawner`], which passes it to the child and remembers it as the initial cwd.
+    fn spawn_in(
+        &mut self,
+        size: TermSize,
+        wake: WakeHandle,
+        cwd: Option<&Path>,
+    ) -> Result<TerminalSession, PtyError> {
+        let _ = cwd;
+        self.spawn(size, wake)
+    }
 }
 
 /// Spawns the configured (or platform default) shell on a real PTY.
@@ -532,7 +560,20 @@ impl ShellSpawner {
 
 impl PaneSpawner for ShellSpawner {
     fn spawn(&mut self, size: TermSize, wake: WakeHandle) -> Result<TerminalSession, PtyError> {
-        let shell = pty::shell::from_config(&self.config);
+        self.spawn_in(size, wake, None)
+    }
+
+    fn spawn_in(
+        &mut self,
+        size: TermSize,
+        wake: WakeHandle,
+        cwd: Option<&Path>,
+    ) -> Result<TerminalSession, PtyError> {
+        let mut shell = pty::shell::from_config(&self.config);
+        if let Some(cwd) = cwd {
+            shell = shell.cwd(cwd);
+        }
+        let initial_cwd = shell.cwd.clone();
         let pty = pty::spawn(PtyOptions {
             size: size.into(),
             shell,
@@ -540,6 +581,7 @@ impl PaneSpawner for ShellSpawner {
             wake: Some(pty::WakeNotify::new(move || wake.wake())),
         })?;
         let mut terminal = TerminalSession::new(Box::new(pty));
+        terminal.set_cwd(initial_cwd);
         terminal.attach_emulator(Box::new(crate::vt::VtEmulator::from_config(
             size,
             &self.config,
@@ -779,7 +821,8 @@ impl SessionManager {
         id
     }
 
-    fn tab_of(&self, pane: PaneId) -> Option<TabId> {
+    /// Tab containing `pane`, if any.
+    pub fn tab_of(&self, pane: PaneId) -> Option<TabId> {
         self.tree
             .tabs
             .iter()
@@ -787,10 +830,22 @@ impl SessionManager {
             .map(|tab| tab.id)
     }
 
-    /// Open a tab with one pane and focus it.
+    /// Open a tab with one pane in the manager's default directory and focus it.
     pub fn open_tab(&mut self, size: TermSize) -> Result<TabId, SessionError> {
+        self.open_tab_in(size, None)
+    }
+
+    /// Open a tab with one pane in `cwd` (or the process default when `None`) and focus it.
+    pub fn open_tab_in(
+        &mut self,
+        size: TermSize,
+        cwd: Option<&Path>,
+    ) -> Result<TabId, SessionError> {
         let size = size.normalised();
-        let terminal = self.spawner.spawn(size, self.wake.handle())?;
+        let mut terminal = self.spawner.spawn_in(size, self.wake.handle(), cwd)?;
+        if terminal.cwd().is_none() {
+            terminal.set_cwd(cwd.map(Path::to_path_buf));
+        }
         let pane_id = self.next_pane_id();
         self.panes.insert(
             pane_id,
@@ -1024,6 +1079,19 @@ impl SessionManager {
     /// Leaves a wake pending when there is still work (leftover bytes or queued
     /// resizes) so the loop can call again without guessing.
     pub fn poll(&mut self, budget: ParseBudget) -> FrameDamage {
+        self.poll_for(budget, None)
+    }
+
+    /// Poll every pane, but return only the focused pane's damage.
+    ///
+    /// Background tabs keep draining their PTYs (backpressure and events stay live), yet
+    /// their output never touches the focused view buffer; switching tabs repaints from the
+    /// focused emulator with `FrameDamage::whole()`.
+    pub fn poll_focused(&mut self, budget: ParseBudget, focused: PaneId) -> FrameDamage {
+        self.poll_for(budget, Some(focused))
+    }
+
+    fn poll_for(&mut self, budget: ParseBudget, only: Option<PaneId>) -> FrameDamage {
         self.wake.take();
         let started = Instant::now();
         let mut damage = FrameDamage::default();
@@ -1059,7 +1127,9 @@ impl SessionManager {
                 let (pane_damage, consumed) = pane.terminal.poll(pane_budget);
                 let pane_events = pane.terminal.take_events();
                 remaining = remaining.saturating_sub(consumed);
-                damage.merge(pane_damage);
+                if only.is_none_or(|pane| pane == id) {
+                    damage.merge(pane_damage);
+                }
                 for event in pane_events {
                     self.push_event(id, event);
                 }
@@ -1100,8 +1170,17 @@ impl SessionManager {
     /// [`WakeHandle`]; [`SessionManager::poll`] remains available for callers that
     /// deliberately poll every frame.
     pub fn poll_if_needed(&mut self, budget: ParseBudget) -> Option<FrameDamage> {
+        self.poll_if_needed_for(budget, None)
+    }
+
+    /// Like [`Self::poll_if_needed`], returning only the focused pane's damage when given.
+    pub fn poll_if_needed_for(
+        &mut self,
+        budget: ParseBudget,
+        focused: Option<PaneId>,
+    ) -> Option<FrameDamage> {
         if self.wake.take() {
-            return Some(self.poll(budget));
+            return Some(self.poll_for(budget, focused));
         }
         if self
             .next_deadline()
@@ -1109,7 +1188,7 @@ impl SessionManager {
         {
             return None;
         }
-        Some(self.poll(budget))
+        Some(self.poll_for(budget, focused))
     }
 
     fn has_pending_work(&self) -> bool {
@@ -1405,11 +1484,16 @@ mod tests {
     #[derive(Clone, Default)]
     struct SpawnLog {
         handles: Arc<Mutex<Vec<MockPtyHandle>>>,
+        cwds: Arc<Mutex<Vec<Option<PathBuf>>>>,
     }
 
     impl SpawnLog {
         fn handles(&self) -> Vec<MockPtyHandle> {
             self.handles.lock().unwrap().clone()
+        }
+
+        fn cwds(&self) -> Vec<Option<PathBuf>> {
+            self.cwds.lock().unwrap().clone()
         }
     }
 
@@ -1419,15 +1503,26 @@ mod tests {
     }
 
     impl PaneSpawner for TestSpawner {
-        fn spawn(
+        fn spawn(&mut self, size: TermSize, wake: WakeHandle) -> Result<TerminalSession, PtyError> {
+            self.spawn_in(size, wake, None)
+        }
+
+        fn spawn_in(
             &mut self,
             size: TermSize,
             _wake: WakeHandle,
+            cwd: Option<&Path>,
         ) -> Result<TerminalSession, PtyError> {
             let _ = size;
+            self.log
+                .cwds
+                .lock()
+                .unwrap()
+                .push(cwd.map(Path::to_path_buf));
             let pty = MockPty::new();
             self.log.handles.lock().unwrap().push(pty.handle());
             let mut terminal = TerminalSession::new(Box::new(pty));
+            terminal.set_cwd(cwd.map(Path::to_path_buf));
             terminal.attach_emulator(Box::new(TestEmulator::new(self.consume)));
             Ok(terminal)
         }
@@ -1855,6 +1950,124 @@ mod tests {
             events
                 .iter()
                 .all(|(id, event)| *id == pane && *event == TermEvent::Bell)
+        );
+    }
+
+    #[test]
+    fn tabs_open_focus_cycle_and_close_active_or_inactive() {
+        let (mut manager, _log) = manager(usize::MAX);
+        let size = TermSize::new(80, 24);
+        let first = manager.open_tab(size).unwrap();
+        let p1 = manager.focused_pane().unwrap();
+        let second = manager.open_tab(size).unwrap();
+        let p2 = manager.focused_pane().unwrap();
+        let third = manager.open_tab(size).unwrap();
+        let p3 = manager.focused_pane().unwrap();
+        assert_eq!(manager.layout().tabs.len(), 3);
+        assert_eq!(manager.tab_of(p1), Some(first));
+        assert_eq!(manager.tab_of(p2), Some(second));
+        assert_eq!(manager.tab_of(p3), Some(third));
+
+        assert!(manager.focus_tab(second));
+        assert_eq!(manager.focused_pane(), Some(p2));
+        // Closing the active middle tab moves focus to a surviving tab.
+        assert!(manager.close_tab(second));
+        assert_eq!(manager.tab_count(), 2);
+        assert_eq!(manager.focused_pane(), Some(p3));
+        // Closing an inactive tab leaves the active pane untouched.
+        assert!(manager.close_tab(first));
+        assert_eq!(manager.tab_count(), 1);
+        assert_eq!(manager.focused_pane(), Some(p3));
+        assert!(manager.close_tab(third));
+        assert_eq!(manager.tab_count(), 0);
+        assert_eq!(manager.focused_pane(), None);
+        assert_eq!(manager.pane_count(), 0);
+    }
+
+    #[test]
+    fn open_tab_in_passes_and_records_cwd_per_tab() {
+        let (mut manager, log) = manager(usize::MAX);
+        let size = TermSize::new(80, 24);
+        let temp = std::env::temp_dir();
+        let current = std::env::current_dir().expect("current dir");
+        manager.open_tab_in(size, Some(&temp)).unwrap();
+        let p1 = manager.focused_pane().unwrap();
+        manager.open_tab_in(size, Some(&current)).unwrap();
+        let p2 = manager.focused_pane().unwrap();
+        assert_ne!(p1, p2);
+        assert_eq!(manager.pane(p1).unwrap().terminal.cwd(), Some(&temp));
+        assert_eq!(manager.pane(p2).unwrap().terminal.cwd(), Some(&current));
+        assert_eq!(
+            log.cwds(),
+            vec![Some(temp), Some(current)],
+            "each tab receives its own spawn cwd"
+        );
+    }
+
+    #[test]
+    fn closing_many_tabs_reaps_every_pty() {
+        let (mut manager, log) = manager(usize::MAX);
+        let size = TermSize::new(40, 12);
+        for _ in 0..100 {
+            let tab = manager.open_tab(size).unwrap();
+            assert!(manager.close_tab(tab));
+        }
+        assert_eq!(manager.tab_count(), 0);
+        assert_eq!(manager.pane_count(), 0);
+        assert!(manager.flush_terminations(Duration::from_secs(5)));
+        let handles = log.handles();
+        assert_eq!(handles.len(), 100);
+        assert!(handles.iter().all(MockPtyHandle::terminated));
+    }
+
+    #[test]
+    fn focused_poll_does_not_return_background_tab_damage() {
+        let (mut manager, log) = manager(usize::MAX);
+        let size = TermSize::new(80, 24);
+        manager.open_tab(size).unwrap();
+        let background = manager.focused_pane().unwrap();
+        manager.open_tab(size).unwrap();
+        let focused = manager.focused_pane().unwrap();
+        log.handles()[0].push_output(b"background");
+        let mut bg_emulator = TestEmulator::new(usize::MAX);
+        bg_emulator.damage = FrameDamage::whole();
+        manager
+            .pane_mut(background)
+            .unwrap()
+            .terminal
+            .attach_emulator(Box::new(bg_emulator));
+        assert!(
+            manager.poll_focused(budget(64), focused).is_empty(),
+            "background damage must not reach the active view"
+        );
+
+        log.handles()[1].push_output(b"focused");
+        let mut fg_emulator = TestEmulator::new(usize::MAX);
+        fg_emulator.damage = FrameDamage::whole();
+        manager
+            .pane_mut(focused)
+            .unwrap()
+            .terminal
+            .attach_emulator(Box::new(fg_emulator));
+        assert!(manager.poll_focused(budget(64), focused).full);
+    }
+
+    #[test]
+    fn foreground_cwd_fallback_updates_a_pane_when_valid() {
+        let (pty, handle) = MockPty::with_output(b"");
+        let temp = std::env::temp_dir();
+        handle.set_foreground_cwd(Some(temp.clone()));
+        let mut terminal = TerminalSession::new(Box::new(pty));
+        terminal.attach_emulator(Box::new(TestEmulator::new(usize::MAX)));
+        terminal.poll(budget(64));
+        assert_eq!(terminal.cwd(), Some(&temp));
+
+        handle.set_foreground_cwd(Some(temp.join("definitely-missing-cacharrito")));
+        terminal.poll(budget(64));
+        assert_eq!(
+            terminal.cwd(),
+            Some(&temp),
+            "invalid fallback must be ignored"
         );
     }
 }

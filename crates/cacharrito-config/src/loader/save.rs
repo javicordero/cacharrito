@@ -91,8 +91,30 @@ fn backup_path(path: &Path) -> PathBuf {
 
 /// Write `contents` to `path` through a temporary file in the same directory.
 fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), ConfigError> {
+    atomic_write_with_mode(path, contents, None, None).map_err(ConfigError::Io)
+}
+
+/// Atomic write shared by the configuration and the private session state.
+///
+/// `file_mode`/`dir_mode` are Unix permissions applied to the temporary file (before the
+/// rename) and the parent directory; `None` keeps the configuration's behaviour of preserving
+/// an existing file's permissions. The temporary file lives in the same directory so the
+/// rename is atomic.
+pub(crate) fn atomic_write_with_mode(
+    path: &Path,
+    contents: &[u8],
+    file_mode: Option<u32>,
+    dir_mode: Option<u32>,
+) -> std::io::Result<()> {
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(parent)?;
+    #[cfg(unix)]
+    if let Some(mode) = dir_mode {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(parent, std::fs::Permissions::from_mode(mode))?;
+    }
+    #[cfg(not(unix))]
+    let _ = dir_mode;
     let file_name = path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -101,12 +123,27 @@ fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), ConfigError> {
     let temp = parent.join(format!(".{file_name}.tmp-{}-{unique}", std::process::id()));
 
     let result = (|| -> std::io::Result<()> {
-        let mut file = std::fs::File::create(&temp)?;
-        file.write_all(contents)?;
-        file.sync_all()?;
-        if let Ok(metadata) = std::fs::metadata(path) {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        if let Some(mode) = file_mode {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(mode);
+        }
+        let mut file = options.open(&temp)?;
+        if let Some(mode) = file_mode {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                file.set_permissions(std::fs::Permissions::from_mode(mode))?;
+            }
+            #[cfg(not(unix))]
+            let _ = mode;
+        } else if let Ok(metadata) = std::fs::metadata(path) {
             std::fs::set_permissions(&temp, metadata.permissions())?;
         }
+        file.write_all(contents)?;
+        file.sync_all()?;
         drop(file);
         std::fs::rename(&temp, path)?;
         #[cfg(unix)]
@@ -118,7 +155,7 @@ fn atomic_write(path: &Path, contents: &[u8]) -> Result<(), ConfigError> {
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
-    result.map_err(ConfigError::Io)
+    result
 }
 
 fn section<'a>(document: &'a mut DocumentMut, name: &str) -> Result<&'a mut dyn TableLike, String> {

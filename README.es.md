@@ -125,9 +125,11 @@ cual; ver [packaging/arch/README.md](packaging/arch/README.md).
 ## Primera ejecución
 
 Ejecuta `cargo run -p cacharrito` (o el `cacharrito` instalado) y escribe `pwd` en la terminal. Tu
-shell se ejecuta en un PTY real e imprime el directorio actual. Arrastra sobre la salida para
-seleccionarla, pulsa `Ctrl+Mayús+C` para copiarla y `Ctrl+Mayús+V` para pegarla. La rueda o
-`Mayús+RePág` / `Mayús+AvPág` recorren el historial; al escribir vuelves al prompt.
+shell se ejecuta en un PTY real e imprime el directorio actual. Cacharrito se reabre en el último
+directorio de trabajo en el que se cerró; `--working-directory DIR` lo sustituye en un solo
+arranque. Arrastra sobre la salida para seleccionarla, pulsa `Ctrl+Mayús+C` para copiarla y
+`Ctrl+Mayús+V` para pegarla. La rueda o `Mayús+RePág` / `Mayús+AvPág` recorren el historial; al
+escribir vuelves al prompt.
 
 ## Funciones destacadas
 
@@ -137,15 +139,19 @@ seleccionarla, pulsa `Ctrl+Mayús+C` para copiarla y `Ctrl+Mayús+V` para pegarl
   historial siguen siendo suyos.
 - **Lo básico de una terminal.** Selección arrastrando, copiar y pegar, historial, zoom de
   fuente y pantalla completa.
+- **Pestañas y último directorio.** Abre, cambia y cierra pestañas con su propia shell y estado;
+  las nuevas heredan el directorio activo y el siguiente arranque reabre el último.
 - **Configuración TOML.** Temas, atajos y rutas XDG, con interfaz en inglés y en español.
 - **Temas incluidos.** Cacharrito (oscuro, el predeterminado), Ember Dark y Ember Light.
   `theme = "auto"` elige hoy el tema oscuro; la detección del color del sistema está
   pendiente.
-- **Integración con la shell.** Fragmentos OSC 7/133 opcionales para bash, zsh y fish.
+- **Integración con la shell.** Fragmentos OSC 7/133/0 opcionales para bash, zsh y fish, con
+  títulos limpios de carpeta y de comando en marcha en las pestañas.
 
-Aún no están en la interfaz: barras de pestañas y divisiones, editor de ajustes, buscador,
-paleta de comandos y menús contextuales. La entrada terminfo `cacharrito` se incluye, pero la
-interfaz todavía exporta `TERM=xterm-256color`. Ver [docs/PLAN.md](docs/PLAN.md).
+Aún no están en la interfaz: divisiones, editor de ajustes, buscador, paleta de comandos y
+menús contextuales. La entrada terminfo `cacharrito` se incluye, pero la interfaz todavía
+exporta `TERM=xterm-256color`. La barra de pestañas se oculta con una sola pestaña
+(`tab-bar = "auto"`); también admite `always` y `never`. Ver [docs/PLAN.md](docs/PLAN.md).
 
 ## Atajos
 
@@ -160,11 +166,14 @@ Valores por defecto, reasignables en `config.toml`:
 | Pantalla completa | `F11` |
 | Fuente mayor / menor / predeterminada | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` |
 | Recargar la configuración | `Ctrl+Mayús+Coma` |
+| Nueva pestaña | `Ctrl+Mayús+T` |
+| Cerrar pestaña | `Ctrl+Mayús+W` |
+| Pestaña siguiente / anterior | `Ctrl+Tab` / `Ctrl+Mayús+Tab`, `Ctrl+AvPág` / `Ctrl+RePág` |
 | Salir | `Ctrl+Mayús+Q` |
 
-No hay atajos por defecto para pestañas. Las teclas sin asignar van a la shell, y en
-KDE/Wayland el compositor puede capturar antes una combinación. Ver
-[docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
+Las pestañas también se pueden pulsar, cerrar con su botón × o con el botón central, y crear
+con el botón `+`. Las teclas sin asignar van a la shell, y en KDE/Wayland el compositor puede
+capturar antes una combinación. Ver [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
 ## Documentación
 

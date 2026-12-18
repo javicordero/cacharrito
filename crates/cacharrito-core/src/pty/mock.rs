@@ -1,6 +1,7 @@
 //! Deterministic in-memory PTY for CI and unit tests.
 
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ struct MockState {
     output: VecDeque<u8>,
     exit: Option<ExitStatus>,
     terminated: bool,
+    foreground_cwd: Option<PathBuf>,
 }
 
 /// Shared view of a [`MockPty`], usable after the PTY was moved into a session manager.
@@ -52,6 +54,11 @@ impl MockPtyHandle {
     /// True once [`PtySession::terminate`] was called.
     pub fn terminated(&self) -> bool {
         self.state().terminated
+    }
+
+    /// Script what [`PtySession::foreground_cwd`] reports (the Linux `/proc` fallback).
+    pub fn set_foreground_cwd(&self, cwd: Option<PathBuf>) {
+        self.state().foreground_cwd = cwd;
     }
 }
 
@@ -111,5 +118,9 @@ impl PtySession for MockPty {
 
     fn terminate(&mut self, _grace: Duration) {
         self.handle.state().terminated = true;
+    }
+
+    fn foreground_cwd(&self) -> Option<PathBuf> {
+        self.handle.state().foreground_cwd.clone()
     }
 }

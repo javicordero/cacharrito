@@ -12,6 +12,12 @@ text. Completion and suggestions are shell responsibilities. The older M7,
 M9, M10, advanced search and multi-pane acceptance items below are deferred
 design notes, not release gates. Existing explicit tab bindings remain compatible.
 
+**Update 2026-12-18:** tabs (open/switch/close with per-tab PTY/session state, a 32 px Rune
+tab bar, default shortcuts, EN/ES strings), last-cwd persistence and restoration
+(`$XDG_STATE_HOME/cacharrito/state.toml`) and the `--working-directory` CLI flag are
+implemented. Splits/panes, tab drag/reorder/rename, confirmation dialogs, context menus and
+multi-tab/process restoration remain deferred.
+
 ## 1. Rules for every worker
 
 1. **One owner per path.** A worker edits only its milestone's paths; touching another milestone's
@@ -113,16 +119,23 @@ appears in core or config signatures.
 - **Pending on Arch:** fcitx5/ibus, real primary selection, clipboard ownership lifetime.
 
 ### M7 · Tabs and panes
-- **Goal:** `rune-kit` tab strip and split pane wired to the core layout tree.
-- **Exclusive ownership:** `crates/cacharrito/src/ui/tabs/**`, `crates/cacharrito/src/ui/panes/**`.
+- **Goal:** tab bar and split pane wired to the core layout tree.
+- **Exclusive ownership:** `crates/cacharrito/src/ui/tabs.rs` (or `ui/tabs/**`) and `crates/cacharrito/src/ui/panes/**`.
 - **Depends on:** M4, M5.
-- **Acceptance:** create/close/switch/reorder/rename tabs; split horizontal/vertical; close collapses to sibling; directional focus; ratio resize; core tree equals rendered tree; scripted headless tests; no PTY/pane leak after 100 cycles.
+- **Implemented so far:** a 32 px tab bar built with Rune primitives (no `rune-kit` dependency),
+  open/switch/close/cycle with default shortcuts, middle-click and hover close button, per-tab
+  cwd inheritance and state, isolated background damage, shell-exit tab closing, light/dark
+  scenes and Runtime+MockPty tests; last-cwd state and `--working-directory` CLI.
+- **Acceptance (remaining):** drag/reorder/rename tabs; split horizontal/vertical; close collapses to sibling; directional focus; ratio resize; multi-tab restore.
 - **Pending on Arch:** KWin activation, tab drag, SSD/CSD interplay.
 
 ### M8 · Config, themes, i18n
 - **Goal:** layered TOML, XDG paths, validation, Alacritty themes, keybindings, `Messages` facade, EN/ES catalogs, hot reload.
 - **Exclusive ownership:** `crates/cacharrito-config/**`, `crates/cacharrito/src/i18n/**`, `locales/**`, `assets/themes/**`.
 - **Depends on:** M0.
+- **Implemented additions:** `working-directory = "last"` default (`inherit`/`home`/`last`),
+  `state.rs` for `$XDG_STATE_HOME/cacharrito/state.toml` and tab-bar/i18n strings. The remaining
+  acceptance items (diagnostics banner, CLI config flags) stay open.
 - **Acceptance:** `--check-config` returns 0/2/1 and reports all diagnostics; precedence and merge tests; an Alacritty theme loads unchanged; theme round-trip through `toml_edit`; en/es key parity test; hot reload applies live within 1 s and keeps last-known-good on error; JSON Schema generated.
 - **Pending on Arch:** portal color-scheme/accent changes, KDE font and theme integration.
 

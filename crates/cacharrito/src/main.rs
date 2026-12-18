@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+mod cli;
 // The catalog ships more chrome strings than this round renders yet.
 #[allow(dead_code)]
 mod i18n;
@@ -16,6 +17,13 @@ use rune::AppSpec;
 fn main() {
     if rune_updater::entry("cacharrito", env!("CARGO_PKG_VERSION")) {
         return;
+    }
+    match cli::parse(rune::extra_args()) {
+        Ok(parsed) => cli::install(parsed),
+        Err(error) => {
+            eprintln!("cacharrito: {error}");
+            std::process::exit(2);
+        }
     }
     // Begin discovering the system fonts on Rune's background font worker while the window
     // and GPU are created. A live window loads the system monospace family asynchronously and
