@@ -67,7 +67,7 @@ for size in "${ICON_SIZES[@]}"; do
   rm -f "$icondir/${size}x${size}/apps/$APP_ID.png"
 done
 rm -f "$terminfo_dir/c/cacharrito"
-rm -f "$shelldir/bash.sh" "$shelldir/zsh.sh" "$shelldir/fish.fish" "$shelldir/README.md"
+rm -f "$shelldir/bash.sh" "$shelldir/zsh.sh" "$shelldir/fish.fish" "$shelldir/pwsh.ps1" "$shelldir/README.md"
 
 # Remove only directories that this uninstall left empty.
 rmdir "$shelldir" 2>/dev/null || true

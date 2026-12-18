@@ -40,14 +40,97 @@ repository (M11), but the package is unpublished and unvalidated on Arch.
   the clipboard is left alone. Ctrl+Shift+V pastes. Ctrl+C goes to the shell.
 - Scroll with the wheel or Shift+PageUp / Shift+PageDown. Typing or pasting
   returns to the live prompt. Ctrl+Plus, Ctrl+Minus and Ctrl+0 adjust the font.
+- `Ctrl+Shift+F` searches the scrollback (literal text): type to find, Enter
+  jumps to the next match, Shift+Enter to the previous one, and Esc closes
+  the search and returns to the live prompt. Keys typed while the search
+  bar is open never reach the shell.
+- `Ctrl+click` opens a link under the cursor and nothing else: OSC 8
+  hyperlinks (shown underlined) and plain-text `http://`/`https://` URLs
+  open with the system handler, `file://` URLs and local paths (absolute,
+  `~/...`, or relative to the pane's directory) with the default
+  application. Other schemes (`javascript:`, `data:`, ...) are never
+  opened. A plain click still selects text, and Ctrl+click never sends
+  anything to the shell.
+- Splits: `Ctrl+Shift+Enter` splits the focused pane in half to the right,
+  with its own shell starting in the same directory. Click a pane to focus
+  it, or use `F6` / `Shift+F6` to cycle focus; typing always goes to the
+  focused pane. Drag the divider between panes to resize them (the new
+  size applies when you release). `Ctrl+Shift+Backspace` closes the
+  focused pane; when a shell exits, only its pane closes and its space
+  goes to the sibling, so the tab and window stay open. The tab label
+  follows the focused pane. `split-down` exists as a bindable action
+  (no default chord).
+- Settings: click the gear button at the right end of the tab bar (or press
+  `Ctrl+Comma`) to open the in-window settings panel, in the style of Capturador:
+  a sidebar (Appearance, Terminal, Notifications, Updates, Configuration file) and
+  rows with the value on the right. `Tab` moves between the sidebar and the rows,
+  arrows change values, `Esc` closes back to the terminal. Every change is
+  validated first and saved to `config.toml` preserving comments (one backup); an
+  invalid value shows the diagnostics in the panel and writes nothing. Theme,
+  language, font size and the notification switches apply at once; the default
+  shell applies to new tabs and panes (open panes keep theirs); decorations and
+  startup mode still need a restart. A file with a newer `schema-version` opens
+  read-only: the panel explains and refuses to save. The Updates section drives
+  the shared `rune-updater` only on managed installs; source builds explain the
+  `git pull` path instead of showing a dead control. On a managed install with
+  a staged update, a compact localized pill with a down-arrow and "Update"
+  sits next to the settings gear in the tab bar (no dismiss button; the
+  version only appears in the pill's help text): clicking it installs the
+  signed update and restarts once every pane is back at a prompt; while a
+  command is still running it stays as "Pending", installs on quit if the
+  app is closed first, and
+  restarts as soon as all panes go idle.
+- Finished-command marks: with `notifications.enabled` (default off), a tab whose
+  command ran at least `notifications.after-seconds` (default 10 s, timed with the
+  OSC 133 `C`/`D` marks from the shell snippets) and finished while hidden shows
+  an accent dot; entering the tab clears it. `notifications.system` is reserved
+  and currently has no effect: system notifications come in a later phase.
+- Tabs can be renamed by hand: double-click a tab in the tab bar, type
+  the new name, and press Enter (Esc cancels). A manual name overrides
+  the shell-provided title and the directory name, in the tab itself and
+  in the window title, and it survives pane switches inside a split and
+  config hot-reloads. Confirming an empty name clears it and returns to
+  the automatic title. Manual names live only in memory: they are lost
+  when the app restarts.
 - Tabs: `Ctrl+Shift+T` opens a tab, `Ctrl+Shift+W` closes the active tab, `Ctrl+Tab` /
   `Ctrl+Shift+Tab` and `Ctrl+PageDown` / `Ctrl+PageUp` cycle tabs. Click a tab to switch;
   click its × button (shown on the active or hovered tab) or middle-click it to close; click
-  `+` to open one. Closing the last tab quits; a shell exiting closes its tab. Splits are not
-  available yet.
+  `+` to open one. Closing the last tab quits; a shell exiting closes its pane (and its tab
+  when it was the last pane).
 - Cacharrito uses your existing shell. In Bash, press Tab to complete commands and paths
   and Up to recall previous commands. Inline suggestions depend on the shell. Keyboard focus
   stays on the terminal after clicking the tab bar.
+- Suggestions are shell-side only (no terminal-side ghost): with Bash, ble.sh is the
+  opt-in line editor if you already installed it yourself; with pwsh, the optional
+  pwsh.ps1 snippet enables PSReadLine Predictive IntelliSense (HistoryAndPlugin,
+  inline view) only when TERM_PROGRAM=cacharrito. Keys to accept (Right/Ctrl+f,
+  Alt+Right for a word in ble.sh) are forwarded as modified xterm sequences. Both are
+  **pending validation on the real Arch machine (E3a/E3b)**; see
+  [assets/shell-integration/README.md](../assets/shell-integration/README.md).
+
+## Windows
+
+Windows 11 is a supported development host and a secondary, usable target (the primary
+target remains Arch + KDE + Wayland). There is no installer yet: build from source with
+`cargo run -p cacharrito` in PowerShell, or copy `target\release\cacharrito.exe` anywhere
+and run it directly (unsigned, so SmartScreen may warn). See
+[BUILD.md](BUILD.md#running-on-windows-from-source) for prerequisites and the manual
+Windows smoke checklist.
+
+- The default shell is `pwsh` when installed, otherwise Windows PowerShell, otherwise
+  `%COMSPEC%` (`cmd`). Set `[general] shell` to override it, e.g.
+  `shell = 'C:\Program Files\PowerShell\7\pwsh.exe -NoLogo'`.
+- User config lives in `%APPDATA%\cacharrito\config.toml`; last-directory state in
+  `%LOCALAPPDATA%\cacharrito\state.toml`. Nothing is created on first run.
+- Copy/paste are Ctrl+Shift+C / Ctrl+Shift+V, as everywhere. Right-click does not paste,
+  and Alt+Space belongs to the Windows system menu. Ctrl+C still goes to the shell.
+- If JetBrains Mono is not installed, the grid falls back to Cascadia Mono, then Consolas.
+- `language = "auto"` cannot see the Windows UI language and starts in English; set
+  `language = "es"` for Spanish.
+- Directory tracking for new tabs and last-directory restore needs OSC 7 from the shell.
+  Load the optional pwsh snippet (see
+  [assets/shell-integration/README.md](../assets/shell-integration/README.md)); without
+  it, new tabs inherit the spawn directory only.
 
 ## Configuration and language
 
@@ -84,7 +167,8 @@ launch the app from a terminal with `cargo run -p cacharrito`.
 - [x] First runnable build (M5): window, terminal surface and PTY.
 - [x] Drag selection, copy/paste, scrollback and basic shortcuts.
 - [x] Tabs (open/switch/close, visual bar, shortcuts, per-tab sessions), last-cwd restore and
-  `--working-directory`; split panes remain deferred.
+  `--working-directory`; split panes side by side in a tab.
 - [ ] Validate real usage on Arch + KDE Plasma + Wayland.
 - [ ] Write install and usage notes from the real machine.
-- [ ] Screenshots and a demo.
+- [x] Screenshots (`docs/assets/app-*.png`, headless scenes).
+- [ ] A demo video is still pending.

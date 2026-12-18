@@ -13,10 +13,12 @@ Rune owns window, GPU, text and platform. Output is untrusted (OSC 52 reads deni
 auto-open, payloads capped). The default dark palette follows the project website.
 
 **v1 scope:** VT core, PTY, scrollback, selection, clipboard, keyboard and paste, tabs (tab bar,
-open/switch/close, per-tab sessions), last-cwd restore, TOML configuration, themes and hot
-reload. The shell handles completion, suggestions and command history. See the scope update
-in [PLAN.md](PLAN.md).
-**Not v1:** splits/panes, tab drag/reorder/rename, settings editor, command palette, search UI,
+open/switch/close, per-tab sessions), split panes, scrollback search, clickable links,
+manual tab rename, last-cwd restore, TOML configuration, themes and hot reload. Search,
+splits, links and rename landed on 2026-12-18 and are pending validation on the real
+Arch/KDE machine. The shell handles completion, suggestions and command history. See the
+scope update in [PLAN.md](PLAN.md).
+**Not v1:** tab drag/reorder, settings editor, command palette,
 context menus, session daemon/attach-detach, command blocks, bidi/RTL, sixel/Kitty graphics,
 plugins, multi-window, Windows as a product target, process resurrection.
 
@@ -53,7 +55,7 @@ cacharrito/
 │  ├─ cacharrito-config/      # lib, no Rune
 │  │  └─ src/{lib,schema,merge,validate,theme,keybind,watch,paths,state}
 │  └─ cacharrito/             # bin + Rune UI
-│     └─ src/{main,cli,ui/{app,appearance,keys,screen,tabs,terminal,scenes,wake},i18n}/  # panes, settings, menu and links are pending
+│     └─ src/{main,cli,ui/{app,appearance,keys,screen,tabs,terminal,scenes,wake},i18n}/  # settings and menu are pending
 ├─ locales/{en,es}/       # catalogs, embedded in the binary
 ├─ assets/{icons,desktop,terminfo,shell-integration,themes}/
 ├─ packaging/arch/ · scripts/ · tests/ · benches/
@@ -137,16 +139,16 @@ SessionManager
 One PTY per terminal pane; IDs are generation-tagged `u64` newtypes in maps, never process-global
 singletons. Closing a pane terminates its PTY, removes the leaf and gives the space to the
 sibling; closing a tab drops all panes; closing the last tab closes the window. A shell exiting
-closes its tab immediately. Focus is per tab; directional focus walks the tree; split resize
+closes its pane (its tab when it was the last pane). Focus is per tab; directional focus walks the tree; split resize
 changes `ratio`. New tabs spawn in the active pane's cwd (validated `is_dir`); the focused pane's
 cwd is tracked from OSC 7 and, on Linux, `/proc/<pgid>/cwd` via `tcgetpgrp`, with the initial
 spawn directory as fallback. `$XDG_STATE_HOME/cacharrito/state.toml` stores `last-cwd`
 (`schema-version = 1`, 0700/0600, atomic write); startup precedence is CLI > explicit config >
 last saved > fallback, and corrupt/future/missing state is ignored. No daemon and no
 attach/detach in v1; v1.1 persists layout + cwd only, never running processes.
-`SessionManager::poll` drains all panes, applies at most one resize per frame and returns one
-merged `FrameDamage`; the UI uses `poll_if_needed_for` so background tab damage never reaches
-the focused view buffer.
+`SessionManager::poll_panes` drains all panes, applies at most one resize per frame and returns
+one `FrameDamage` per pane under its id; the UI absorbs each visible pane's damage into its
+own render target (`poll`/`poll_focused` merge on top for single-pane callers).
 
 ## 7. Damage and rendering
 
@@ -257,7 +259,7 @@ Resolved contradictions between ADRs 01-03 and research 00-16; each row is a dec
 | D9 | Scrollback 10k default, 100k hard max, 64 MiB byte budget; config range 100-100,000 | Config range up to 1,000,000 (02) | Memory must be bounded by lines and bytes; the effective limit is the minimum of the three |
 | D10 | Cacharrito's `Messages` facade over embedded EN/ES catalogs; `rune-i18n` evaluated but not used | Fluent now (12) | One engine only; the catalogs and locale negotiation stay in Cacharrito |
 | D11 | Ship `cacharrito` terminfo; `TERM=cacharrito` when installed, else `xterm-256color` + warning | xterm only (01), cacharrito entry (02) | Correct caps when possible, safe fallback always |
-| D12 | Search is exposed by core as `SearchQuery` (a Cacharrito newtype over the engine's regex search) over scrollback; the cancellable UI worker and ~10k match cap are pending | Rune selection-only search | The grid lives in core; the worker keeps the UI responsive |
+| D12 | Search is exposed by core as `SearchQuery` (a Cacharrito newtype over the engine's regex search) over scrollback; the UI search (literal text, matches capped at 10,000 and cached, rebuilt lazily) is implemented; a cancellable UI worker is still pending and only justified if measurement shows jank | Rune selection-only search | The grid lives in core; the worker keeps the UI responsive |
 | D13 | No session daemon in v1; layout + cwd restore in v1.1 | Daemonized PTY host from the start (06) | Attach/detach/resurrection is a different product; replacing Kitty does not require it |
 | D14 | Clipboard and primary only through Rune `Tx`; OSC 52 copy-only, reads denied, focus-gated | `arboard` (08) | No second Wayland/X11 connection and no blocking OS clipboard call on the UI thread |
 | D15 | Identity `io.github.javicordero.Cacharrito` for app_id, desktop basename and `Icon=` | `org.example.Cacharrito` placeholder (14) | One stable id everywhere; the final reverse-DNS is confirmed by Javier before the first public release |

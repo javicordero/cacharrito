@@ -9,7 +9,7 @@ Rune Desktop shared guidelines; it is not redesigned, recoloured or retouched pi
 - Byte-for-byte copy of `projects/cacharrito/identity/icon.png` in `mypc`
   (the same image published by the web in `public/projects/terminal.png`).
 - SHA-256:
-  `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`.
+  `c54a7f9126f79423044994df68107593973202de84c794cb72bc87d30541eac9`.
 - App profile and icon registry: `projects/cacharrito/identity/palette.md` and
   `projects/cacharrito/identity/README.md` in the shared guidelines.
 
@@ -32,7 +32,7 @@ Requires `python3` (standard library only; no Pillow or SVG rasterizer). The scr
 4. Writes the scalable SVG as the same pixel grid represented by crisp `<rect>` runs on a
    centred 36 x 36 canvas (no smoothing, no redrawing).
 5. Writes the symbolic SVG from the same grid using only the foreground pixels of the
-   official glyph (lights `#D4D4D8` and cursor `#94D294`) as `currentColor` over a
+   official glyph (lights `#D4D4D8` and cursor `#2F9E63`) as `currentColor` over a
    transparent background, for KDE symbolic contexts.
 6. Is idempotent: it only rewrites a file when its bytes change.
 

@@ -30,13 +30,13 @@ from pathlib import Path
 icons = Path(sys.argv[1])
 app_id = sys.argv[2]
 SOURCE = icons / f"{app_id}-36x32.png"
-SOURCE_SHA256 = "fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc"
+SOURCE_SHA256 = "c54a7f9126f79423044994df68107593973202de84c794cb72bc87d30541eac9"
 SOURCE_SIZE = (36, 32)
 SIZES = (16, 22, 24, 32, 48, 64, 128, 256, 512)
 SVG_SIZE = 36
 # Light lines, prompt and cursor of the official glyph become currentColor in the
 # symbolic variant; the dark body/screen and transparent background are omitted.
-SYMBOLIC_COLORS = {(0xD4, 0xD4, 0xD8), (0x94, 0xD2, 0x94)}
+SYMBOLIC_COLORS = {(0xD4, 0xD4, 0xD8), (0x2F, 0x9E, 0x63)}
 
 
 def read_png(data: bytes) -> tuple[int, int, list[bytes]]:

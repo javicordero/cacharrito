@@ -2,9 +2,10 @@
 
 **Status:** the schema is **implemented in `cacharrito-config`** (M8): parsing, merging,
 validation, themes, keybindings, XDG paths, saving, session state and a hot-reload watcher
-exist and are tested. `cacharrito --working-directory DIR` is implemented. The Settings UI
-(M9) and the remaining CLI flags (`--check-config`, `--init-config`, `--show-config`) are
-still pending. Items that remain design are marked *planned*. The document reflects ADR 02
+exist and are tested. `cacharrito --working-directory DIR` is implemented. The in-window
+settings panel (M9 MVP: gear button or `Ctrl+Comma`) edits the same file through the
+validated, comment-preserving `save` path. The remaining CLI flags (`--check-config`,
+`--init-config`, `--show-config`) are still pending. Items that remain design are marked *planned*. The document reflects ADR 02
 and `docs/research/12-ux-config-design.md`, with limits reconciled in
 `docs/ARCHITECTURE.md`.
 
@@ -27,6 +28,35 @@ $XDG_CACHE_HOME/cacharrito/                    # font/shader caches
 
 Precedence, lowest to highest: **built-in defaults → system config → `[general] include` files
 in order → user config → CLI flags**.
+
+### Windows paths
+
+On Windows, without explicit XDG variables:
+
+```text
+%APPDATA%\cacharrito\config.toml      # user config (roaming)
+%APPDATA%\cacharrito\themes\*.toml    # user themes
+%LOCALAPPDATA%\cacharrito\state.toml  # last working directory
+%LOCALAPPDATA%\cacharrito\            # cache
+```
+
+An explicit `XDG_CONFIG_HOME`, `XDG_STATE_HOME` or `XDG_CACHE_HOME` still wins when set
+(useful for a portable setup). There is no `/etc/xdg` equivalent by default: system
+config and data/theme dirs are read on Windows only when `XDG_CONFIG_DIRS` or
+`XDG_DATA_DIRS` are set explicitly (split on the Windows path-list separator). With no
+`%APPDATA%`, config falls back to `%USERPROFILE%\.config\cacharrito`. The 0700/0600
+permissions on `state.toml` are Unix-only; on Windows the file relies on the user
+profile ACLs.
+
+Shell resolution on Windows when `[general] shell` is unset: `pwsh` on `PATH` (else
+`%ProgramFiles%\PowerShell\7\pwsh.exe`), then Windows PowerShell, then `%COMSPEC%`
+(`cmd`). Config values use Windows command-line quoting, so a program path with spaces
+survives when the whole value is quoted; prefer TOML literal strings for backslashes:
+
+```toml
+# Any of these spellings work:
+shell = "pwsh -NoLogo"
+shell = 'C:\Program Files\PowerShell\7\pwsh.exe -NoLogo'
 
 Merge semantics: tables merge recursively; scalars and arrays are replaced by the later file;
 keybindings merge by chord.
@@ -82,11 +112,19 @@ theme-dark = "cacharrito-dark"
 theme-light = "cacharrito-ember-light"
 accent = "auto"              # auto | "#e86a33"
 
+[notifications]
+enabled = false               # mark tabs whose long commands finished unseen
+after-seconds = 10            # minimum command duration (1-3600)
+system = false                # reserved: system notifications are not implemented yet
+
 [keybindings]
 "ctrl+shift+c" = "copy"
 "ctrl+shift+v" = "paste"
 "ctrl+shift+t" = "new-tab"
 "ctrl+shift+w" = "close-tab"
+"ctrl+shift+f" = "search"
+"ctrl+shift+enter" = "split-right"
+"ctrl+shift+backspace" = "close-pane"
 "ctrl+tab" = "next-tab"
 "ctrl+shift+tab" = "previous-tab"
 "ctrl+pagedown" = "next-tab"
@@ -163,6 +201,7 @@ collected, not just the first.
 | `window.padding` | 0-64 |
 | `general.scrollback` | 100-100000 (effective limit: min of lines, hard max and 64 MiB budget) |
 | Key chords | no conflicts; every action id known |
+| `notifications.after-seconds` | 1-3600 |
 | Theme | the named theme exists and is valid |
 | Syntax | `file:line:column` with source snippet and caret |
 | Unknown keys | warning, ignored |
@@ -178,7 +217,9 @@ publishing it for editor completion (Taplo/VS Code) is still pending.
 2. Debounce 250 ms; parse and validate on the watcher thread.
 3. On error: keep the last-known-good config and expose a diagnostics banner (`file:line`).
 4. Live: colors, theme, font, opacity, padding, keybindings, language, tab-bar.
-   Restart-required: shell, decorations mode, renderer backend.
+   Restart-required: decorations mode, renderer backend. The default shell applies to
+   new tabs and panes as soon as it changes (the settings panel and hot reload both
+   retarget future spawns); panes already open keep their shell.
 
 The Rune UI applies settled reloads (theme, appearance, keybindings, language and tab-bar);
 drawing the diagnostics banner is pending. Session state in `state.toml` is excluded from
@@ -195,6 +236,8 @@ output, commands, paths, action ids and key names are not.
 
 - [x] Implement `cacharrito-config` (M8).
 - [ ] Draw the reload diagnostics banner in the Rune UI (valid reloads are applied).
+- [x] In-window settings panel (M9 MVP) over the validated `save` path (pending real-machine validation).
+- [ ] System notifications (`notifications.system` is recognised and saved, but inert; the in-app finished-tab mark works).
 - [ ] Add the CLI flags (`--check-config`, `--default-config`, `--init-config`, `--show-config`).
 - [ ] Publish the generated JSON Schema.
 - [ ] Validate theme compatibility with more real Alacritty theme files.

@@ -12,11 +12,11 @@
 <p align="center">Terminal para Arch Linux + KDE Plasma · Pre-alfa · Proyecto #002 de <em>My PC, My Software</em></p>
 
 <p align="center">
-  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=94D294"></a>
-  <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=94D294"></a>
-  <a href="docs/PLAN.md"><img alt="Pre-alfa" src="https://img.shields.io/badge/Pre--alpha-2E6B2E?style=flat-square&amp;labelColor=202025"></a>
-  <a href="docs/ARCHITECTURE.md"><img alt="Licencia: TBD" src="https://img.shields.io/badge/License-TBD-2E6B2E?style=flat-square&amp;labelColor=202025"></a><br>
-  <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=94D294"></a>
+  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
+  <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-23764A?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=8FE0A5"></a>
+  <a href="docs/PLAN.md"><img alt="Pre-alfa" src="https://img.shields.io/badge/Pre--alpha-23764A?style=flat-square&amp;labelColor=202025"></a>
+  <a href="docs/ARCHITECTURE.md"><img alt="Licencia: TBD" src="https://img.shields.io/badge/License-TBD-23764A?style=flat-square&amp;labelColor=202025"></a><br>
+  <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-23764A?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=8FE0A5"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
@@ -145,11 +145,10 @@ escribir vuelves al prompt.
 - **Temas incluidos.** Cacharrito (oscuro, el predeterminado), Ember Dark y Ember Light.
   `theme = "auto"` elige hoy el tema oscuro; la detección del color del sistema está
   pendiente.
-- **Integración con la shell.** Fragmentos OSC 7/133/0 opcionales para bash, zsh y fish, con
+- **Integración con la shell.** Fragmentos OSC 7/133/0 opcionales para bash, zsh, fish y pwsh, con
   títulos limpios de carpeta y de comando en marcha en las pestañas.
 
-Aún no están en la interfaz: divisiones, editor de ajustes, buscador, paleta de comandos y
-menús contextuales. La entrada terminfo `cacharrito` se incluye, pero la interfaz todavía
+La paleta de comandos y los menús contextuales aún no están en la interfaz. El panel de ajustes en la propia ventana (botón de engranaje en la barra de pestañas o `Ctrl+Coma`) edita apariencia, terminal, notificaciones, actualizaciones y el propio archivo de configuración, guardando con el mismo escritor validado que preserva comentarios. En instalaciones gestionadas, una actualización preparada aparece como una pill \u00abActualizar \u00b7 {versi\u00f3n}\u00bb sobre la barra de pesta\u00f1as: al pulsarla se instala y se reinicia cuando todos los paneles est\u00e1n idle en el prompt; en caso contrario queda pendiente hasta quedar idle o al salir. La entrada terminfo `cacharrito` se incluye, pero la interfaz todavía
 exporta `TERM=xterm-256color`. La barra de pestañas se oculta con una sola pestaña
 (`tab-bar = "auto"`); también admite `always` y `never`. Ver [docs/PLAN.md](docs/PLAN.md).
 
@@ -162,17 +161,24 @@ Valores por defecto, reasignables en `config.toml`:
 | Seleccionar texto | Arrastrar |
 | Copiar la selección | `Ctrl+Mayús+C` |
 | Pegar | `Ctrl+Mayús+V` |
+| Abrir el enlace bajo el cursor | `Ctrl+clic` |
+| Dividir a la derecha | `Ctrl+Mayús+Intro` |
+| Cerrar panel | `Ctrl+Mayús+Retroceso` |
+| Panel siguiente / anterior | `F6` / `Mayús+F6` |
 | Recorrer el historial | Rueda, `Mayús+RePág` / `Mayús+AvPág` |
 | Pantalla completa | `F11` |
 | Fuente mayor / menor / predeterminada | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` |
 | Recargar la configuración | `Ctrl+Mayús+Coma` |
+| Ajustes | `Ctrl+Coma` o el botón de engranaje |
 | Nueva pestaña | `Ctrl+Mayús+T` |
 | Cerrar pestaña | `Ctrl+Mayús+W` |
+| Buscar en el historial | `Ctrl+Mayús+F` |
 | Pestaña siguiente / anterior | `Ctrl+Tab` / `Ctrl+Mayús+Tab`, `Ctrl+AvPág` / `Ctrl+RePág` |
 | Salir | `Ctrl+Mayús+Q` |
 
-Las pestañas también se pueden pulsar, cerrar con su botón × o con el botón central, y crear
-con el botón `+`. Las teclas sin asignar van a la shell, y en KDE/Wayland el compositor puede
+Las pestañas también se pueden pulsar, cerrar con su botón × o con el botón central, crear
+con el botón `+` y renombrar a mano con doble clic (solo en tiempo de ejecución; al
+reiniciar la aplicación los nombres manuales se olvidan). Las teclas sin asignar van a la shell, y en KDE/Wayland el compositor puede
 capturar antes una combinación. Ver [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
 ## Documentación

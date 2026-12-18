@@ -78,7 +78,7 @@ documented but commented out in `.cargo/config.toml` until verified.
 
 - The official glyph is `../mypc/projects/cacharrito/identity/icon.png` (published,
   36 × 32 px, RGBA, SHA-256
-  `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`). The documentation
+  `c54a7f9126f79423044994df68107593973202de84c794cb72bc87d30541eac9`). The documentation
   copy is `docs/assets/terminal.png`, imported byte for byte; provenance is recorded in
   `docs/assets/README.md`.
 - The product master is `assets/icons/io.github.javicordero.Cacharrito-36x32.png`, an

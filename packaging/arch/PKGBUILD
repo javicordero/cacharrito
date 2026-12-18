@@ -48,7 +48,7 @@ package() {
   install -d "$pkgdir/usr/share/terminfo"
   tic -x -o "$pkgdir/usr/share/terminfo" assets/terminfo/cacharrito.terminfo
 
-  for f in bash.sh zsh.sh fish.fish README.md; do
+  for f in bash.sh zsh.sh fish.fish pwsh.ps1 README.md; do
     install -Dm644 "assets/shell-integration/$f" \
       "$pkgdir/usr/share/cacharrito/shell-integration/$f"
   done

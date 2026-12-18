@@ -91,7 +91,7 @@ if [[ -f $repo_dir/assets/terminfo/cacharrito.terminfo ]]; then
   fi
 fi
 
-for f in bash.sh zsh.sh fish.fish README.md; do
+for f in bash.sh zsh.sh fish.fish pwsh.ps1 README.md; do
   if [[ -f $repo_dir/assets/shell-integration/$f ]]; then
     install -Dm644 "$repo_dir/assets/shell-integration/$f" "$shelldir/$f"
   fi

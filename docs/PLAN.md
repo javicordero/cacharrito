@@ -15,8 +15,16 @@ design notes, not release gates. Existing explicit tab bindings remain compatibl
 **Update 2026-12-18:** tabs (open/switch/close with per-tab PTY/session state, a 32 px Rune
 tab bar, default shortcuts, EN/ES strings), last-cwd persistence and restoration
 (`$XDG_STATE_HOME/cacharrito/state.toml`) and the `--working-directory` CLI flag are
-implemented. Splits/panes, tab drag/reorder/rename, confirmation dialogs, context menus and
-multi-tab/process restoration remain deferred.
+implemented. Later on 2026-12-18, scrollback search (Ctrl+Shift+F, literal text), clickable
+links (Ctrl+click: OSC 8 and plain-text URLs/paths), split panes side by side in a tab
+(Ctrl+Shift+Enter, F6/Shift+F6 focus, close-pane, divider resize on release) and manual
+tab rename (double-click, runtime-only) were implemented; all four are pending validation
+on the real Arch + KDE machine. Tab drag/reorder, confirmation dialogs, context menus and
+multi-tab/process restoration remain deferred. Later on 2026-12-18, the M9 settings
+panel MVP (in-window, Capturador-style sidebar and cards), the finished-tab notification
+mark (OSC 133 C/D timing, in-app only, off by default) and the Updates section over the
+already-integrated `rune-updater` were implemented and integrated into this
+checkout, pending real-machine validation.
 
 ## 1. Rules for every worker
 

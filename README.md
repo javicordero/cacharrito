@@ -12,11 +12,11 @@
 <p align="center">Terminal for Arch Linux + KDE Plasma · Pre-alpha · Project #002 in <em>My PC, My Software</em></p>
 
 <p align="center">
-  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=94D294"></a>
-  <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=94D294"></a>
-  <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-2E6B2E?style=flat-square&amp;labelColor=202025"></a>
-  <a href="docs/ARCHITECTURE.md"><img alt="License: TBD" src="https://img.shields.io/badge/License-TBD-2E6B2E?style=flat-square&amp;labelColor=202025"></a><br>
-  <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-2E6B2E?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=94D294"></a>
+  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
+  <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-23764A?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=8FE0A5"></a>
+  <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-23764A?style=flat-square&amp;labelColor=202025"></a>
+  <a href="docs/ARCHITECTURE.md"><img alt="License: TBD" src="https://img.shields.io/badge/License-TBD-23764A?style=flat-square&amp;labelColor=202025"></a><br>
+  <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-23764A?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=8FE0A5"></a>
 </p>
 
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
@@ -141,11 +141,10 @@ the live prompt.
   interface.
 - **Bundled themes.** Cacharrito (dark, the default), Ember Dark and Ember Light.
   `theme = "auto"` currently picks the dark theme; system colour detection is pending.
-- **Shell integration assets.** Optional OSC 7/133/0 snippets for bash, zsh and fish, with
+- **Shell integration assets.** Optional OSC 7/133/0 snippets for bash, zsh, fish and pwsh, with
   clean folder and running-command tab titles.
 
-Not yet in the UI: split panes, a settings editor, search, a command palette and context
-menus. The `cacharrito` terminfo entry ships, but the UI still exports `TERM=xterm-256color`.
+Not yet in the UI: a command palette and context menus. The in-window settings panel (gear button in the tab bar or `Ctrl+Comma`) edits appearance, terminal, notifications, updates and the configuration file itself; saving goes through the same validated, comment-preserving writer as the config layer. On managed installs, a staged update shows as an "Update \u00b7 {version}" pill above the tab bar: clicking it installs and restarts once every pane is idle at a prompt, otherwise it stays pending until idle or quit. The `cacharrito` terminfo entry ships, but the UI still exports `TERM=xterm-256color`.
 The tab bar auto-hides with one tab (`tab-bar = "auto"`); `always` and `never` are also
 available. See [docs/PLAN.md](docs/PLAN.md).
 
@@ -158,17 +157,24 @@ Defaults, remappable in `config.toml`:
 | Select text | Drag |
 | Copy the selection | `Ctrl+Shift+C` |
 | Paste | `Ctrl+Shift+V` |
+| Open the link under the cursor | `Ctrl+click` |
+| Split pane to the right | `Ctrl+Shift+Enter` |
+| Close pane | `Ctrl+Shift+Backspace` |
+| Next / previous pane | `F6` / `Shift+F6` |
 | Browse history | Wheel, `Shift+PageUp` / `Shift+PageDown` |
 | Toggle fullscreen | `F11` |
 | Larger / smaller / default font | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` |
 | Reload configuration | `Ctrl+Shift+Comma` |
+| Settings | `Ctrl+Comma` or the gear button |
 | New tab | `Ctrl+Shift+T` |
 | Close tab | `Ctrl+Shift+W` |
+| Search the scrollback | `Ctrl+Shift+F` |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` |
 | Quit | `Ctrl+Shift+Q` |
 
-Tabs can also be clicked, closed with the tab's × button or a middle click, and created with
-the `+` button. Unbound keys go to the shell, and on KDE/Wayland the compositor may grab a
+Tabs can also be clicked, closed with the tab's × button or a middle click, created with
+the `+` button, and renamed by hand with a double-click (runtime-only; restarting the
+app forgets manual names). Unbound keys go to the shell, and on KDE/Wayland the compositor may grab a
 combination first. See [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
 ## Documentation

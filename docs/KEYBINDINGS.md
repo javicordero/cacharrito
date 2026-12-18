@@ -19,11 +19,17 @@ Keybindings are a TOML map in `config.toml`, merged over the built-in defaults b
 | `ctrl+shift+v` | `paste` | Paste from the clipboard |
 | `ctrl+shift+t` | `new-tab` | Open a tab in the active tab's directory |
 | `ctrl+shift+w` | `close-tab` | Close the active tab immediately |
+| `ctrl+shift+f` | `search` | Search the scrollback (literal text; Enter = next match, Shift+Enter = previous, Esc = close) |
+| `ctrl+shift+enter` | `split-right` | Split the focused pane to the right (side by side) |
+| `ctrl+shift+backspace` | `close-pane` | Close the focused pane (closes the tab when it is the last pane) |
+| `f6` | `focus-next-pane` | Focus the next pane in the tab |
+| `shift+f6` | `focus-previous-pane` | Focus the previous pane in the tab |
 | `ctrl+tab` | `next-tab` | Next tab |
 | `ctrl+shift+tab` | `previous-tab` | Previous tab |
 | `ctrl+pagedown` | `next-tab` | Next tab (Page Down) |
 | `ctrl+pageup` | `previous-tab` | Previous tab (Page Up) |
 | `ctrl+shift+comma` | `reload-config` | Manual config reload |
+| `ctrl+comma` | `open-settings` | Toggle the settings panel |
 | `f11` | `toggle-fullscreen` | Toggle fullscreen |
 | `ctrl+plus` | `increase-font-size` | Larger font |
 | `ctrl+minus` | `decrease-font-size` | Smaller font |

@@ -9,23 +9,23 @@ surface-hover = "#323239"
 border = "#323239"
 text = "#d4d4d8"
 text-muted = "#a1a1a8"
-accent = "#94d294"
+accent = "#2f9e63"
 
 [colors.primary]
 background = "#202025"
 foreground = "#d4d4d8"
 
 [colors.cursor]
-cursor = "#94d294"
+cursor = "#2f9e63"
 
 [colors.selection]
 text = "#1d1d22"
-background = "#94d294"
+background = "#2f9e63"
 
 [colors.normal]
 black = "#16161a"
 red = "#f08c90"
-green = "#94d294"
+green = "#63c784"
 yellow = "#e7c787"
 blue = "#96b9f4"
 magenta = "#c5a4eb"
@@ -35,7 +35,7 @@ white = "#d4d4d8"
 [colors.bright]
 black = "#a1a1a8"
 red = "#ffabaf"
-green = "#b0e8b0"
+green = "#8fe0a5"
 yellow = "#f7deaa"
 blue = "#b4d2ff"
 magenta = "#dec2ff"
