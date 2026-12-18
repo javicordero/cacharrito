@@ -8,22 +8,28 @@
 
 use std::borrow::Cow;
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use cacharrito_config::keybind::{Action, Chord};
+use cacharrito_config::schema::{
+    FontSection, GeneralSection, NotificationsSection, PartialConfig, UiSection,
+};
 use cacharrito_config::state;
+use cacharrito_config::validate::{validate, validate_themes};
 use cacharrito_config::watch::{ReloadEvent, ReloadWatch, WatchSettings};
 use cacharrito_config::{
-    CacharritoConfig, ConfigLoader, ConfigPaths, Language, Loaded, TabBar, TermTheme, ThemeMode,
-    ThemeRegistry, WorkingDirectory,
+    CacharritoConfig, ConfigLoader, ConfigPaths, Diagnostics, Language, Loaded, TabBar, TermTheme,
+    ThemeMode, ThemeRegistry, ThemeSelection, WorkingDirectory,
 };
 use cacharrito_core::session::{Pane, PaneState, SessionManager};
 use cacharrito_core::{
-    ClipboardTarget, CoreConfig, CursorView, FrameDamage, GridPoint, PaneId, PasteInput,
-    ScrollCommand, SelectionCommand, SelectionKind, SelectionSide, TabId, TermEvent, TermSize,
-    UiInput, ViewBuffer,
+    ClipboardTarget, CoreConfig, CursorView, DetectedLink, FrameDamage, GridPoint, LayoutNode,
+    PaneId, PasteInput, PromptMark, SEARCH_MATCH_LIMIT, ScrollCommand, SearchMatch, SearchQuery,
+    SelectionCommand, SelectionKind, SelectionSide, SplitAxis, TabId, TermEvent, TermSize, UiInput,
+    ViewBuffer, detect_link_at, file_uri_to_path, tab_display_title,
 };
 use rune::{Cx, El, KeyEvent, Tx, Waker, memo};
 
@@ -33,12 +39,19 @@ use crate::i18n::Messages;
 use super::appearance::Appearance;
 use super::keys;
 use super::screen::{OwnedScreen, RenderTarget};
+use super::settings::{PanelAction, PanelFocus, PanelRow, PanelSection, SettingsUi};
 use super::tabs;
 use super::terminal::{self, Metrics, RuneTerminalSurface, TerminalSurface};
 use super::wake;
 
 /// Half period of the block-cursor blink, in seconds.
 const CURSOR_BLINK_SECONDS: f64 = 0.53;
+
+/// Height of the scrollback-search bar, including its top separator.
+const SEARCH_BAR_HEIGHT: f32 = 36.0;
+
+/// Thickness of the divider between split panes.
+const DIVIDER_THICKNESS: f32 = 4.0;
 
 /// Lifecycle of the terminal shown by the window.
 #[derive(Clone, Debug, Default)]
@@ -49,6 +62,23 @@ pub enum Status {
     Failed(String),
 }
 
+/// Scrollback-search state for the focused pane. Lives only for the
+/// session (nothing is persisted). Matches are cached as an Arc shared
+/// with the RenderTarget so painting never copies the list; the list is
+/// rebuilt only when the query text changes or new output marks it
+/// dirty, and never while painting.
+#[derive(Default)]
+struct SearchState {
+    open: bool,
+    edit: rune::TextEdit,
+    matches: Arc<Vec<SearchMatch>>,
+    current: Option<usize>,
+    /// New output arrived (or the pane changed) since matches were built.
+    dirty: bool,
+    /// Query text the cached matches were built for.
+    searched_text: String,
+}
+
 /// One tab row for the bar, resolved from the session or a deterministic scene.
 #[derive(Clone, Debug)]
 pub(super) struct TabEntry {
@@ -56,20 +86,22 @@ pub(super) struct TabEntry {
     pub label: String,
     pub active: bool,
     pub close_visible: bool,
+    /// A long command finished in this hidden tab (settings > Notifications).
+    pub finished: bool,
 }
 
 /// Everything the Rune view and hooks share.
 pub struct Cacharrito {
-    config: CacharritoConfig,
+    pub(super) config: CacharritoConfig,
     theme: TermTheme,
-    appearance: Appearance,
+    pub(super) appearance: Appearance,
     /// Last `(appearance.revision, resolved, Metrics)` measured. `resolved` is false when
     /// Rune measured a provisional fallback face before its system-mono fonts finished loading;
     /// such a result is re-measured on the next view instead of being reused.
     metrics: Cell<Option<(u64, bool, Metrics)>>,
-    messages: Messages,
+    pub(super) messages: Messages,
     bindings: BTreeMap<Chord, Action>,
-    paths: Option<ConfigPaths>,
+    pub(super) paths: Option<ConfigPaths>,
     watch_sources: Vec<PathBuf>,
     session: Option<SessionManager>,
     /// The one visible viewport; refilled on focus changes.
@@ -98,10 +130,38 @@ pub struct Cacharrito {
     hovered_tab: Option<TabId>,
     /// Last cwd successfully written to the session state, avoiding repeated writes.
     last_saved_cwd: Option<PathBuf>,
+    /// Last OSC 133 prompt mark per pane. Drives the busy check for the
+    /// update pill: a pane is idle only at a prompt (A) or just after a
+    /// command finished (D).
+    prompt_marks: BTreeMap<PaneId, PromptMark>,
+    /// The update pill was clicked while a command was running: install and
+    /// restart as soon as every pane is back at a prompt (or on quit).
+    update_pending: bool,
     /// Deterministic tab rows used by headless scenes that have no PTY session.
     scene_tabs: Vec<TabEntry>,
     /// Last resolved (tab, label) pairs, so hidden-tab title/cwd changes trigger a repaint.
-    tab_labels: Vec<(TabId, String)>,
+    tab_labels: Vec<(TabId, String, bool)>,
+    /// Scrollback search over the focused pane (query, cached matches).
+    search: SearchState,
+    /// Render targets of non-focused panes, kept while their tab/pane
+    /// lives. The focused pane's target is `target`, swapped in and out
+    /// of this map by sync_focus, so the search/link code paths that
+    /// operate on the focused pane stay unchanged.
+    pane_targets: BTreeMap<PaneId, RenderTarget>,
+    /// In-window settings panel state (gear button / `open-settings`).
+    pub(super) settings: SettingsUi,
+    /// The loaded file declared a newer schema version: the panel is read-only.
+    pub(super) config_read_only: bool,
+    /// When each pane's current command started (OSC 133 `C`), for the
+    /// finished-tab mark. Panes without shell integration never appear.
+    command_started: BTreeMap<PaneId, Instant>,
+    /// Tabs whose long command finished while hidden; cleared on entry.
+    finished_tabs: BTreeSet<TabId>,
+    /// Tab currently being renamed inline (double-click), if any.
+    editing_tab: Option<TabId>,
+    /// Editor model for that tab; seeded with the current manual
+    /// title, or empty (placeholder shows the automatic name).
+    pub(super) rename_edit: rune::TextEdit,
 }
 
 /// The startup directory from the CLI, config and persisted state.
@@ -155,7 +215,13 @@ impl Cacharrito {
     }
 
     fn new_with_cli(loaded: Loaded, cli: Cli) -> Self {
-        let Loaded { config, paths, .. } = loaded;
+        let Loaded {
+            config,
+            paths,
+            read_only,
+            sources,
+            ..
+        } = loaded;
         let theme = resolve_theme(&config, &paths);
         let appearance = Appearance::from_config(&config, &theme);
         let messages = Messages::new(config.ui.language);
@@ -169,7 +235,7 @@ impl Cacharrito {
             messages,
             bindings,
             paths: Some(paths),
-            watch_sources: loaded.sources,
+            watch_sources: sources,
             session: None,
             target: RenderTarget::default(),
             focused: None,
@@ -190,8 +256,18 @@ impl Cacharrito {
             start_cwd,
             hovered_tab: None,
             last_saved_cwd: None,
+            prompt_marks: BTreeMap::new(),
+            update_pending: false,
             scene_tabs: Vec::new(),
             tab_labels: Vec::new(),
+            search: SearchState::default(),
+            pane_targets: BTreeMap::new(),
+            settings: SettingsUi::default(),
+            config_read_only: read_only,
+            command_started: BTreeMap::new(),
+            finished_tabs: BTreeSet::new(),
+            editing_tab: None,
+            rename_edit: rune::TextEdit::default(),
         }
     }
 
@@ -201,6 +277,13 @@ impl Cacharrito {
         self.hovered_tab = None;
         self.scene_tabs.clear();
         self.tab_labels.clear();
+        self.search = SearchState::default();
+        self.settings = SettingsUi::default();
+        self.finished_tabs.clear();
+        self.command_started.clear();
+        self.pane_targets.clear();
+        self.editing_tab = None;
+        self.rename_edit = rune::TextEdit::default();
         self.last_saved_cwd = None;
         self.messages = Messages::new(Language::En);
         self.config = CacharritoConfig::default();
@@ -239,11 +322,32 @@ impl Cacharrito {
                 label: (*label).to_owned(),
                 active: *active,
                 close_visible: *active,
+                finished: false,
             })
             .collect();
     }
 
+    /// Mark one scene tab as finished (headless captures only).
+    pub(super) fn set_scene_finished(&mut self, index: usize) {
+        if let Some(entry) = self.scene_tabs.get_mut(index) {
+            entry.finished = true;
+        }
+    }
+
+    /// Open the settings panel for a headless scene (no PTY involved).
+    pub(super) fn open_settings_for_scene(&mut self, section: PanelSection) {
+        self.settings.open = true;
+        self.settings.section = section;
+        self.settings.focus = PanelFocus::Sidebar;
+        self.settings.theme_options = super::settings::theme_options(&ConfigPaths::default());
+        self.settings.shell_edit =
+            rune::TextEdit::new(self.config.general.shell.as_deref().unwrap_or_default());
+    }
+
     pub(super) fn tab_bar_visible(&self) -> bool {
+        if self.settings.open {
+            return true;
+        }
         let count = if self.scene.is_some() {
             self.scene_tabs.len()
         } else {
@@ -275,9 +379,10 @@ impl Cacharrito {
                 let pane = tab.focused_pane.and_then(|id| session.pane(id));
                 TabEntry {
                     id: tab.id,
-                    label: tab_label(pane, self.messages),
+                    label: tab_label(tab, pane, self.messages),
                     active,
                     close_visible: active || self.hovered_tab == Some(tab.id),
+                    finished: self.finished_tabs.contains(&tab.id),
                 }
             })
             .collect()
@@ -296,10 +401,10 @@ impl Cacharrito {
         if self.scene.is_some() {
             return false;
         }
-        let current: Vec<(TabId, String)> = self
+        let current: Vec<(TabId, String, bool)> = self
             .tab_entries()
             .into_iter()
-            .map(|entry| (entry.id, entry.label))
+            .map(|entry| (entry.id, entry.label, entry.finished))
             .collect();
         if current == self.tab_labels {
             return false;
@@ -429,32 +534,82 @@ impl Cacharrito {
         })
     }
 
-    fn absorb_damage(&mut self, damage: FrameDamage) -> bool {
+    /// The render target that paints a pane: the focused pane uses
+    /// `target`; every other live pane keeps its target in the map.
+    fn target_for(&self, pane_id: PaneId) -> &RenderTarget {
+        if self.focused == Some(pane_id) {
+            &self.target
+        } else {
+            self.pane_targets.get(&pane_id).unwrap_or(&self.target)
+        }
+    }
+
+    /// Absorb one pane's damage into that pane's own target.
+    fn absorb_damage_for(&mut self, pane_id: PaneId, damage: FrameDamage) -> bool {
         if damage.is_empty() {
             return false;
         }
         let Some(engine) = self
-            .focused
-            .and_then(|id| self.session.as_ref()?.pane(id)?.terminal.emulator())
+            .session
+            .as_ref()
+            .and_then(|session| session.pane(pane_id)?.terminal.emulator())
         else {
             return false;
         };
-        self.target.update(engine, &damage);
+        if self.focused == Some(pane_id) {
+            self.target.update(engine, &damage);
+        } else {
+            self.pane_targets
+                .entry(pane_id)
+                .or_default()
+                .update(engine, &damage);
+        }
         true
+    }
+
+    fn absorb_damage(&mut self, damage: FrameDamage) -> bool {
+        match self.focused {
+            Some(pane_id) => self.absorb_damage_for(pane_id, damage),
+            None => false,
+        }
+    }
+
+    /// Rebuild theme, appearance, messages and bindings from `self.config`.
+    fn rebuild_chrome(&mut self) {
+        let paths = self.paths.clone().unwrap_or_default();
+        let theme = resolve_theme(&self.config, &paths);
+        self.bindings = keys::bindings(&self.config.keybindings);
+        self.messages = Messages::new(self.config.ui.language);
+        self.appearance = Appearance::from_config(&self.config, &theme);
+        self.theme = theme;
     }
 
     /// Apply a reloaded configuration to the live app.
     fn apply_loaded(&mut self, loaded: Loaded) -> bool {
-        let Loaded { config, paths, .. } = loaded;
-        let theme = resolve_theme(&config, &paths);
-        self.bindings = keys::bindings(&config.keybindings);
-        self.messages = Messages::new(config.ui.language);
-        self.appearance = Appearance::from_config(&config, &theme);
-        self.theme = theme;
+        let Loaded {
+            config,
+            paths,
+            read_only,
+            sources,
+            ..
+        } = loaded;
+        let shell_changed = config.general.shell != self.config.general.shell;
         self.config = config;
         self.paths = Some(paths);
+        self.config_read_only = read_only;
         if self.reload.is_none() {
-            self.watch_sources = loaded.sources;
+            self.watch_sources = sources;
+        }
+        self.rebuild_chrome();
+        if shell_changed && let Some(session) = self.session.as_mut() {
+            session.set_shell(self.config.general.shell.clone());
+        }
+        if self.settings.open {
+            self.refresh_panel_choices();
+            if !self.settings.shell_edit.focused {
+                self.settings.shell_edit =
+                    rune::TextEdit::new(self.config.general.shell.as_deref().unwrap_or_default());
+            }
         }
         true
     }
@@ -509,8 +664,41 @@ impl Cacharrito {
         if focused == self.focused && tab == self.tab {
             return false;
         }
+        // Swap the outgoing pane's target into the map (its search
+        // highlights cleared: they belonged to a search that the focus
+        // change closes below) and load the incoming pane's target.
+        if let Some(old) = self.focused {
+            let mut outgoing = std::mem::take(&mut self.target);
+            outgoing.search_matches = Arc::new(Vec::new());
+            outgoing.search_current = None;
+            self.pane_targets.insert(old, outgoing);
+        }
         self.focused = focused;
         self.tab = tab;
+        if let Some(tab) = tab {
+            self.finished_tabs.remove(&tab);
+        }
+        if let Some(pane) = focused
+            && let Some(stored) = self.pane_targets.remove(&pane)
+        {
+            self.target = stored;
+        }
+        // An open rename editor does not survive a focus change: the
+        // edited tab/pane may no longer be the visible one.
+        if self.editing_tab.is_some() {
+            self.editing_tab = None;
+            self.rename_edit.focused = false;
+        }
+        // Cached matches belong to the pane that was focused before.
+        if self.search.open || !self.target.search_matches.is_empty() {
+            self.search.open = false;
+            self.search.edit.focused = false;
+            self.search.dirty = true;
+            // Direct field writes: a method call would borrow all of
+            // self while the session borrow above is still live.
+            self.target.search_matches = Arc::new(Vec::new());
+            self.target.search_current = None;
+        }
         if let Some(pane) = focused {
             if let Some(target) = session.pane(pane) {
                 self.title = target.terminal.title().to_owned();
@@ -572,23 +760,121 @@ impl Cacharrito {
                 }
             }
             TermEvent::CursorShape(shape) if focused => self.target.cursor.shape = shape,
-            // Bell, hyperlink and prompt marks have no visible UI yet.
+            // OSC 133 marks: recorded per pane, and `C`/`D` also drive the
+            // finished-tab mark (settings > Notifications). B is not emitted
+            // by the bundled bash/zsh/fish snippets (it would mean wrapping
+            // the user's prompt), but an external snippet such as Starship's
+            // may emit it and it is recorded here all the same.
+            TermEvent::PromptMark(mark) => {
+                self.prompt_marks.insert(pane, mark);
+                match mark {
+                    PromptMark::CommandStart => {
+                        self.command_started.insert(pane, Instant::now());
+                        if let Some(tab) = self.session.as_ref().and_then(|s| s.tab_of(pane)) {
+                            self.finished_tabs.remove(&tab);
+                        }
+                    }
+                    PromptMark::CommandFinished(_) => {
+                        if let Some(started) = self.command_started.remove(&pane) {
+                            let tab = self.session.as_ref().and_then(|s| s.tab_of(pane));
+                            let notifications = self.config.notifications;
+                            if let Some(tab) = tab
+                                && super::settings::long_command_finished(
+                                    notifications.enabled,
+                                    started.elapsed(),
+                                    notifications.after_seconds,
+                                    Some(tab) == self.tab,
+                                )
+                            {
+                                self.finished_tabs.insert(tab);
+                                tx.request_poll();
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            // Bell and hyperlinks have no visible UI yet.
             _ => {}
         }
     }
 
+    /// Whether any running pane still has a command in progress.
+    fn update_busy(&self) -> bool {
+        let Some(session) = self.session.as_ref() else {
+            return false;
+        };
+        session.panes().any(|pane| {
+            pane_has_work_in_progress(
+                self.prompt_marks.get(&pane.id).copied(),
+                pane.terminal.state(),
+            )
+        })
+    }
+
+    /// Update-pill click, Capturador-style: install the signed update and
+    /// restart at once when idle; while a command runs in any pane, mark
+    /// the update pending instead of interrupting it. A pending update
+    /// also installs on quit (the updater's own on-quit path) if the user
+    /// leaves before every pane goes idle, and restarts from poll as
+    /// soon as all panes are back at a prompt.
+    pub(super) fn request_update(&mut self, tx: &mut Tx) {
+        if self.update_pending {
+            return;
+        }
+        if self.update_busy() {
+            self.update_pending = true;
+            rune_updater::request(rune_updater::Action::OnQuit(true));
+            tx.request_poll();
+        } else if rune_updater::restart() {
+            tx.quit();
+        }
+    }
+
+    /// Fire a pending update once no pane has work in progress.
+    fn apply_pending_update(&mut self, tx: &mut Tx) {
+        if !self.update_pending || self.update_busy() {
+            return;
+        }
+        self.update_pending = false;
+        if rune_updater::restart() {
+            tx.quit();
+            tx.request_poll();
+        }
+    }
     /// Window title from the pane title, falling back to its working directory.
     fn refresh_window_title(&self, tx: &mut Tx) {
-        let title = if !self.title.is_empty() && self.title != "Terminal" {
-            self.title.clone()
-        } else if let Some(cwd) = &self.cwd {
-            cwd.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| cwd.display().to_string())
-        } else {
-            String::from("Cacharrito")
-        };
+        // Same precedence as the tab label (manual > OSC > cwd), so the
+        // window title and the tab title never disagree.
+        let title = self.focused_tab_display_title().unwrap_or_else(|| {
+            if !self.title.is_empty() && self.title != "Terminal" {
+                self.title.clone()
+            } else if let Some(cwd) = &self.cwd {
+                cwd.file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| cwd.display().to_string())
+            } else {
+                String::from("Cacharrito")
+            }
+        });
         tx.set_title(title);
+    }
+
+    /// Display title of the focused tab under the shared precedence
+    /// rules (manual > focused pane OSC title > its cwd basename).
+    fn focused_tab_display_title(&self) -> Option<String> {
+        let session = self.session.as_ref()?;
+        let layout = session.layout();
+        let tab = layout
+            .tabs
+            .iter()
+            .find(|t| Some(t.id) == layout.focused_tab)?;
+        let pane = tab.focused_pane.and_then(|id| session.pane(id));
+        tab_display_title(
+            tab,
+            pane.map(|p| p.terminal.title()),
+            pane.and_then(|p| p.terminal.cwd().map(|c| c.as_path())),
+        )
     }
 
     /// Encode and deliver one input to the focused pane.
@@ -639,20 +925,37 @@ impl Cacharrito {
         }
     }
 
-    fn drag(&mut self, drag: &rune::Drag) {
+    fn drag(&mut self, drag: &mut rune::Drag, tx: &mut Tx, pane_id: PaneId) {
         if drag.cancelled() {
             self.select(SelectionCommand::Clear);
             return;
         }
-        let (px, py) = self.padding();
+        // A Ctrl+click that opened a link consumes the whole gesture:
+        // the Drag scratch slot persists across phases, so Move/Up of
+        // the same press never start a selection either.
+        if drag.data == 1.0 {
+            return;
+        }
+        // Pressing a background pane focuses it first; from here on the
+        // gesture (selection or Ctrl+click) acts on that pane.
+        if drag.phase == rune::Phase::Down && self.focused != Some(pane_id) {
+            let _ = self.focus_pane_from_ui(pane_id, tx);
+        }
+        // Pane surfaces carry no padding of their own (the container
+        // pads once), so local coords are already grid coords.
         let metrics = self.metrics();
         let (point, side) = hit_cell(
-            drag.x - px,
-            drag.y - py,
+            drag.x,
+            drag.y,
             metrics,
             self.target.buffer.size(),
             self.target.offset,
         );
+        if drag.phase == rune::Phase::Down && drag.press_mods().ctrl && self.open_link_at(point, tx)
+        {
+            drag.data = 1.0;
+            return;
+        }
         self.select(match drag.phase {
             rune::Phase::Down => SelectionCommand::Start {
                 anchor: point,
@@ -661,6 +964,100 @@ impl Cacharrito {
             },
             rune::Phase::Move | rune::Phase::Up => SelectionCommand::Update { point, side },
         });
+    }
+
+    /// Open the link under a Ctrl+click, if there is one. True means the
+    /// gesture is consumed (nothing selected, nothing sent to the PTY),
+    /// whether or not the scheme turned out openable.
+    fn open_link_at(&mut self, point: GridPoint, tx: &mut Tx) -> bool {
+        // An OSC 8 hyperlink on the clicked cell always wins over
+        // plain-text detection on the same line.
+        if let Some(link) = self
+            .focused_terminal()
+            .and_then(|terminal| terminal.hyperlink_at(point))
+        {
+            self.open_uri(&link.uri, tx);
+            return true;
+        }
+        let Some((line, char_index)) = self.clicked_line(point) else {
+            return false;
+        };
+        let home = std::env::var_os("HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from);
+        let Some(detected) = detect_link_at(&line, char_index, home.as_deref()) else {
+            return false;
+        };
+        match detected {
+            DetectedLink::Url(url) => {
+                let _ = tx.open_url(&url);
+            }
+            DetectedLink::LocalPath(path) => {
+                // Relative paths resolve against the pane cwd only;
+                // without one they stay unopened.
+                let resolved = if path.is_absolute() {
+                    Some(path)
+                } else {
+                    self.focused_terminal()
+                        .and_then(|terminal| terminal.cwd().cloned())
+                        .map(|cwd| cwd.join(&path))
+                };
+                if let Some(resolved) = resolved {
+                    let _ = tx.open_path(resolved);
+                }
+            }
+        }
+        true
+    }
+
+    /// Open an OSC 8 URI through the Rune pin APIs only: http/https/
+    /// mailto via open_url, file:// via open_path after decoding. Every
+    /// other scheme is silently not opened.
+    fn open_uri(&self, uri: &str, tx: &mut Tx) {
+        let scheme = uri
+            .split(':')
+            .next()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        match scheme.as_str() {
+            "http" | "https" | "mailto" => {
+                let _ = tx.open_url(uri);
+            }
+            "file" => {
+                if let Some(path) = file_uri_to_path(uri) {
+                    let _ = tx.open_path(path);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The rendered line under a grid point plus the character index the
+    /// clicked cell maps to. Wide glyphs map both of their cells to the
+    /// cluster's first character; combining extras count as characters,
+    /// matching the detector's char-index contract.
+    fn clicked_line(&self, point: GridPoint) -> Option<(String, usize)> {
+        let row = point.line.checked_add(self.target.offset as i32)?;
+        let row = usize::try_from(row).ok()?;
+        let buffer_row = self.target.buffer.row(row)?;
+        let mut line = String::new();
+        let mut char_index = 0usize;
+        let mut clicked = None;
+        for (col, cell) in buffer_row.cells.iter().enumerate() {
+            if cell.width == 0 {
+                continue;
+            }
+            if point.col >= col && point.col < col + usize::from(cell.width) {
+                clicked = Some(char_index);
+            }
+            line.push(cell.ch);
+            char_index += 1;
+            for extra in &cell.extras[..usize::from(cell.extras_len)] {
+                line.push(*extra);
+                char_index += 1;
+            }
+        }
+        clicked.map(|index| (line, index))
     }
 
     /// Input follows the live prompt; browsing and copying leave history in place.
@@ -673,6 +1070,619 @@ impl Cacharrito {
         self.wheel_remainder = 0.0;
         let moved = offset != 0 && self.scroll(ScrollCommand::Bottom);
         moved || selected
+    }
+
+    /// Open the search bar (or close it when already open), focusing its
+    /// field. Reopening keeps the previous query text but rebuilds the
+    /// match list, since output may have moved the grid meanwhile.
+    fn action_search(&mut self, tx: &mut Tx) -> bool {
+        if self.search.open {
+            return self.close_search(tx);
+        }
+        self.search.open = true;
+        self.search.edit.focused = true;
+        self.search.dirty = true;
+        self.recompute_search();
+        tx.focus("cacharrito.search.field", false);
+        true
+    }
+
+    /// Close the search bar, drop its highlights and resume following the
+    /// live output at the bottom instead of staying anchored in history.
+    fn close_search(&mut self, tx: &mut Tx) -> bool {
+        if !self.search.open {
+            return false;
+        }
+        self.search.open = false;
+        self.search.edit.focused = false;
+        self.search.dirty = true;
+        tx.blur();
+        self.clear_search_highlights();
+        self.follow_prompt();
+        true
+    }
+
+    /// Forget the on-screen highlights without touching the cached list
+    /// (used when new output makes the cached grid points stale).
+    fn clear_search_highlights(&mut self) {
+        self.target.search_matches = Arc::new(Vec::new());
+        self.target.search_current = None;
+    }
+
+    /// Push the cached matches/current index into the render target the
+    /// terminal surface paints from.
+    fn sync_search_target(&mut self) {
+        if self.search.open {
+            self.target.search_matches = Arc::clone(&self.search.matches);
+            self.target.search_current = self.search.current;
+        } else {
+            self.clear_search_highlights();
+        }
+    }
+
+    /// Rebuild the match list when the query text changed or the cache
+    /// went dirty. Returns whether anything visible changed. This is the
+    /// only place that searches, and it runs on user gestures (typing,
+    /// opening, navigating), never while painting.
+    fn recompute_search(&mut self) -> bool {
+        if self.search.edit.text == self.search.searched_text && !self.search.dirty {
+            return false;
+        }
+        self.search.dirty = false;
+        self.search.searched_text = self.search.edit.text.clone();
+        let text = &self.search.searched_text;
+        let matches = if text.is_empty() {
+            Vec::new()
+        } else {
+            match SearchQuery::literal(text) {
+                Some(mut query) => self
+                    .focused_terminal()
+                    .map(|terminal| terminal.search_all(&mut query, SEARCH_MATCH_LIMIT))
+                    .unwrap_or_default(),
+                None => Vec::new(),
+            }
+        };
+        self.search.matches = Arc::new(matches);
+        self.search.current = None;
+        self.sync_search_target();
+        true
+    }
+
+    /// Move to the next (delta > 0) or previous match, wrapping around,
+    /// and scroll it into view. Rebuilds the list first when dirty.
+    fn search_navigate(&mut self, delta: i32) -> bool {
+        if !self.search.open {
+            return false;
+        }
+        self.recompute_search();
+        let matches = Arc::clone(&self.search.matches);
+        if matches.is_empty() {
+            return false;
+        }
+        let len = matches.len() as i32;
+        let next = match self.search.current {
+            Some(current) => (current as i32 + delta).rem_euclid(len) as usize,
+            None => {
+                // No current match yet: start at the first match that is
+                // not fully above the viewport (or just before it going
+                // backwards), wrapping at both ends of the grid.
+                let top = -(self.target.offset as i32);
+                let anchor = matches.partition_point(|m| m.end.line < top) as i32;
+                (if delta > 0 {
+                    anchor.min(len - 1)
+                } else if anchor == 0 {
+                    len - 1
+                } else {
+                    anchor - 1
+                }) as usize
+            }
+        };
+        self.search.current = Some(next);
+        self.sync_search_target();
+        let mut damage = FrameDamage::default();
+        if let Some(found) = matches.get(next)
+            && let Some(terminal) = self.focused_terminal()
+        {
+            damage = terminal.scroll_to(found.start);
+        }
+        if !damage.is_empty() {
+            let _ = self.absorb_damage(damage);
+        }
+        true
+    }
+
+    /// Keys handled before the search field's editor: Escape closes,
+    /// Enter goes to the next match, Shift+Enter to the previous one,
+    /// and the search chord toggles the bar closed. True = consumed.
+    fn search_field_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+        if keys::action(&self.bindings, event) == Some(Action::Search) {
+            self.close_search(tx);
+            return true;
+        }
+        match event.key {
+            rune::Key::Escape => {
+                self.close_search(tx);
+                true
+            }
+            rune::Key::Enter => {
+                self.search_navigate(if event.mods.shift { -1 } else { 1 });
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The search bar under the terminal: query field, match counter and
+    /// previous/next/close buttons. Only built while the bar is open.
+    fn search_bar(&self) -> El {
+        let ui = self.appearance.ui;
+        let label_font = rune::TextStyle::new(12.0, 500.0).family(self.appearance.font.family);
+        let field_font = rune::TextStyle::new(13.0, 400.0).family(self.appearance.font.family);
+        let placeholder = self.messages.get(crate::i18n::Message::SearchPlaceholder);
+        let field = rune::text_input(&self.search.edit, field_font)
+            .key("cacharrito.search.field")
+            .single_line()
+            .placeholder(placeholder, ui.text_muted)
+            .label(placeholder)
+            .help(placeholder)
+            .color(ui.text)
+            .focus_on_press()
+            .grow(1.0)
+            .min_w(0.0)
+            .on_edit(|s: &mut Cacharrito| &mut s.search.edit)
+            .on_input_change(|s: &mut Cacharrito, _tx| {
+                s.recompute_search();
+            })
+            .on_input_key(|s: &mut Cacharrito, event: &KeyEvent, tx: &mut Tx| {
+                s.search_field_key(event, tx)
+            });
+        let total = self.search.matches.len();
+        let counter = if total == 0 && !self.search.edit.text.is_empty() {
+            self.messages
+                .get(crate::i18n::Message::SearchNoResults)
+                .to_owned()
+        } else {
+            let current = self.search.current.map(|c| c + 1).unwrap_or(0);
+            let suffix = if total == SEARCH_MATCH_LIMIT { "+" } else { "" };
+            format!("{current} / {total}{suffix}")
+        };
+        let nav_button =
+            |key: &'static str, glyph: &'static str, message: crate::i18n::Message, delta: i32| {
+                rune::el()
+                    .key(key)
+                    .w(28.0)
+                    .h(28.0)
+                    .center()
+                    .radius(4.0)
+                    .fill(rune::Color::TRANSPARENT)
+                    .hover_fill(ui.surface.alpha(0.55))
+                    .press_fill(ui.accent.alpha(0.12))
+                    .cursor(rune::Cursor::Pointer)
+                    .role("button")
+                    .label(self.messages.get(message))
+                    .help(self.messages.get(message))
+                    .on_press(move |s: &mut Cacharrito, tx: &mut Tx| {
+                        if !s.search_navigate(delta) {
+                            tx.live_only();
+                        }
+                    })
+                    .child(rune::text(glyph).font(label_font).color(ui.text))
+            };
+        let close_label = self.messages.get(crate::i18n::Message::SearchClose);
+        let close = rune::el()
+            .key("cacharrito.search.close")
+            .w(28.0)
+            .h(28.0)
+            .center()
+            .radius(4.0)
+            .fill(rune::Color::TRANSPARENT)
+            .hover_fill(ui.surface.alpha(0.55))
+            .press_fill(ui.accent.alpha(0.12))
+            .cursor(rune::Cursor::Pointer)
+            .role("button")
+            .label(close_label)
+            .help(close_label)
+            .on_press(|s: &mut Cacharrito, tx: &mut Tx| {
+                s.close_search(tx);
+            })
+            .child(rune::text("×").font(label_font).color(ui.text));
+        rune::col()
+            .key("cacharrito.searchbar")
+            .w_full()
+            .h(SEARCH_BAR_HEIGHT)
+            .fill(ui.background)
+            .role("search")
+            .label(placeholder)
+            .child(rune::el().w_full().h(1.0).fill(ui.border))
+            .child(
+                rune::row()
+                    .w_full()
+                    .h(SEARCH_BAR_HEIGHT - 1.0)
+                    .px(8.0)
+                    .gap(6.0)
+                    .items_center()
+                    .child(field)
+                    .child(rune::text(counter).font(label_font).color(ui.text_muted))
+                    .child(nav_button(
+                        "cacharrito.search.prev",
+                        "↑",
+                        crate::i18n::Message::SearchPrevious,
+                        -1,
+                    ))
+                    .child(nav_button(
+                        "cacharrito.search.next",
+                        "↓",
+                        crate::i18n::Message::SearchNext,
+                        1,
+                    ))
+                    .child(close),
+            )
+    }
+
+    /// Split the focused pane to the right (side by side, 50/50). The
+    /// new pane inherits the origin pane cwd (core spawn_in) and takes
+    /// the focus, like a new tab.
+    fn action_split_right(&mut self, tx: &mut Tx) -> bool {
+        self.action_split(SplitAxis::Horizontal, tx)
+    }
+
+    /// Split the focused pane downwards. No default chord (assignable
+    /// in config); the layout code treats both axes the same way.
+    fn action_split_down(&mut self, tx: &mut Tx) -> bool {
+        self.action_split(SplitAxis::Vertical, tx)
+    }
+
+    fn action_split(&mut self, axis: SplitAxis, tx: &mut Tx) -> bool {
+        let Some(pane) = self.focused else {
+            return false;
+        };
+        let Some(session) = self.session.as_mut() else {
+            return false;
+        };
+        if let Err(error) = session.split(pane, axis) {
+            eprintln!("cacharrito: cannot split pane: {error}");
+            return false;
+        }
+        self.focus_changed(tx)
+    }
+
+    /// Close the focused pane. When it is the tab's last pane this is
+    /// exactly close-tab (including quitting on the last tab).
+    fn action_close_pane(&mut self, tx: &mut Tx) -> bool {
+        let (Some(pane), Some(tab)) = (self.focused, self.tab) else {
+            return false;
+        };
+        let leaves = self
+            .session
+            .as_ref()
+            .and_then(|session| {
+                session
+                    .layout()
+                    .tabs
+                    .iter()
+                    .find(|t| t.id == tab)
+                    .map(|t| cacharrito_core::session::layout::leaves(&t.layout))
+            })
+            .unwrap_or_default();
+        if leaves.len() <= 1 {
+            return self.close_tab(tab, tx);
+        }
+        let Some(session) = self.session.as_mut() else {
+            return false;
+        };
+        if !session.close_pane(pane) {
+            return false;
+        }
+        let changed = self.focus_changed(tx);
+        self.pane_targets.remove(&pane);
+        changed
+    }
+
+    /// Cycle keyboard focus through the focused tab's panes in reading
+    /// order, wrapping. False with a single pane.
+    fn action_focus_pane_cycle(&mut self, delta: isize, tx: &mut Tx) -> bool {
+        let Some(focused) = self.focused else {
+            return false;
+        };
+        let leaves = self
+            .session
+            .as_ref()
+            .and_then(|session| {
+                session
+                    .layout()
+                    .tabs
+                    .iter()
+                    .find(|t| Some(t.id) == session.layout().focused_tab)
+                    .map(|t| cacharrito_core::session::layout::leaves(&t.layout))
+            })
+            .unwrap_or_default();
+        if leaves.len() < 2 {
+            return false;
+        }
+        let current = leaves.iter().position(|id| *id == focused).unwrap_or(0);
+        let next = leaves[(current as isize + delta).rem_euclid(leaves.len() as isize) as usize];
+        self.focus_pane_from_ui(next, tx)
+    }
+
+    /// Focus a pane by id (click or F6 cycling) and repaint from it.
+    fn focus_pane_from_ui(&mut self, pane_id: PaneId, tx: &mut Tx) -> bool {
+        let focused = {
+            let Some(session) = self.session.as_mut() else {
+                return false;
+            };
+            session.focus_pane(pane_id)
+        };
+        focused && self.focus_changed(tx)
+    }
+
+    /// Scroll the pane under the wheel, focusing it first when needed.
+    fn wheel_on_pane(&mut self, pane_id: PaneId, dy: f32, tx: &mut Tx) -> bool {
+        if self.focused != Some(pane_id) && !self.focus_pane_from_ui(pane_id, tx) {
+            return false;
+        }
+        self.wheel(dy)
+    }
+
+    /// Apply a divider drag (commit-on-release only): set the split
+    /// ratio for the node whose first leaf is the marker pane.
+    fn set_divider_ratio(&mut self, marker: PaneId, ratio: f32, tx: &mut Tx) -> bool {
+        let Some(session) = self.session.as_mut() else {
+            return false;
+        };
+        if !session.set_split_ratio_for(marker, ratio) {
+            return false;
+        }
+        tx.request_poll();
+        true
+    }
+
+    /// The focused tab's layout tree, when a session is attached.
+    fn active_layout(&self) -> Option<&LayoutNode> {
+        let session = self.session.as_ref()?;
+        let layout = session.layout();
+        let tab = layout.focused_tab?;
+        layout.tabs.iter().find(|t| t.id == tab).map(|t| &t.layout)
+    }
+
+    /// Build the visible panes from the active tab's layout tree: one
+    /// surface per leaf, a divider between siblings. Without a session
+    /// (headless scenes) this is the single scene surface, as before.
+    fn pane_tree_view(
+        &self,
+        metrics: Metrics,
+        reduced_motion: bool,
+        avail_w: f32,
+        avail_h: f32,
+    ) -> El {
+        match self.active_layout() {
+            Some(layout) => self.pane_node(layout, metrics, reduced_motion, avail_w, avail_h),
+            None => RuneTerminalSurface(self.focused)
+                .view(
+                    &self.target,
+                    &self.appearance,
+                    metrics,
+                    self.cursor_shown(self.target.cursor, reduced_motion),
+                )
+                .key("cacharrito.viewport")
+                .cursor(rune::Cursor::Text)
+                .on_wheel(|s: &mut Cacharrito, event, tx| {
+                    if event.cancelled || !s.wheel(event.dy) {
+                        tx.live_only();
+                    }
+                    true
+                })
+                .on_drag(|s: &mut Cacharrito, drag, tx| {
+                    let pane_id = s.focused.unwrap_or(PaneId::new(0));
+                    s.drag(drag, tx, pane_id);
+                }),
+        }
+    }
+
+    /// Recursively lay out one subtree. avail_w/avail_h are this node's
+    /// points on screen, used only to turn a divider drag's pixel delta
+    /// into a ratio delta on release.
+    fn pane_node(
+        &self,
+        node: &LayoutNode,
+        metrics: Metrics,
+        reduced_motion: bool,
+        avail_w: f32,
+        avail_h: f32,
+    ) -> El {
+        match node {
+            LayoutNode::Leaf(pane_id) => self.pane_surface(*pane_id, metrics, reduced_motion),
+            LayoutNode::Split {
+                axis,
+                ratio,
+                first,
+                second,
+            } => {
+                let ratio = *ratio;
+                let marker =
+                    cacharrito_core::session::layout::first_leaf(first).unwrap_or(PaneId::new(0));
+                match axis {
+                    SplitAxis::Horizontal => {
+                        let inner = (avail_w - DIVIDER_THICKNESS).max(0.0);
+                        let start = ratio;
+                        let divider = rune::el()
+                            .key(format!("cacharrito.divider.{}", marker.value()))
+                            .w(DIVIDER_THICKNESS)
+                            .h_full()
+                            .fill(self.appearance.ui.border)
+                            .hover_fill(self.appearance.ui.accent)
+                            .cursor(rune::Cursor::ResizeEw)
+                            .on_drag(
+                                move |s: &mut Cacharrito, drag: &mut rune::Drag, tx: &mut Tx| {
+                                    if drag.phase == rune::Phase::Up
+                                        && !drag.cancelled()
+                                        && inner > 0.0
+                                    {
+                                        s.set_divider_ratio(marker, start + drag.dx / inner, tx);
+                                    }
+                                },
+                            );
+                        rune::row()
+                            .w_full()
+                            .h_full()
+                            .child(rune::el().grow(ratio).min_w(0.0).h_full().child(
+                                self.pane_node(
+                                    first,
+                                    metrics,
+                                    reduced_motion,
+                                    inner * ratio,
+                                    avail_h,
+                                ),
+                            ))
+                            .child(divider)
+                            .child(rune::el().grow(1.0 - ratio).min_w(0.0).h_full().child(
+                                self.pane_node(
+                                    second,
+                                    metrics,
+                                    reduced_motion,
+                                    inner * (1.0 - ratio),
+                                    avail_h,
+                                ),
+                            ))
+                    }
+                    SplitAxis::Vertical => {
+                        let inner = (avail_h - DIVIDER_THICKNESS).max(0.0);
+                        let start = ratio;
+                        let divider = rune::el()
+                            .key(format!("cacharrito.divider.{}", marker.value()))
+                            .w_full()
+                            .h(DIVIDER_THICKNESS)
+                            .fill(self.appearance.ui.border)
+                            .hover_fill(self.appearance.ui.accent)
+                            .cursor(rune::Cursor::ResizeNs)
+                            .on_drag(
+                                move |s: &mut Cacharrito, drag: &mut rune::Drag, tx: &mut Tx| {
+                                    if drag.phase == rune::Phase::Up
+                                        && !drag.cancelled()
+                                        && inner > 0.0
+                                    {
+                                        s.set_divider_ratio(marker, start + drag.dy / inner, tx);
+                                    }
+                                },
+                            );
+                        rune::col()
+                            .w_full()
+                            .h_full()
+                            .child(rune::el().grow(ratio).min_h(0.0).w_full().child(
+                                self.pane_node(
+                                    first,
+                                    metrics,
+                                    reduced_motion,
+                                    avail_w,
+                                    inner * ratio,
+                                ),
+                            ))
+                            .child(divider)
+                            .child(rune::el().grow(1.0 - ratio).min_h(0.0).w_full().child(
+                                self.pane_node(
+                                    second,
+                                    metrics,
+                                    reduced_motion,
+                                    avail_w,
+                                    inner * (1.0 - ratio),
+                                ),
+                            ))
+                    }
+                }
+            }
+        }
+    }
+
+    /// One pane's terminal surface: its own target, keyed element, focus
+    /// border, and drag/wheel handlers bound to this pane.
+    fn pane_surface(&self, pane_id: PaneId, metrics: Metrics, reduced_motion: bool) -> El {
+        let target = self.target_for(pane_id);
+        let focused = self.focused == Some(pane_id);
+        RuneTerminalSurface(Some(pane_id))
+            .view(
+                target,
+                &self.appearance,
+                metrics,
+                self.cursor_shown(target.cursor, reduced_motion),
+            )
+            .key(format!("cacharrito.pane.{}", pane_id.value()))
+            .cursor(rune::Cursor::Text)
+            .border(
+                1.0,
+                if focused {
+                    self.appearance.ui.accent
+                } else {
+                    rune::Color::TRANSPARENT
+                },
+            )
+            .on_wheel(move |s: &mut Cacharrito, event, tx| {
+                if event.cancelled || !s.wheel_on_pane(pane_id, event.dy, tx) {
+                    tx.live_only();
+                }
+                true
+            })
+            .on_drag(move |s: &mut Cacharrito, drag, tx| s.drag(drag, tx, pane_id))
+    }
+
+    /// Open the inline rename editor for a tab (double-click). The
+    /// editor seeds with the current manual title, or empty when there
+    /// is none (the automatic name shows as placeholder, so confirming
+    /// untouched never pins the automatic name as a manual one).
+    pub(super) fn begin_tab_rename(&mut self, tab_id: TabId, tx: &mut Tx) -> bool {
+        if self.scene.is_some() {
+            return false;
+        }
+        if self.tab != Some(tab_id) && !self.select_tab(tab_id, tx) {
+            return false;
+        }
+        let manual = self
+            .session
+            .as_ref()
+            .and_then(|session| session.layout().tabs.iter().find(|t| t.id == tab_id))
+            .and_then(|tab| tab.manual_title.clone());
+        self.rename_edit = rune::TextEdit::new(manual.as_deref().unwrap_or_default());
+        self.rename_edit.focused = true;
+        self.editing_tab = Some(tab_id);
+        tx.focus(format!("cacharrito.tab.rename.{}", tab_id.value()), false);
+        tx.request_poll();
+        true
+    }
+
+    /// Confirm the editor: trimmed text becomes the manual title
+    /// (empty clears it back to automatic). Focus returns to the
+    /// terminal and the window title follows the tab label.
+    fn confirm_tab_rename(&mut self, tx: &mut Tx) -> bool {
+        let Some(tab_id) = self.editing_tab.take() else {
+            return false;
+        };
+        self.rename_edit.focused = false;
+        let text = self.rename_edit.text.clone();
+        if let Some(session) = self.session.as_mut() {
+            session.set_tab_title(tab_id, Some(text));
+        }
+        self.refresh_window_title(tx);
+        tx.blur();
+        tx.request_poll();
+        true
+    }
+
+    /// Cancel the editor without touching the session.
+    fn cancel_tab_rename(&mut self, tx: &mut Tx) -> bool {
+        if self.editing_tab.take().is_none() {
+            return false;
+        }
+        self.rename_edit.focused = false;
+        tx.blur();
+        true
+    }
+
+    /// Keys handled before the rename field's editor: Enter confirms,
+    /// Escape cancels. True = consumed (nothing reaches the PTY).
+    pub(super) fn rename_field_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+        match event.key {
+            rune::Key::Escape => self.cancel_tab_rename(tx),
+            rune::Key::Enter => self.confirm_tab_rename(tx),
+            _ => false,
+        }
     }
 
     fn action_new_tab(&mut self, tx: &mut Tx) -> bool {
@@ -705,6 +1715,24 @@ impl Cacharrito {
         } else {
             None
         };
+        // Remember the tab's panes so their cached targets can be
+        // dropped once the session has forgotten them.
+        let closed_panes: Vec<PaneId> = self
+            .session
+            .as_ref()
+            .and_then(|session| {
+                session
+                    .layout()
+                    .tabs
+                    .iter()
+                    .find(|t| t.id == tab)
+                    .map(|t| cacharrito_core::session::layout::leaves(&t.layout))
+            })
+            .unwrap_or_default();
+        if self.editing_tab == Some(tab) {
+            self.editing_tab = None;
+            self.rename_edit.focused = false;
+        }
         let remaining = {
             let Some(session) = self.session.as_mut() else {
                 return false;
@@ -719,12 +1747,21 @@ impl Cacharrito {
         }
         if remaining == 0 {
             self.remember_cwd(closing_cwd.or_else(|| self.cwd.clone()));
+            for pane_id in &closed_panes {
+                self.pane_targets.remove(pane_id);
+            }
             tx.quit();
             return true;
         }
         if closing_active {
             self.focus_changed(tx);
+            for pane_id in &closed_panes {
+                self.pane_targets.remove(pane_id);
+            }
             return true;
+        }
+        for pane_id in &closed_panes {
+            self.pane_targets.remove(pane_id);
         }
         self.remember_active_cwd();
         tx.request_poll();
@@ -760,6 +1797,417 @@ impl Cacharrito {
         true
     }
 
+    // -----------------------------------------------------------------
+    // Settings panel (M9 MVP)
+    // -----------------------------------------------------------------
+
+    /// Open or close the settings panel (gear button / `open-settings`).
+    pub(super) fn toggle_settings(&mut self, tx: &mut Tx) -> bool {
+        tx.blur();
+        if self.settings.open {
+            self.close_settings();
+        } else {
+            self.settings.open = true;
+            self.settings.section = PanelSection::Appearance;
+            self.settings.focus = PanelFocus::Sidebar;
+            self.settings.notice = None;
+            self.refresh_panel_choices();
+            self.settings.shell_edit =
+                rune::TextEdit::new(self.config.general.shell.as_deref().unwrap_or_default());
+        }
+        true
+    }
+
+    fn close_settings(&mut self) {
+        self.settings.open = false;
+        self.settings.shell_edit.focused = false;
+    }
+
+    fn refresh_panel_choices(&mut self) {
+        if let Some(paths) = &self.paths {
+            self.settings.theme_options = super::settings::theme_options(paths);
+        }
+    }
+
+    pub(super) fn settings_select_section(&mut self, section: PanelSection, tx: &mut Tx) {
+        self.settings.section = section;
+        self.settings.focus = PanelFocus::Sidebar;
+        self.settings.shell_edit.focused = false;
+        tx.request_poll();
+    }
+
+    /// Validate-then-save one panel edit. The candidate is built first and
+    /// runs the same validation as the loader; on any error nothing is
+    /// written and the panel shows the diagnostics. `save` itself is
+    /// comment-preserving, atomic and refuses newer-schema files.
+    fn settings_persist(
+        &mut self,
+        edits: PartialConfig,
+        mut mutate: impl FnMut(&mut CacharritoConfig),
+    ) -> bool {
+        if self.config_read_only {
+            self.settings.notice = Some(
+                self.messages
+                    .get(crate::i18n::Message::SettingsReadOnly)
+                    .to_owned(),
+            );
+            return false;
+        }
+        let Some(paths) = self.paths.clone() else {
+            return false;
+        };
+        let mut candidate = self.config.clone();
+        mutate(&mut candidate);
+        let mut diagnostics = Diagnostics::default();
+        validate(&candidate, &mut diagnostics);
+        validate_themes(&candidate, &paths, &mut diagnostics);
+        if diagnostics.has_errors() {
+            self.settings.notice = Some(diagnostics.render());
+            return false;
+        }
+        match cacharrito_config::save(&paths.config_file, &edits) {
+            Ok(_) => {
+                let shell_changed = candidate.general.shell != self.config.general.shell;
+                self.config = candidate;
+                self.rebuild_chrome();
+                if shell_changed && let Some(session) = self.session.as_mut() {
+                    session.set_shell(self.config.general.shell.clone());
+                }
+                self.settings.notice = None;
+                true
+            }
+            Err(error) => {
+                self.settings.notice = Some(error.to_string());
+                false
+            }
+        }
+    }
+
+    fn commit_shell(&mut self, announce_empty: bool) -> bool {
+        let text = self.settings.shell_edit.text.trim().to_owned();
+        if text.is_empty() {
+            if announce_empty {
+                self.settings.notice = Some(
+                    self.messages
+                        .get(crate::i18n::Message::SettingsShellHint)
+                        .to_owned(),
+                );
+            }
+            return false;
+        }
+        if self.config.general.shell.as_deref() == Some(text.as_str()) {
+            return false;
+        }
+        self.settings_persist(
+            PartialConfig {
+                general: Some(GeneralSection {
+                    shell: Some(text.clone()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            |config| config.general.shell = Some(text.clone()),
+        )
+    }
+
+    /// Shell field keys: Enter commits and blurs; Escape is handled by the
+    /// panel-level guard, which closes the panel back to the terminal.
+    pub(super) fn settings_shell_field_key(
+        &mut self,
+        event: &rune::KeyEvent,
+        _tx: &mut Tx,
+    ) -> bool {
+        match event.key {
+            rune::Key::Enter => {
+                self.commit_shell(true);
+                self.settings.shell_edit.focused = false;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub(super) fn settings_row_action(&mut self, action: PanelAction, tx: &mut Tx) -> bool {
+        let changed = match action {
+            PanelAction::Cycle(PanelRow::Theme, dir) => {
+                if self.settings.theme_options.is_empty() {
+                    self.refresh_panel_choices();
+                }
+                let label = super::settings::cycled_theme(
+                    &self.settings.theme_options,
+                    &self.config.ui.theme,
+                    dir,
+                );
+                let selection = ThemeSelection::parse(&label);
+                self.settings_persist(
+                    PartialConfig {
+                        ui: Some(UiSection {
+                            theme: Some(label),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                    |config| config.ui.theme = selection.clone(),
+                )
+            }
+            PanelAction::Cycle(PanelRow::Language, dir) => {
+                let language = super::settings::cycled_language(self.config.ui.language, dir);
+                self.settings_persist(
+                    PartialConfig {
+                        ui: Some(UiSection {
+                            language: Some(language),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                    |config| config.ui.language = language,
+                )
+            }
+            PanelAction::Cycle(PanelRow::WorkingDirectory, dir) => {
+                let value = super::settings::cycled_working_directory(
+                    self.config.general.working_directory,
+                    dir,
+                );
+                self.settings_persist(
+                    PartialConfig {
+                        general: Some(GeneralSection {
+                            working_directory: Some(value),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                    |config| config.general.working_directory = value,
+                )
+            }
+            PanelAction::Step(PanelRow::FontSize, dir) => {
+                let size = super::settings::stepped_font_size(self.config.font.size, dir);
+                self.settings_persist(
+                    PartialConfig {
+                        font: Some(FontSection {
+                            size: Some(size),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                    |config| config.font.size = size,
+                )
+            }
+            PanelAction::Step(PanelRow::NotifyAfter, dir) => {
+                let seconds = super::settings::stepped_after_seconds(
+                    self.config.notifications.after_seconds,
+                    dir,
+                );
+                self.settings_persist(
+                    PartialConfig {
+                        notifications: Some(NotificationsSection {
+                            after_seconds: Some(seconds),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                    |config| config.notifications.after_seconds = seconds,
+                )
+            }
+            PanelAction::Toggle(PanelRow::NotifyEnabled) => {
+                let enabled = !self.config.notifications.enabled;
+                self.settings_persist(
+                    PartialConfig {
+                        notifications: Some(NotificationsSection {
+                            enabled: Some(enabled),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                    |config| config.notifications.enabled = enabled,
+                )
+            }
+            PanelAction::Toggle(PanelRow::UpdateAuto) => match rune_updater::status() {
+                Some(status) => {
+                    rune_updater::request(rune_updater::Action::Automatic(!status.automatic));
+                    true
+                }
+                None => false,
+            },
+            PanelAction::Press(PanelRow::UpdateCheck) => {
+                if rune_updater::status().is_some() {
+                    rune_updater::request(rune_updater::Action::Check);
+                    true
+                } else {
+                    false
+                }
+            }
+            PanelAction::Press(PanelRow::OpenConfig) => {
+                let Some(paths) = self.paths.clone() else {
+                    return false;
+                };
+                if paths.config_file.exists() {
+                    let _ = tx.open_path(paths.config_file.clone());
+                } else {
+                    self.settings.notice = Some(
+                        self.messages
+                            .get(crate::i18n::Message::SettingsNoFile)
+                            .to_owned(),
+                    );
+                }
+                false
+            }
+            _ => false,
+        };
+        if changed {
+            tx.request_poll();
+        }
+        changed
+    }
+
+    fn settings_row_for(&self, section: PanelSection, index: usize) -> Option<PanelRow> {
+        let rows: &[PanelRow] = match section {
+            PanelSection::Appearance => &[PanelRow::Theme, PanelRow::Language, PanelRow::FontSize],
+            PanelSection::Terminal => &[PanelRow::Shell, PanelRow::WorkingDirectory],
+            PanelSection::Notifications => &[PanelRow::NotifyEnabled, PanelRow::NotifyAfter],
+            PanelSection::Updates => &[PanelRow::UpdateCheck, PanelRow::UpdateAuto],
+            PanelSection::ConfigFile => &[PanelRow::OpenConfig],
+        };
+        rows.get(index).copied()
+    }
+
+    fn settings_activate(&mut self, dir: i32, tx: &mut Tx) -> bool {
+        let PanelFocus::Row(index) = self.settings.focus else {
+            return false;
+        };
+        let Some(row) = self.settings_row_for(self.settings.section, index) else {
+            return false;
+        };
+        let step = if dir == 0 { 1 } else { dir };
+        match row {
+            PanelRow::Shell => self.commit_shell(true),
+            PanelRow::Theme | PanelRow::Language | PanelRow::WorkingDirectory => {
+                self.settings_row_action(PanelAction::Cycle(row, step), tx)
+            }
+            PanelRow::FontSize | PanelRow::NotifyAfter => {
+                self.settings_row_action(PanelAction::Step(row, step), tx)
+            }
+            PanelRow::NotifyEnabled | PanelRow::UpdateAuto => {
+                self.settings_row_action(PanelAction::Toggle(row), tx)
+            }
+            PanelRow::UpdateCheck | PanelRow::OpenConfig => {
+                self.settings_row_action(PanelAction::Press(row), tx)
+            }
+        }
+    }
+
+    fn settings_move(&mut self, delta: isize, tx: &mut Tx) {
+        let managed =
+            self.settings.section == PanelSection::Updates && rune_updater::status().is_some();
+        match self.settings.focus {
+            PanelFocus::Sidebar => {
+                self.settings.section = self.settings.section.offset(delta);
+            }
+            PanelFocus::Row(index) => {
+                let count = self.settings.row_count(self.settings.section, managed);
+                if count == 0 {
+                    self.settings.focus = PanelFocus::Sidebar;
+                } else {
+                    let next = (index as isize + delta).rem_euclid(count as isize) as usize;
+                    self.settings.focus = PanelFocus::Row(next);
+                }
+            }
+        }
+        tx.request_poll();
+    }
+
+    fn settings_cycle_focus(&mut self, backwards: bool, tx: &mut Tx) {
+        let managed =
+            self.settings.section == PanelSection::Updates && rune_updater::status().is_some();
+        let count = self.settings.row_count(self.settings.section, managed);
+        if count == 0 {
+            self.settings.focus = PanelFocus::Sidebar;
+            return;
+        }
+        self.settings.focus = match (backwards, self.settings.focus) {
+            (false, PanelFocus::Sidebar) => PanelFocus::Row(0),
+            (false, PanelFocus::Row(index)) if index + 1 < count => PanelFocus::Row(index + 1),
+            (false, PanelFocus::Row(_)) => PanelFocus::Sidebar,
+            (true, PanelFocus::Sidebar) => PanelFocus::Row(count - 1),
+            (true, PanelFocus::Row(0)) => PanelFocus::Sidebar,
+            (true, PanelFocus::Row(index)) => PanelFocus::Row(index - 1),
+        };
+        if !matches!(self.settings.focus, PanelFocus::Row(0))
+            && self.settings.section == PanelSection::Terminal
+        {
+            self.commit_shell(false);
+            self.settings.shell_edit.focused = false;
+        }
+        tx.request_poll();
+    }
+
+    /// Keys while the panel is open: nothing reaches the PTY. Returns false
+    /// only to let the focused shell field keep its editing keys.
+    fn settings_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+        use rune::Key;
+        match event.key {
+            Key::Escape => {
+                self.close_settings();
+                true
+            }
+            Key::Tab => {
+                self.settings_cycle_focus(event.mods.shift, tx);
+                true
+            }
+            Key::Up => {
+                self.settings_move(-1, tx);
+                true
+            }
+            Key::Down => {
+                self.settings_move(1, tx);
+                true
+            }
+            Key::Left => {
+                let changed = self.settings_activate(-1, tx);
+                if !changed {
+                    tx.live_only();
+                }
+                true
+            }
+            Key::Right => {
+                let changed = self.settings_activate(1, tx);
+                if !changed {
+                    tx.live_only();
+                }
+                true
+            }
+            Key::Enter => {
+                if self.settings.shell_edit.focused {
+                    // The field commits on Enter (settings_shell_field_key).
+                    return false;
+                }
+                let changed = self.settings_activate(0, tx);
+                if !changed {
+                    tx.live_only();
+                }
+                true
+            }
+            Key::Text(ref value) if value == " " && event.mods == rune::Mods::default() => {
+                if self.settings.shell_edit.focused {
+                    return false;
+                }
+                let changed = self.settings_activate(0, tx);
+                if !changed {
+                    tx.live_only();
+                }
+                true
+            }
+            _ => {
+                if self.settings.shell_edit.focused
+                    && self.settings.section == PanelSection::Terminal
+                    && self.settings.focus == PanelFocus::Row(0)
+                {
+                    return false;
+                }
+                tx.live_only();
+                true
+            }
+        }
+    }
     fn action_reload_config(&mut self, tx: &mut Tx) -> bool {
         let Some(paths) = self.paths.clone() else {
             return false;
@@ -820,11 +2268,18 @@ impl Cacharrito {
                 });
                 true
             }
+            Action::Search => self.action_search(tx),
+            Action::SplitRight => self.action_split_right(tx),
+            Action::SplitDown => self.action_split_down(tx),
+            Action::ClosePane => self.action_close_pane(tx),
+            Action::FocusNextPane => self.action_focus_pane_cycle(1, tx),
+            Action::FocusPreviousPane => self.action_focus_pane_cycle(-1, tx),
             Action::NewTab => self.action_new_tab(tx),
             Action::CloseTab => self.action_close_tab(tx),
             Action::NextTab => self.action_cycle_tab(1, tx),
             Action::PreviousTab => self.action_cycle_tab(-1, tx),
             Action::ReloadConfig => self.action_reload_config(tx),
+            Action::OpenSettings => self.toggle_settings(tx),
             Action::ToggleFullscreen => {
                 tx.toggle_full_screen();
                 true
@@ -843,21 +2298,17 @@ impl Cacharrito {
     }
 }
 
-/// Display label for a tab: OSC 0/2 title, then cwd basename, then the translated fallback.
-fn tab_label(pane: Option<&Pane>, messages: Messages) -> String {
-    if let Some(terminal) = pane.map(|pane| &pane.terminal) {
-        let title = terminal.title().trim();
-        if !title.is_empty() && title != "Terminal" {
-            return title.to_owned();
-        }
-        if let Some(cwd) = terminal.cwd()
-            && let Some(name) = cwd.file_name()
-            && !name.is_empty()
-        {
-            return name.to_string_lossy().into_owned();
-        }
-    }
-    messages.get(crate::i18n::Message::TabUntitled).to_owned()
+/// Display label for a tab: manual title, then the focused pane's OSC
+/// title, then its cwd basename, then the translated fallback. The
+/// precedence itself lives in core (`tab_display_title`) so the window
+/// title follows exactly the same rules.
+fn tab_label(tab: &cacharrito_core::Tab, pane: Option<&Pane>, messages: Messages) -> String {
+    tab_display_title(
+        tab,
+        pane.map(|p| p.terminal.title()),
+        pane.and_then(|p| p.terminal.cwd().map(|c| c.as_path())),
+    )
+    .unwrap_or_else(|| messages.get(crate::i18n::Message::TabUntitled).to_owned())
 }
 
 /// Resolve the terminal theme from the configuration and installed theme files.
@@ -961,12 +2412,26 @@ pub fn poll(state: &mut Cacharrito, t: f64, tx: &mut Tx) -> bool {
         .as_ref()
         .map(|session| session.config().parse_budget())
         .unwrap_or_default();
-    let damage = state
+    let panes_damage = state
         .session
         .as_mut()
-        .and_then(|session| session.poll_if_needed_for(budget, state.focused));
-    if let Some(damage) = damage {
-        changed |= state.absorb_damage(damage);
+        .and_then(|session| session.poll_if_needed_panes(budget));
+    if let Some(panes_damage) = panes_damage {
+        let focused = state.focused;
+        for (pane_id, damage) in panes_damage {
+            if state.absorb_damage_for(pane_id, damage) {
+                changed = true;
+                // New output (or a resize) in the focused pane moved
+                // grid lines: cached search matches are stale. Mark
+                // dirty now, rebuild lazily on the next search gesture
+                // -- never here in the paint path. Background panes do
+                // not invalidate the focused pane's search.
+                if state.search.open && Some(pane_id) == focused {
+                    state.search.dirty = true;
+                    state.clear_search_highlights();
+                }
+            }
+        }
     }
     // A synchronized update can start after visible output in the same PTY batch.
     if let Some(deadline) = state
@@ -989,6 +2454,8 @@ pub fn poll(state: &mut Cacharrito, t: f64, tx: &mut Tx) -> bool {
     for (pane, event) in events {
         state.handle_event(pane, event, tx);
     }
+    // A pending update fires as soon as every pane is back at a prompt.
+    state.apply_pending_update(tx);
     // The core stores pane title/cwd directly (OSC 0/2/7 and the Linux /proc fallback); mirror
     // the focused pane's latest metadata into app state for the window title and persistence.
     let metadata = state
@@ -1019,32 +2486,65 @@ pub fn poll(state: &mut Cacharrito, t: f64, tx: &mut Tx) -> bool {
     }
     changed |= state.sync_tab_labels();
 
-    // A shell that exits closes its tab immediately; the last tab quits the app.
-    let exited_tabs: Vec<TabId> = state
+    // A shell that exits closes only its own pane; the tab (and app)
+    // survive while sibling panes remain. The last pane of a tab goes
+    // through close_tab, and the last tab quits, as before.
+    let exited_panes: Vec<PaneId> = state
         .session
         .as_ref()
         .map(|session| {
-            let mut tabs = Vec::new();
-            for pane in session.panes() {
-                if matches!(pane.terminal.state(), PaneState::Exited(_))
-                    && let Some(tab) = session.tab_of(pane.id)
-                    && !tabs.contains(&tab)
-                {
-                    tabs.push(tab);
-                }
-            }
-            tabs
+            session
+                .panes()
+                .filter(|pane| matches!(pane.terminal.state(), PaneState::Exited(_)))
+                .map(|pane| pane.id)
+                .collect()
         })
         .unwrap_or_default();
-    for tab in exited_tabs {
-        state.close_tab(tab, tx);
-        changed = true;
-        if state
-            .session
-            .as_ref()
-            .is_none_or(|session| session.tab_count() == 0)
-        {
-            return true;
+    let mut closed_panes: Vec<PaneId> = Vec::new();
+    for pane_id in exited_panes {
+        let placement = state.session.as_ref().and_then(|session| {
+            let tab = session.tab_of(pane_id)?;
+            let leaves = session
+                .layout()
+                .tabs
+                .iter()
+                .find(|t| t.id == tab)
+                .map(|t| cacharrito_core::session::layout::leaves(&t.layout).len())
+                .unwrap_or(0);
+            Some((tab, leaves))
+        });
+        let Some((tab, leaf_count)) = placement else {
+            continue;
+        };
+        if leaf_count > 1 {
+            let closed = state
+                .session
+                .as_mut()
+                .is_some_and(|session| session.close_pane(pane_id));
+            if closed {
+                closed_panes.push(pane_id);
+                changed = true;
+            }
+        } else {
+            state.close_tab(tab, tx);
+            changed = true;
+            if state
+                .session
+                .as_ref()
+                .is_none_or(|session| session.tab_count() == 0)
+            {
+                return true;
+            }
+        }
+    }
+    if !closed_panes.is_empty() {
+        // Core focus already fell to a surviving sibling; mirror that
+        // into targets/search/title, then drop the dead panes' caches.
+        if state.sync_focus() {
+            state.refresh_window_title(tx);
+        }
+        for pane_id in &closed_panes {
+            state.pane_targets.remove(pane_id);
         }
     }
 
@@ -1072,6 +2572,52 @@ pub fn poll(state: &mut Cacharrito, t: f64, tx: &mut Tx) -> bool {
 pub fn on_key(state: &mut Cacharrito, event: &KeyEvent, tx: &mut Tx) -> bool {
     if state.scene.is_some() {
         return false;
+    }
+    if state.search.open {
+        // The bar is open: nothing may reach the PTY. A focused field
+        // keeps its keys (search_field_key handles Escape/Enter there);
+        // this guard covers the toggle chord and the unfocused case.
+        if keys::action(&state.bindings, event) == Some(Action::Search) {
+            state.close_search(tx);
+            return true;
+        }
+        match event.key {
+            rune::Key::Escape => {
+                state.close_search(tx);
+                return true;
+            }
+            rune::Key::Enter => {
+                if !state.search_navigate(if event.mods.shift { -1 } else { 1 }) {
+                    tx.live_only();
+                }
+                return true;
+            }
+            _ => {}
+        }
+        if state.search.edit.focused {
+            // Let the focused field keep its keys.
+            return false;
+        }
+        // Unfocused bar: text editing goes to the query; every other key
+        // is swallowed instead of reaching the shell.
+        match &event.key {
+            rune::Key::Text(value) if !event.mods.ctrl && !event.mods.alt && !event.mods.logo => {
+                state.search.edit.text.push_str(value);
+                state.recompute_search();
+            }
+            rune::Key::Backspace => {
+                state.search.edit.text.pop();
+                state.recompute_search();
+            }
+            _ => {}
+        }
+        return true;
+    }
+    if state.settings.open {
+        // The panel is open: nothing may reach the PTY (search above is
+        // the same pattern). Esc closes back to the terminal. False means
+        // the shell field keeps the key (text editing).
+        return state.settings_key(event, tx);
     }
     if let Some(action) = keys::action(&state.bindings, event) {
         // A bound chord is consumed even when the action is a no-op: letting it fall
@@ -1108,22 +2654,128 @@ pub fn on_key(state: &mut Cacharrito, event: &KeyEvent, tx: &mut Tx) -> bool {
     handled
 }
 
+/// Whether the update pill shows: only a managed install with a verified
+/// new version staged (rune_updater::ready()) gets one; source builds
+/// never reserve the row. The pill applies the same gate to the
+/// button itself.
+fn update_pill_visible(has_ready_version: bool) -> bool {
+    has_ready_version
+}
+
+/// Localized visible update-pill text: a short fixed label with no
+/// version. The version only goes into the pill's help text
+/// (update_pill_label).
+fn update_pill_label(title: &str, version: &str) -> String {
+    format!("{title} · {version}")
+}
+
+fn update_pill_title(messages: Messages, pending: bool) -> &'static str {
+    if pending {
+        messages.get(crate::i18n::Message::UpdatePending)
+    } else {
+        messages.get(crate::i18n::Message::UpdatePill)
+    }
+}
+
+/// The Capturador-style update pill: accent-tinted button painting the
+/// short localized label plus a trailing down-arrow icon (the same
+/// text-glyph approach as the gear and "+" in the tab bar). The version stays
+/// out of the visible pill and only appears in its label/help text.
+/// Clicking installs and restarts (`request_update`); while an update
+/// is pending on busy work it stays disabled. Used in the tab bar's
+/// right-hand group (next to the gear) and, only when the configured
+/// tab bar is `never`, as the slim top row it replaced so the notice
+/// is never lost.
+pub(super) fn update_pill_button(
+    accent: rune::Color,
+    label: &str,
+    help: &str,
+    pending: bool,
+    height: f32,
+) -> rune::El {
+    let mut button = rune::el()
+        .key("rune-update")
+        .h(height)
+        .px(8.0)
+        .center()
+        .radius(10.0)
+        .fill(accent.alpha(0.12))
+        .role("button")
+        .label(help.to_owned())
+        .help(help.to_owned())
+        .disabled(pending)
+        .focusable(!pending)
+        .child(
+            rune::row()
+                .gap(4.0)
+                .items_center()
+                .child(
+                    rune::text(label.to_owned())
+                        .font(rune::TextStyle::new(12.0, 600.0))
+                        .color(accent),
+                )
+                .child(
+                    rune::text("↓")
+                        .font(rune::TextStyle::new(14.0, 600.0))
+                        .color(accent),
+                ),
+        );
+    if !pending {
+        button = button.hover_fill(accent.alpha(0.22)).on_press(
+            move |state: &mut Cacharrito, tx: &mut Tx| {
+                state.request_update(tx);
+            },
+        );
+    }
+    button
+}
+
+/// Whether one pane has work in progress. Only a running pane back at a
+/// prompt (PromptStart) or just past a finished command
+/// (CommandFinished) is idle; a pane with no mark yet (shell starting,
+/// or no OSC 133 shell integration) counts as busy so an update never
+/// interrupts unknown work.
+fn pane_has_work_in_progress(mark: Option<PromptMark>, state: PaneState) -> bool {
+    matches!(state, PaneState::Running)
+        && !matches!(
+            mark,
+            Some(PromptMark::PromptStart | PromptMark::CommandFinished(_))
+        )
+}
 /// Paint the window: terminal grid, cursor overlay or the empty state.
 pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
     // Keep pointer presses on the tab bar from stealing keyboard focus from the terminal.
     cx.keyboard_focus_only();
     let (width, window_height) = cx.window_size();
-    let height = if rune_updater::ready().is_some() {
-        window_height - 23.0
+    let height = window_height;
+    // The update pill lives in the tab bar's right-hand group (next to the
+    // gear); it no longer reserves a row of its own above the bar.
+    let update = if update_pill_visible(rune_updater::ready().is_some()) {
+        rune_updater::ready().map(|version| {
+            let title = update_pill_title(state.messages, state.update_pending);
+            (
+                title,
+                update_pill_label(title, &version.to_string()),
+                state.update_pending,
+            )
+        })
     } else {
-        window_height
+        None
     };
     let reduced_motion = cx.is_reduced_motion();
     state.reduced_motion.set(reduced_motion);
 
-    let show_tabs = state.tab_bar_visible();
+    // A ready update pulls the bar in (unless it is configured `never`),
+    // so the pill always sits next to the gear instead of on its own row.
+    let show_tabs = state.tab_bar_visible()
+        || (update.is_some() && !matches!(state.config.ui.tab_bar, TabBar::Never));
     let bar_height = if show_tabs { tabs::BAR_HEIGHT } else { 0.0 };
-    let terminal_height = (height - bar_height).max(0.0);
+    let search_height = if state.search.open {
+        SEARCH_BAR_HEIGHT
+    } else {
+        0.0
+    };
+    let terminal_height = (height - bar_height - search_height).max(0.0);
     let metrics = state.metrics();
     state
         .requested_size
@@ -1133,23 +2785,36 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
         .w_full()
         .h_full()
         .fill(state.appearance.background);
-    let scheduled = rune_updater::status().is_some_and(|s| s.on_quit);
-    let title = match (state.messages.language() == Language::Es, scheduled) {
-        (true, false) => "Actualizar al salir",
-        (false, false) => "Update on quit",
-        (true, true) => "Se actualizará al salir · Cancelar",
-        (false, true) => "Will update on quit · Cancel",
-    };
-    root = rune_updater::pill!(@label on_press, root, title, state.appearance.ui.accent, true,
-        move |_: &mut Cacharrito, _: &mut rune::Tx| {
-            rune_updater::request(rune_updater::Action::OnQuit(!scheduled));
-        }
-    );
+    // Only a bar configured "never" keeps the old slim top row, so a
+    // ready update stays visible even with the tab bar (and gear) hidden.
+    if !show_tabs && let Some((label, help, pending)) = &update {
+        root = root.child(update_pill_button(
+            state.appearance.ui.accent,
+            label,
+            help,
+            *pending,
+            23.0,
+        ));
+    }
     if show_tabs {
         let entries = state.tab_entries();
-        if let Some(bar) = tabs::view(&entries, width, &state.appearance, state.messages) {
+        let editing = state.editing_tab.map(|id| (id, &state.rename_edit));
+        if let Some(bar) = tabs::view(
+            &entries,
+            width,
+            &state.appearance,
+            state.messages,
+            editing,
+            state.settings.open,
+            update
+                .as_ref()
+                .map(|(label, help, pending)| (*label, help.as_str(), *pending)),
+        ) {
             root = root.child(bar);
         }
+    }
+    if state.settings.open {
+        return root.child(super::settings::view(state));
     }
     let target = &state.target;
     if target.buffer.row_count() == 0 {
@@ -1158,25 +2823,26 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
     }
 
     let (pad_x, pad_y) = state.padding();
-    let surface = RuneTerminalSurface(state.focused)
-        .view(
-            target,
-            &state.appearance,
-            metrics,
-            state.cursor_shown(target.cursor, reduced_motion),
-        )
-        .px(pad_x)
-        .py(pad_y)
-        .key("cacharrito.viewport")
-        .cursor(rune::Cursor::Text)
-        .on_wheel(|s: &mut Cacharrito, event, tx| {
-            if event.cancelled || !s.wheel(event.dy) {
-                tx.live_only();
-            }
-            true
-        })
-        .on_drag(|s: &mut Cacharrito, drag, _| s.drag(drag));
-    root.child(rune::el().w_full().grow(1.0).min_h(0.0).child(surface))
+    let body = state.pane_tree_view(
+        metrics,
+        reduced_motion,
+        (width - 2.0 * pad_x).max(0.0),
+        (terminal_height - 2.0 * pad_y).max(0.0),
+    );
+    let root = root.child(
+        rune::el()
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .px(pad_x)
+            .py(pad_y)
+            .child(body),
+    );
+    if state.search.open {
+        root.child(state.search_bar())
+    } else {
+        root
+    }
 }
 
 /// Pointer positions are in local layout points, while history uses negative lines.
@@ -1581,6 +3247,65 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn update_pill_title_is_localized() {
+        let en = Messages::new(Language::En);
+        let es = Messages::new(Language::Es);
+        // Visible pill text is fixed and short: no version.
+        assert_eq!(update_pill_title(en, false), "Update");
+        assert_eq!(update_pill_title(es, false), "Actualizar");
+        assert_eq!(update_pill_title(en, true), "Pending");
+        assert_eq!(update_pill_title(es, true), "Pendiente");
+        // The version only reaches the pill through its help text.
+        assert_eq!(
+            update_pill_label(update_pill_title(es, false), "0.2.0"),
+            "Actualizar · 0.2.0"
+        );
+        assert_eq!(
+            update_pill_label(update_pill_title(en, true), "0.2.0"),
+            "Pending · 0.2.0"
+        );
+    }
+
+    #[test]
+    fn update_pill_shows_only_with_a_ready_version() {
+        assert!(update_pill_visible(true));
+        assert!(!update_pill_visible(false));
+    }
+
+    #[test]
+    fn work_in_progress_follows_osc133_marks() {
+        // Idle at a prompt, or just past a finished command: no work.
+        assert!(!pane_has_work_in_progress(
+            Some(PromptMark::PromptStart),
+            PaneState::Running
+        ));
+        assert!(!pane_has_work_in_progress(
+            Some(PromptMark::CommandFinished(Some(0))),
+            PaneState::Running
+        ));
+        // Command started or producing output: work in progress.
+        assert!(pane_has_work_in_progress(
+            Some(PromptMark::CommandStart),
+            PaneState::Running
+        ));
+        assert!(pane_has_work_in_progress(
+            Some(PromptMark::CommandOutput),
+            PaneState::Running
+        ));
+        // No mark yet (shell starting, or no shell integration): busy,
+        // so an update never interrupts unknown work blind.
+        assert!(pane_has_work_in_progress(None, PaneState::Running));
+        // Exited or terminating panes hold no work.
+        assert!(!pane_has_work_in_progress(
+            Some(PromptMark::CommandOutput),
+            PaneState::Exited(ExitStatus {
+                code: Some(0),
+                success: true,
+            }),
+        ));
+        assert!(!pane_has_work_in_progress(None, PaneState::Terminating));
+    }
     fn osc7_updates_state_and_new_tabs_inherit_it() {
         let (app, log, root) =
             app_with_mock_session("cwd-state", CacharritoConfig::default(), Cli::default());
@@ -1769,8 +3494,56 @@ mod tests {
                 .any(|element| element.truncate && element.text_cut),
             "long tab titles truncate instead of overflowing"
         );
-        rt.try_click("cacharrito.tab.new")
-            .expect("the + action stays visible and clickable beside the scroll strip");
+        // The + sits in the strip after the last tab, so with many tabs in a
+        // narrow window it scrolls with the sequence instead of staying put.
+        let new_rect = element_rect(&rt, "cacharrito.tab.new");
+        let last_rect = element_rect(&rt, "cacharrito.tab.7");
+        assert!(
+            new_rect[0] >= last_rect[0] + last_rect[2] - 0.01,
+            "the + follows the last tab: new {:?} last {:?}",
+            new_rect,
+            last_rect
+        );
+    }
+
+    #[test]
+    fn new_tab_sits_after_last_tab_before_the_gear() {
+        let root = TempRoot::new("scene-tabs-order");
+        let mut app = Cacharrito::new(Loaded {
+            config: CacharritoConfig::default(),
+            paths: root.paths(),
+            ..Loaded::default()
+        });
+        app.load_scene("tabs-dark", OwnedScreen::blank(TermSize::new(20, 5)));
+        app.set_scene_tabs(&[("build", true), ("cacharrito", false), ("logs", false)]);
+        let mut rt = Runtime::new(app, view, (960.0, 600.0), Env::new(true, 1.0));
+        rt.frame(0.0);
+        let last_rect = element_rect(&rt, "cacharrito.tab.2");
+        let new_rect = element_rect(&rt, "cacharrito.tab.new");
+        let gear_rect = element_rect(&rt, "cacharrito.settings.button");
+        assert!(
+            new_rect[0] >= last_rect[0] + last_rect[2] - 0.01,
+            "the + comes after the last tab: new {:?} last {:?}",
+            new_rect,
+            last_rect
+        );
+        assert!(
+            new_rect[0] - (last_rect[0] + last_rect[2]) < 12.0,
+            "the + stays glued to the last tab: new {:?} last {:?}",
+            new_rect,
+            last_rect
+        );
+        assert!(
+            gear_rect[0] > new_rect[0] + new_rect[2] - 0.01,
+            "the gear stays in the right-hand group: gear {:?} new {:?}",
+            gear_rect,
+            new_rect
+        );
+        assert!(
+            gear_rect[0] + gear_rect[2] > 940.0,
+            "the gear stays anchored right: {:?}",
+            gear_rect
+        );
     }
 
     #[test]
@@ -1864,6 +3637,106 @@ mod tests {
     }
 
     #[test]
+    fn panel_persist_validates_before_writing_and_preserves_the_file() {
+        let root = TempRoot::new("panel-save");
+        let paths = root.paths();
+        std::fs::create_dir_all(paths.config_file.parent().unwrap()).unwrap();
+        let original = "# keep me\nschema-version = 1\n[font]\nsize = 9.0\n";
+        std::fs::write(&paths.config_file, original).unwrap();
+        let loaded = Loaded {
+            config: CacharritoConfig::default(),
+            paths: paths.clone(),
+            diagnostics: Diagnostics::default(),
+            sources: Vec::new(),
+            read_only: false,
+        };
+        let mut app = Cacharrito::new(loaded);
+        app.settings.open = true;
+
+        // A valid edit persists through the comment-preserving save.
+        let saved = app.settings_persist(
+            PartialConfig {
+                notifications: Some(NotificationsSection {
+                    enabled: Some(true),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            |config| config.notifications.enabled = true,
+        );
+        assert!(saved);
+        assert!(app.config.notifications.enabled);
+        let written = std::fs::read_to_string(&paths.config_file).unwrap();
+        assert!(written.contains("# keep me"), "{written}");
+        assert!(written.contains("enabled = true"), "{written}");
+
+        // An invalid candidate is rejected before anything is written.
+        let before = std::fs::read_to_string(&paths.config_file).unwrap();
+        let saved = app.settings_persist(
+            PartialConfig {
+                font: Some(FontSection {
+                    size: Some(200.0),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            |config| config.font.size = 200.0,
+        );
+        assert!(!saved);
+        assert_eq!(app.config.font.size, CacharritoConfig::default().font.size);
+        assert_eq!(std::fs::read_to_string(&paths.config_file).unwrap(), before);
+        assert!(app.settings.notice.is_some());
+
+        // Read-only (newer schema) never writes either.
+        app.config_read_only = true;
+        let saved = app.settings_persist(
+            PartialConfig {
+                notifications: Some(NotificationsSection {
+                    enabled: Some(false),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            |config| config.notifications.enabled = false,
+        );
+        assert!(!saved);
+        assert!(app.config.notifications.enabled);
+    }
+
+    #[test]
+    fn panel_keys_toggle_without_reaching_the_pty_and_escape_closes() {
+        let (app, log, root) =
+            app_with_mock_session("panel-keys", CacharritoConfig::default(), Cli::default());
+        let handle = log.handles()[0].clone();
+        let mut rt = runtime(app);
+        rt.state.settings.open = true;
+        rt.state.settings.section = PanelSection::Notifications;
+        rt.state.settings.focus = PanelFocus::Sidebar;
+        let mut t = 0.0;
+        settle_frames(&mut rt, &mut t, 2);
+        assert!(rt.find("cacharrito.settings").is_some(), "panel renders");
+
+        // Tab into the first row, Right toggles it: saved, PTY untouched.
+        rt.key(key(RuneKey::Tab, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.settings.focus, PanelFocus::Row(0));
+        rt.key(key(RuneKey::Right, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 2);
+        assert!(rt.state.config.notifications.enabled);
+        assert!(
+            handle.written().is_empty(),
+            "panel keys must not reach the PTY"
+        );
+        let written = std::fs::read_to_string(root.paths().config_file).unwrap_or_default();
+        assert!(written.contains("enabled = true"), "{written}");
+
+        // Escape closes back to the terminal, still without PTY input.
+        rt.key(key(RuneKey::Escape, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert!(!rt.state.settings.open);
+        assert!(handle.written().is_empty());
+    }
+    #[test]
     fn applying_a_reload_rebuilds_config_appearance_messages_and_bindings() {
         let loaded = Loaded {
             config: CacharritoConfig::default(),
@@ -1893,6 +3766,703 @@ mod tests {
             app.bindings.get(&"ctrl+shift+k".parse().unwrap()),
             Some(&Action::NewTab)
         );
+    }
+
+    #[test]
+    fn search_bar_opens_types_navigates_wraps_and_escapes_without_pty_input() {
+        let (app, log, _root) =
+            app_with_mock_session("search-ui", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let handle = log.handles()[0].clone();
+        let mut t = 0.0;
+        pump_output(
+            &mut rt,
+            &handle,
+            b"alpha needle\r\nbeta\r\ngamma needle\r\n",
+            0.0,
+        );
+
+        // Ctrl+Shift+F opens the bar; nothing reaches the PTY.
+        rt.key(key(RuneKey::Command('f'), mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        assert!(rt.state.search.open, "search bar should open");
+        assert!(rt.find("cacharrito.searchbar").is_some());
+
+        // Typing fills the query and finds both matches in the scrollback.
+        for ch in "needle".chars() {
+            rt.key(key(RuneKey::Text(ch.to_string()), Mods::NONE));
+            settle_frames(&mut rt, &mut t, 1);
+        }
+        assert_eq!(rt.state.search.edit.text, "needle");
+        assert_eq!(rt.state.search.matches.len(), 2);
+        assert_eq!(rt.state.search.current, None);
+        assert!(
+            handle.written().is_empty(),
+            "query keys must not reach the PTY"
+        );
+
+        // Enter walks the matches and wraps; Shift+Enter goes back.
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.search.current, Some(0));
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.search.current, Some(1));
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.search.current, Some(0), "next wraps to the first");
+        rt.key(key(RuneKey::Enter, mods(false, true)));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(
+            rt.state.search.current,
+            Some(1),
+            "previous wraps to the last"
+        );
+        assert!(handle.written().is_empty());
+
+        // Escape closes, clears highlights and leaves the PTY untouched;
+        // typing afterwards reaches the shell again.
+        rt.key(key(RuneKey::Escape, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert!(!rt.state.search.open);
+        assert!(rt.state.target.search_matches.is_empty());
+        assert!(handle.written().is_empty());
+        rt.key(key(RuneKey::Text(String::from("x")), Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(handle.written(), b"x");
+    }
+
+    #[test]
+    fn search_recomputes_lazily_after_new_output() {
+        let (app, log, _root) =
+            app_with_mock_session("search-dirty", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let handle = log.handles()[0].clone();
+        let mut t = 0.0;
+        pump_output(&mut rt, &handle, b"one needle\r\n", 0.0);
+        rt.key(key(RuneKey::Command('f'), mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        for ch in "needle".chars() {
+            rt.key(key(RuneKey::Text(ch.to_string()), Mods::NONE));
+            settle_frames(&mut rt, &mut t, 1);
+        }
+        assert_eq!(rt.state.search.matches.len(), 1);
+
+        // New output marks the cache dirty and drops the highlights, but
+        // the stale list is kept until the next search gesture.
+        pump_output(&mut rt, &handle, b"two needle\r\n", 1.0);
+        settle_frames(&mut rt, &mut t, 1);
+        assert!(rt.state.search.dirty);
+        assert!(rt.state.target.search_matches.is_empty());
+        assert_eq!(rt.state.search.matches.len(), 1, "stale cache kept");
+
+        // Navigating rebuilds first, then lands on a match.
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.search.matches.len(), 2);
+        assert!(rt.state.search.current.is_some());
+        assert!(!rt.state.search.dirty);
+    }
+
+    fn cell_point(state: &Cacharrito, col: usize, row: usize) -> (f32, f32) {
+        let metrics = state.metrics();
+        let (px, py) = state.padding();
+        (
+            px + (col as f32 + 0.5) * metrics.cell_w,
+            py + (row as f32 + 0.5) * metrics.line_h,
+        )
+    }
+
+    fn ctrl_click(rt: &mut Runtime<Cacharrito>, x: f32, y: f32, t: &mut f64) {
+        rt.physical_input(rune::PhysicalInput::Modifiers(Mods {
+            ctrl: true,
+            ..Mods::NONE
+        }));
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        *t += 0.016;
+        rt.frame(*t);
+        rt.physical_input(rune::PhysicalInput::Modifiers(Mods::NONE));
+    }
+
+    #[test]
+    fn ctrl_click_on_osc8_cell_opens_url_plain_click_selects() {
+        let (app, log, _root) =
+            app_with_mock_session("link-osc8", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let handle = log.handles()[0].clone();
+        let mut t = 0.0;
+        pump_output(
+            &mut rt,
+            &handle,
+            b"\x1b]8;;https://example.com\x1b\\hello\x1b]8;;\x1b\\ world\r\n",
+            0.0,
+        );
+        let (x, y) = cell_point(&rt.state, 2, 0);
+
+        ctrl_click(&mut rt, x, y, &mut t);
+        assert_eq!(rt.take_url_requests(), ["https://example.com"]);
+        assert!(rt.take_path_requests().is_empty());
+        assert!(handle.written().is_empty(), "nothing reaches the PTY");
+        assert!(
+            rt.state.target.selection.is_none(),
+            "Ctrl+click on a link must not start a selection"
+        );
+
+        // A plain press+drag still selects, exactly as before this
+        // gesture existed.
+        let (x2, _) = cell_point(&rt.state, 4, 0);
+        rt.pointer_down(x, y);
+        rt.pointer_move(x2, y);
+        rt.pointer_up(x2, y);
+        t += 0.016;
+        rt.frame(t);
+        assert!(rt.take_url_requests().is_empty());
+        assert!(rt.take_path_requests().is_empty());
+        assert!(handle.written().is_empty());
+        assert!(
+            rt.state.target.selection.is_some(),
+            "plain click still selects"
+        );
+    }
+
+    #[test]
+    fn ctrl_click_on_plain_url_and_paths_opens_them() {
+        let (app, log, root) =
+            app_with_mock_session("link-plain", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let handle = log.handles()[0].clone();
+        let mut t = 0.0;
+        pump_output(
+            &mut rt,
+            &handle,
+            b"see https://example.org/docs now\r\nrun /tmp/notes.txt\r\ncat src/main.rs\r\nfile file:///tmp/my%20file.txt\r\n",
+            0.0,
+        );
+
+        let (x, y) = cell_point(&rt.state, 12, 0);
+        ctrl_click(&mut rt, x, y, &mut t);
+        assert_eq!(rt.take_url_requests(), ["https://example.org/docs"]);
+
+        let (x, y) = cell_point(&rt.state, 8, 1);
+        ctrl_click(&mut rt, x, y, &mut t);
+        let paths = rt.take_path_requests();
+        assert_eq!(paths.len(), 1);
+        assert_eq!(paths[0].path, PathBuf::from("/tmp/notes.txt"));
+        assert_eq!(paths[0].action, rune::PathAction::Open);
+
+        // Relative paths resolve against the pane cwd (the temp root the
+        // mock session spawns in).
+        let (x, y) = cell_point(&rt.state, 6, 2);
+        ctrl_click(&mut rt, x, y, &mut t);
+        let paths = rt.take_path_requests();
+        assert_eq!(paths.len(), 1);
+        assert_eq!(paths[0].path, root.path().join("src/main.rs"));
+
+        let (x, y) = cell_point(&rt.state, 8, 3);
+        ctrl_click(&mut rt, x, y, &mut t);
+        let paths = rt.take_path_requests();
+        assert_eq!(paths.len(), 1);
+        assert_eq!(paths[0].path, PathBuf::from("/tmp/my file.txt"));
+
+        assert!(handle.written().is_empty());
+    }
+
+    #[test]
+    fn ctrl_click_never_opens_forbidden_schemes_and_maps_wide_cells() {
+        let (app, log, _root) = app_with_mock_session(
+            "link-forbidden",
+            CacharritoConfig::default(),
+            Cli::default(),
+        );
+        let mut rt = runtime(app);
+        let handle = log.handles()[0].clone();
+        let mut t = 0.0;
+        pump_output(
+            &mut rt,
+            &handle,
+            b"\x1b]8;;javascript:alert(1)\x1b\\clickme\x1b]8;;\x1b\\\r\n",
+            0.0,
+        );
+        pump_output(
+            &mut rt,
+            &handle,
+            "界 https://wide.example/path\r\n".as_bytes(),
+            0.5,
+        );
+
+        // OSC 8 with a forbidden scheme: consumed, nothing opened.
+        let (x, y) = cell_point(&rt.state, 2, 0);
+        ctrl_click(&mut rt, x, y, &mut t);
+        assert!(rt.take_url_requests().is_empty());
+        assert!(rt.take_path_requests().is_empty());
+
+        // Plain URL after a wide glyph: the clicked cell column (12)
+        // lands inside the URL token.
+        let (x, y) = cell_point(&rt.state, 12, 1);
+        ctrl_click(&mut rt, x, y, &mut t);
+        assert_eq!(rt.take_url_requests(), ["https://wide.example/path"]);
+
+        // Ctrl+click on empty space opens nothing.
+        let (x, y) = cell_point(&rt.state, 60, 10);
+        ctrl_click(&mut rt, x, y, &mut t);
+        assert!(rt.take_url_requests().is_empty());
+        assert!(rt.take_path_requests().is_empty());
+        assert!(handle.written().is_empty());
+    }
+
+    fn element_rect(rt: &Runtime<Cacharrito>, key: &str) -> [f32; 4] {
+        rt.elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("element {key} should exist"))
+            .rect
+    }
+
+    #[test]
+    fn split_right_makes_two_panes_typing_and_focus_follow() {
+        let (app, log, _root) =
+            app_with_mock_session("split-ui", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        let first = rt.state.focused.unwrap();
+        let left_handle = log.handles()[0].clone();
+        pump_output(&mut rt, &left_handle, b"left-content\r\n", 0.0);
+
+        // Ctrl+Shift+Enter splits the focused pane in half.
+        rt.key(key(RuneKey::Enter, mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        let session = rt.state.session.as_ref().unwrap();
+        assert_eq!(session.pane_count(), 2);
+        let second = session.focused_pane().unwrap();
+        assert_ne!(second, first, "the new pane takes focus");
+        let first_size = session.pane(first).unwrap().size;
+        let second_size = session.pane(second).unwrap().size;
+        assert!(
+            first_size.cols.abs_diff(second_size.cols) <= 1,
+            "50/50 split: {} vs {}",
+            first_size.cols,
+            second_size.cols
+        );
+        assert_eq!(first_size.rows, second_size.rows);
+        let handles = log.handles();
+        assert_eq!(handles.len(), 2);
+
+        // Both surfaces exist side by side.
+        let first_rect = element_rect(&rt, &format!("cacharrito.pane.{}", first.value()));
+        let second_rect = element_rect(&rt, &format!("cacharrito.pane.{}", second.value()));
+        assert!(
+            second_rect[0] > first_rect[0],
+            "second pane is to the right"
+        );
+        assert!(first_rect[2] > 0.0 && second_rect[2] > 0.0);
+
+        // Typing goes to the new focused pane only.
+        rt.key(key(RuneKey::Text(String::from("x")), Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(handles[1].written(), b"x");
+        assert!(handles[0].written().is_empty());
+
+        // Clicking the left pane returns focus and typing to it.
+        rt.pointer_down(
+            first_rect[0] + first_rect[2] * 0.5,
+            first_rect[1] + first_rect[3] * 0.5,
+        );
+        rt.pointer_up(
+            first_rect[0] + first_rect[2] * 0.5,
+            first_rect[1] + first_rect[3] * 0.5,
+        );
+        settle_frames(&mut rt, &mut t, 2);
+        assert_eq!(rt.state.focused, Some(first));
+        rt.key(key(RuneKey::Text(String::from("y")), Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(handles[0].written(), b"y");
+
+        // F6 / Shift+F6 cycle pane focus by keyboard.
+        rt.key(key(RuneKey::Function(6), Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.focused, Some(second));
+        rt.key(key(RuneKey::Function(6), mods(false, true)));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.focused, Some(first));
+    }
+
+    #[test]
+    fn close_pane_and_shell_exit_close_only_that_pane() {
+        let (app, log, _root) =
+            app_with_mock_session("split-close", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        let first = rt.state.focused.unwrap();
+        let left_handle = log.handles()[0].clone();
+        pump_output(&mut rt, &left_handle, b"keepme\r\n", 0.0);
+        rt.key(key(RuneKey::Enter, mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        assert_eq!(rt.state.session.as_ref().unwrap().pane_count(), 2);
+
+        // Ctrl+Shift+Backspace closes the focused (right) pane; the tab
+        // and the left pane with its content survive.
+        rt.key(key(RuneKey::Backspace, mods(true, true)));
+        settle_frames(&mut rt, &mut t, 2);
+        let session = rt.state.session.as_ref().unwrap();
+        assert_eq!(session.tab_count(), 1);
+        assert_eq!(session.pane_count(), 1);
+        assert_eq!(rt.state.focused, Some(first));
+        assert!(row_text(&rt.state.target.buffer, 0).contains("keepme"));
+
+        // Split again, then make the new shell exit: only that pane
+        // closes, tab and window stay alive.
+        rt.key(key(RuneKey::Enter, mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        let right_handle = log.handles()[2].clone();
+        right_handle.set_exit(Some(cacharrito_core::ExitStatus {
+            code: Some(0),
+            success: true,
+        }));
+        rt.state.session.as_ref().unwrap().wake().wake();
+        settle_frames(&mut rt, &mut t, 3);
+        let session = rt.state.session.as_ref().unwrap();
+        assert_eq!(session.tab_count(), 1, "tab survives a pane exit");
+        assert_eq!(session.pane_count(), 1, "only the exited pane closed");
+        assert_eq!(rt.state.focused, Some(first));
+        assert!(row_text(&rt.state.target.buffer, 0).contains("keepme"));
+    }
+
+    #[test]
+    fn divider_drag_commits_ratio_on_release_only() {
+        let (app, _log, _root) =
+            app_with_mock_session("split-divider", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        let first = rt.state.focused.unwrap();
+        rt.key(key(RuneKey::Enter, mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        let before = rt
+            .state
+            .session
+            .as_ref()
+            .unwrap()
+            .pane(first)
+            .unwrap()
+            .size
+            .cols;
+
+        let divider = rt
+            .elements()
+            .into_iter()
+            .find(|e| {
+                e.key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("cacharrito.divider."))
+            })
+            .expect("divider element")
+            .rect;
+        let (cx, cy) = (divider[0] + divider[2] * 0.5, divider[1] + divider[3] * 0.5);
+        rt.pointer_down(cx, cy);
+        rt.pointer_move(cx + 80.0, cy);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(
+            rt.state
+                .session
+                .as_ref()
+                .unwrap()
+                .pane(first)
+                .unwrap()
+                .size
+                .cols,
+            before,
+            "no reflow while dragging"
+        );
+        rt.pointer_up(cx + 80.0, cy);
+        settle_frames(&mut rt, &mut t, 2);
+        let after = rt
+            .state
+            .session
+            .as_ref()
+            .unwrap()
+            .pane(first)
+            .unwrap()
+            .size
+            .cols;
+        assert!(
+            after > before,
+            "release commits a wider first pane: {before} -> {after}"
+        );
+    }
+
+    #[test]
+    fn second_pane_ctrl_click_search_reset_and_tab_title() {
+        let (app, log, _root) = app_with_mock_session(
+            "split-interact",
+            CacharritoConfig::default(),
+            Cli::default(),
+        );
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        let first = rt.state.focused.unwrap();
+        rt.key(key(RuneKey::Enter, mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        let second = rt.state.focused.unwrap();
+        assert_ne!(second, first);
+        let handles = log.handles();
+
+        // Ctrl+click in the second pane opens that pane's OSC 8 link.
+        pump_output(
+            &mut rt,
+            &handles[1],
+            b"\x1b]8;;https://second.example\x1b\\link2\x1b]8;;\x1b\\\r\n",
+            1.0,
+        );
+        settle_frames(&mut rt, &mut t, 2);
+        let metrics = rt.state.metrics();
+        let rect = element_rect(&rt, &format!("cacharrito.pane.{}", second.value()));
+        let (x, y) = (
+            rect[0] + (1.5) * metrics.cell_w,
+            rect[1] + metrics.line_h * 0.5,
+        );
+        ctrl_click(&mut rt, x, y, &mut t);
+        assert_eq!(rt.take_url_requests(), ["https://second.example"]);
+        assert!(handles[1].written().is_empty());
+
+        // Opening search and then clicking the other pane closes it.
+        rt.key(key(RuneKey::Command('f'), mods(true, true)));
+        settle_frames(&mut rt, &mut t, 2);
+        assert!(rt.state.search.open);
+        let first_rect = element_rect(&rt, &format!("cacharrito.pane.{}", first.value()));
+        rt.pointer_down(
+            first_rect[0] + first_rect[2] * 0.5,
+            first_rect[1] + first_rect[3] * 0.5,
+        );
+        rt.pointer_up(
+            first_rect[0] + first_rect[2] * 0.5,
+            first_rect[1] + first_rect[3] * 0.5,
+        );
+        settle_frames(&mut rt, &mut t, 2);
+        assert_eq!(rt.state.focused, Some(first));
+        assert!(!rt.state.search.open, "pane change closes search");
+        assert!(rt.state.target.search_matches.is_empty());
+
+        // The tab label follows the focused pane's OSC title.
+        pump_output(&mut rt, &handles[0], b"\x1b]2;firstpane\x07", 2.0);
+        pump_output(&mut rt, &handles[1], b"\x1b]2;secondpane\x07", 2.5);
+        settle_frames(&mut rt, &mut t, 2);
+        assert_eq!(rt.state.tab_entries()[0].label, "firstpane");
+        let second_rect = element_rect(&rt, &format!("cacharrito.pane.{}", second.value()));
+        rt.pointer_down(
+            second_rect[0] + second_rect[2] * 0.5,
+            second_rect[1] + second_rect[3] * 0.5,
+        );
+        rt.pointer_up(
+            second_rect[0] + second_rect[2] * 0.5,
+            second_rect[1] + second_rect[3] * 0.5,
+        );
+        settle_frames(&mut rt, &mut t, 2);
+        assert_eq!(rt.state.focused, Some(second));
+        assert_eq!(rt.state.tab_entries()[0].label, "secondpane");
+    }
+
+    fn double_click_at(rt: &mut Runtime<Cacharrito>, x: f32, y: f32, t: &mut f64) {
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        *t += 0.05;
+        rt.frame(*t);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        *t += 0.05;
+        rt.frame(*t);
+    }
+
+    fn manual_title(rt: &Runtime<Cacharrito>, tab_id: TabId) -> Option<String> {
+        rt.state
+            .session
+            .as_ref()?
+            .layout()
+            .tabs
+            .iter()
+            .find(|t| t.id == tab_id)
+            .and_then(|t| t.manual_title.clone())
+    }
+
+    #[test]
+    fn double_click_rename_enter_esc_and_clear() {
+        let (app, log, _root) =
+            app_with_mock_session("rename-ui", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        // A second tab makes the bar visible (auto hides a single tab).
+        rt.key(key(RuneKey::Command('t'), mods(true, true)));
+        settle_frames(&mut rt, &mut t, 2);
+        let tabs: Vec<TabId> = rt
+            .state
+            .session
+            .as_ref()
+            .unwrap()
+            .layout()
+            .tabs
+            .iter()
+            .map(|tab| tab.id)
+            .collect();
+        let first_tab = tabs[0];
+        let handles = log.handles();
+        let (tab_x, tab_y) = rt
+            .find(&format!("cacharrito.tab.{}", first_tab.value()))
+            .expect("first tab element");
+
+        // Double-click opens the editor on that tab (and activates it).
+        double_click_at(&mut rt, tab_x, tab_y, &mut t);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.editing_tab, Some(first_tab));
+        assert_eq!(rt.state.tab, Some(first_tab));
+        assert!(
+            rt.find(&format!("cacharrito.tab.rename.{}", first_tab.value()))
+                .is_some()
+        );
+        assert_eq!(
+            rt.state.rename_edit.text, "",
+            "no manual title yet: empty seed"
+        );
+
+        // Typing stays in the editor; nothing reaches either PTY.
+        for ch in "db".chars() {
+            rt.key(key(RuneKey::Text(ch.to_string()), Mods::NONE));
+            settle_frames(&mut rt, &mut t, 1);
+        }
+        assert_eq!(rt.state.rename_edit.text, "db");
+        assert!(handles.iter().all(|h| h.written().is_empty()));
+
+        // Enter applies: label and window title show the manual name.
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.editing_tab, None);
+        assert_eq!(manual_title(&rt, first_tab).as_deref(), Some("db"));
+        assert_eq!(rt.state.tab_entries()[0].label, "db");
+        assert_eq!(rt.state.focused_tab_display_title().as_deref(), Some("db"));
+
+        // A later OSC title does not overwrite the manual name.
+        pump_output(&mut rt, &handles[0], b"\x1b]2;shelltitle\x07", 1.0);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.tab_entries()[0].label, "db");
+
+        // Reopening seeds with the manual title; clearing it (confirm
+        // empty) returns to the automatic OSC name.
+        double_click_at(&mut rt, tab_x, tab_y, &mut t);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.rename_edit.text, "db");
+        for _ in 0..2 {
+            rt.key(key(RuneKey::Backspace, Mods::NONE));
+            settle_frames(&mut rt, &mut t, 1);
+        }
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(manual_title(&rt, first_tab), None);
+        assert_eq!(rt.state.tab_entries()[0].label, "shelltitle");
+
+        // Confirming an untouched empty seed does not pin the
+        // automatic name as a manual one.
+        double_click_at(&mut rt, tab_x, tab_y, &mut t);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.rename_edit.text, "");
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(manual_title(&rt, first_tab), None);
+        assert_eq!(rt.state.tab_entries()[0].label, "shelltitle");
+
+        assert!(handles.iter().all(|h| h.written().is_empty()));
+    }
+
+    #[test]
+    fn double_click_rename_escape_cancels_without_touching_pty() {
+        // Separate runtime: Rune counts rapid successive presses as one
+        // multi-click run, so a fourth pair in one runtime is not a
+        // fresh double-click.
+        let (app, log, _root) =
+            app_with_mock_session("rename-esc", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        rt.key(key(RuneKey::Command('t'), mods(true, true)));
+        settle_frames(&mut rt, &mut t, 2);
+        let first_tab = rt.state.session.as_ref().unwrap().layout().tabs[0].id;
+        let handles = log.handles();
+        let (tab_x, tab_y) = rt
+            .find(&format!("cacharrito.tab.{}", first_tab.value()))
+            .expect("first tab element");
+        double_click_at(&mut rt, tab_x, tab_y, &mut t);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.editing_tab, Some(first_tab));
+        for ch in "zz".chars() {
+            rt.key(key(RuneKey::Text(ch.to_string()), Mods::NONE));
+            settle_frames(&mut rt, &mut t, 1);
+        }
+        assert_eq!(rt.state.rename_edit.text, "zz");
+        rt.key(key(RuneKey::Escape, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.editing_tab, None);
+        assert_eq!(manual_title(&rt, first_tab), None);
+        assert!(handles.iter().all(|h| h.written().is_empty()));
+    }
+
+    #[test]
+    fn rename_editor_is_cancelled_by_tab_and_pane_focus_changes() {
+        let (app, log, _root) =
+            app_with_mock_session("rename-cancel", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        rt.key(key(RuneKey::Command('t'), mods(true, true)));
+        settle_frames(&mut rt, &mut t, 2);
+        let tabs: Vec<TabId> = rt
+            .state
+            .session
+            .as_ref()
+            .unwrap()
+            .layout()
+            .tabs
+            .iter()
+            .map(|tab| tab.id)
+            .collect();
+        let (first_tab, second_tab) = (tabs[0], tabs[1]);
+
+        // Edit the second tab, type something, then switch tabs:
+        // the editor cancels without applying.
+        let (x, y) = rt
+            .find(&format!("cacharrito.tab.{}", second_tab.value()))
+            .unwrap();
+        double_click_at(&mut rt, x, y, &mut t);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.editing_tab, Some(second_tab));
+        rt.key(key(RuneKey::Text(String::from("nope")), Mods::NONE));
+        settle_frames(&mut rt, &mut t, 1);
+        rt.click(&format!("cacharrito.tab.{}", first_tab.value()));
+        settle_frames(&mut rt, &mut t, 2);
+        assert_eq!(rt.state.editing_tab, None);
+        assert_eq!(manual_title(&rt, second_tab), None);
+
+        // Same for a pane focus change inside a split tab.
+        rt.key(key(RuneKey::Enter, mods(true, true)));
+        settle_frames(&mut rt, &mut t, 3);
+        let session = rt.state.session.as_ref().unwrap();
+        let leaves = cacharrito_core::session::layout::leaves(
+            &session
+                .layout()
+                .tabs
+                .iter()
+                .find(|tab| Some(tab.id) == session.layout().focused_tab)
+                .unwrap()
+                .layout,
+        );
+        let (x, y) = rt
+            .find(&format!("cacharrito.tab.{}", first_tab.value()))
+            .unwrap();
+        double_click_at(&mut rt, x, y, &mut t);
+        settle_frames(&mut rt, &mut t, 1);
+        assert_eq!(rt.state.editing_tab, Some(first_tab));
+        let other_pane = leaves[0];
+        let rect = element_rect(&rt, &format!("cacharrito.pane.{}", other_pane.value()));
+        rt.pointer_down(rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5);
+        rt.pointer_up(rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5);
+        settle_frames(&mut rt, &mut t, 2);
+        assert_eq!(rt.state.editing_tab, None, "pane focus change cancels");
+        assert_eq!(manual_title(&rt, first_tab), None);
+        assert!(log.handles().iter().all(|h| h.written().is_empty()));
     }
 
     #[test]

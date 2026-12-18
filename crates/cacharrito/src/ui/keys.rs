@@ -113,13 +113,19 @@ pub fn action(bindings: &BTreeMap<Chord, Action>, event: &KeyEvent) -> Option<Ac
 
 /// Bindings this UI can act on.
 ///
-/// Splits, close-pane, search, the command palette and settings have no UI yet, so their
-/// default chords stay with the terminal instead of being swallowed by a no-op.
+/// The command palette and settings have no UI yet, so their default
+/// chords stay with the terminal instead of being swallowed by a no-op.
 pub fn is_supported(action: Action) -> bool {
     matches!(
         action,
         Action::Copy
             | Action::Paste
+            | Action::Search
+            | Action::SplitRight
+            | Action::SplitDown
+            | Action::ClosePane
+            | Action::FocusNextPane
+            | Action::FocusPreviousPane
             | Action::NewTab
             | Action::CloseTab
             | Action::NextTab
@@ -237,6 +243,11 @@ mod tests {
         for (chord, action) in [
             ("ctrl+shift+t", Action::NewTab),
             ("ctrl+shift+w", Action::CloseTab),
+            ("ctrl+shift+f", Action::Search),
+            ("ctrl+shift+enter", Action::SplitRight),
+            ("ctrl+shift+backspace", Action::ClosePane),
+            ("f6", Action::FocusNextPane),
+            ("shift+f6", Action::FocusPreviousPane),
             ("ctrl+tab", Action::NextTab),
             ("ctrl+shift+tab", Action::PreviousTab),
             ("ctrl+pagedown", Action::NextTab),
@@ -248,10 +259,11 @@ mod tests {
             bindings.values().all(|action| is_supported(*action)),
             "unsupported defaults must not be captured"
         );
-        assert!(
-            bindings
-                .values()
-                .all(|action| *action != Action::SplitRight && *action != Action::Search)
+        // split-right was inserted as a user binding above; with its
+        // UI now supported it must be captured.
+        assert_eq!(
+            bindings.get(&"ctrl+shift+enter".parse().unwrap()),
+            Some(&Action::SplitRight)
         );
     }
 

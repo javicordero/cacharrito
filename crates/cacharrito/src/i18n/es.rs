@@ -42,6 +42,44 @@ pub(super) fn lookup(message: Message) -> &'static str {
         Message::SettingsClose => "Cerrar",
         Message::SettingsCancel => "Cancelar",
         Message::SettingsApply => "Aplicar",
+        Message::SettingsTerminal => "Terminal",
+        Message::SettingsNotifications => "Notificaciones",
+        Message::SettingsUpdates => "Actualizaciones",
+        Message::SettingsConfigFile => "Archivo de configuración",
+        Message::SettingsTheme => "Tema",
+        Message::SettingsFontSize => "Tamaño de fuente",
+        Message::SettingsShell => "Shell por defecto",
+        Message::SettingsShellHint => {
+            "Se aplica a pestañas y paneles nuevos; lo ya abierto conserva su shell. Vacío conserva el valor actual: borra la línea a mano para usar el shell del sistema."
+        }
+        Message::SettingsWorkingDirectory => "Las pestañas nuevas empiezan en",
+        Message::SettingsNotifyEnabled => "Marcar pestañas terminadas",
+        Message::SettingsNotifyAfter => "Si un comando dura al menos",
+        Message::SettingsNotifySystem => "Notificaciones del sistema",
+        Message::SettingsNotifySystemHint => {
+            "Todavía no: hoy solo funciona la marca en la pestaña. Este interruptor se guarda, pero aún sin efecto."
+        }
+        Message::SettingsUpdatesCheck => "Buscar ahora",
+        Message::SettingsUpdatesAuto => "Buscar automáticamente",
+        Message::SettingsUpdatesSource => {
+            "Esta compilación no tiene canal de actualización: es desde código fuente, así que actualiza con 'git pull' y recompila. Cuando exista un paquete publicado, los avisos aparecerán aquí y en la barra de pestañas."
+        }
+        Message::UpdatePill => "Actualizar",
+        Message::UpdatePending => "Pendiente",
+        Message::SettingsOpenConfig => "Abrir con el editor del sistema",
+        Message::SettingsRestartHint => {
+            "El tema, la fuente, el idioma y estos interruptores se aplican al momento. El shell, a las pestañas nuevas. Decoraciones y modo de arranque siguen necesitando reiniciar."
+        }
+        Message::SettingsReadOnly => {
+            "El archivo usa una versión de esquema más nueva y se carga en solo lectura; no se pueden guardar ajustes."
+        }
+        Message::SettingsOn => "Sí",
+        Message::SettingsOff => "No",
+        Message::SettingsSeconds => "segundos",
+        Message::SettingsNoFile => {
+            "Todavía no hay archivo de configuración: cualquier ajuste lo crea."
+        }
+        Message::TabFinished => "terminada",
         // terminal
         Message::TerminalEmptyTitle => "No hay ninguna terminal activa",
         Message::TerminalEmptyHint => "Abre una pestaña nueva para iniciar una sesión.",
@@ -54,5 +92,11 @@ pub(super) fn lookup(message: Message) -> &'static str {
         Message::TabNew => "Nueva pestaña",
         Message::TabClose => "Cerrar pestaña",
         Message::TabUntitled => "Terminal",
+        // search
+        Message::SearchPlaceholder => "Buscar en el historial",
+        Message::SearchNoResults => "Sin resultados",
+        Message::SearchNext => "Siguiente coincidencia",
+        Message::SearchPrevious => "Coincidencia anterior",
+        Message::SearchClose => "Cerrar búsqueda",
     }
 }

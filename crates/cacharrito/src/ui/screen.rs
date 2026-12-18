@@ -1,8 +1,10 @@
 //! The UI owns one row buffer. PTY readers only wake the session; polling and
 //! rendering both happen on the UI thread, so the buffer needs no lock.
 
+use std::sync::Arc;
+
 use cacharrito_core::{
-    CellView, CursorView, Emulator, FrameDamage, ScreenView, TermSize, ViewBuffer,
+    CellView, CursorView, Emulator, FrameDamage, ScreenView, SearchMatch, TermSize, ViewBuffer,
 };
 
 /// A `ScreenView` that owns its cells, safe to keep in app state.
@@ -56,6 +58,12 @@ pub struct RenderTarget {
     pub offset: usize,
     pub selection: Option<cacharrito_core::SelectionRange>,
     pub cursor: CursorView,
+    /// Cached search matches in grid order, shared (via Arc) with the
+    /// app search state. Empty while no search is open or the cached
+    /// list went stale after new output.
+    pub search_matches: Arc<Vec<SearchMatch>>,
+    /// Index of the current match inside search_matches, if any.
+    pub search_current: Option<usize>,
 }
 
 impl RenderTarget {
@@ -102,6 +110,54 @@ impl RenderTarget {
         }
         left..right
     }
+
+    /// Visible half-open column ranges of search matches on row, each
+    /// flagged when it is the current match.
+    ///
+    /// A match spanning several rows contributes a full-width range to
+    /// its middle rows. Matches are sorted by start line, so binary
+    /// search finds the first one that can touch this row; wide-cell
+    /// edges are widened exactly like selected_columns.
+    pub fn search_columns(&self, row: usize) -> Vec<(std::ops::Range<usize>, bool)> {
+        if self.search_matches.is_empty() {
+            return Vec::new();
+        }
+        let line = row as i32 - self.offset as i32;
+        let cols = usize::from(self.buffer.size().cols);
+        let first = self.search_matches.partition_point(|m| m.end.line < line);
+        let mut ranges = Vec::new();
+        for (index, found) in self.search_matches.iter().enumerate().skip(first) {
+            if found.start.line > line {
+                break;
+            }
+            let mut left = if line == found.start.line {
+                found.start.col.min(cols)
+            } else {
+                0
+            };
+            let mut right = if line == found.end.line {
+                (found.end.col + 1).min(cols)
+            } else {
+                cols
+            };
+            if left > 0 && self.buffer.cell(row, left).is_some_and(|c| c.width == 0) {
+                left -= 1;
+            }
+            if right > 0
+                && right < cols
+                && self
+                    .buffer
+                    .cell(row, right - 1)
+                    .is_some_and(|c| c.width == 2)
+            {
+                right += 1;
+            }
+            if left < right {
+                ranges.push((left..right, Some(index) == self.search_current));
+            }
+        }
+        ranges
+    }
 }
 
 #[cfg(test)]
@@ -133,6 +189,36 @@ mod tests {
             .collect::<String>()
             .trim_end()
             .to_string()
+    }
+
+    #[test]
+    fn search_columns_split_matches_and_flag_the_current_one() {
+        let (mut engine, mut target) = target();
+        engine.advance(b"needle x needle", ParseBudget::default());
+        let damage = engine.take_damage();
+        target.update(&engine, &damage);
+        let mut query = cacharrito_core::SearchQuery::literal("needle").unwrap();
+        target.search_matches = std::sync::Arc::new(engine.search_all(&mut query, 10));
+        target.search_current = Some(1);
+        assert_eq!(target.search_columns(0), [(0..6, false), (9..15, true)]);
+        assert!(target.search_columns(1).is_empty());
+    }
+
+    #[test]
+    fn search_columns_split_a_wrapped_match_per_row() {
+        let mut engine = VtEmulator::new(
+            cacharrito_core::TermSize::new(4, 3),
+            cacharrito_core::vt::ScrollbackConfig::default(),
+        );
+        engine.advance(b"abcdefgh", ParseBudget::default());
+        let damage = engine.take_damage();
+        let mut target = RenderTarget::default();
+        target.update(&engine, &damage);
+        let mut query = cacharrito_core::SearchQuery::literal("def").unwrap();
+        target.search_matches = std::sync::Arc::new(engine.search_all(&mut query, 10));
+        target.search_current = Some(0);
+        assert_eq!(target.search_columns(0), [(3..4, true)]);
+        assert_eq!(target.search_columns(1), [(0..2, true)]);
     }
 
     #[test]

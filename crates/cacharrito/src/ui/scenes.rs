@@ -31,6 +31,9 @@ pub const SCENES: &[Scene] = &[
     ("terminal-widths", terminal_widths),
     ("tabs-dark", tabs_dark),
     ("tabs-light", tabs_light),
+    ("tabs-finished", tabs_finished),
+    ("settings-dark", settings_dark),
+    ("settings-light", settings_light),
 ];
 
 const COLS: u16 = 80;
@@ -73,6 +76,25 @@ fn tabs_light(app: &mut Cacharrito) {
     app.load_scene("tabs-light", daily_screen());
     app.set_scene_theme("cacharrito-ember-light");
     app.set_scene_tabs(TABS);
+}
+
+fn tabs_finished(app: &mut Cacharrito) {
+    app.load_scene("tabs-finished", daily_screen());
+    app.set_scene_tabs(TABS);
+    app.set_scene_finished(1);
+}
+
+fn settings_dark(app: &mut Cacharrito) {
+    app.load_scene("settings-dark", daily_screen());
+    app.set_scene_tabs(TABS);
+    app.open_settings_for_scene(super::settings::PanelSection::Appearance);
+}
+
+fn settings_light(app: &mut Cacharrito) {
+    app.load_scene("settings-light", daily_screen());
+    app.set_scene_theme("cacharrito-ember-light");
+    app.set_scene_tabs(TABS);
+    app.open_settings_for_scene(super::settings::PanelSection::Notifications);
 }
 
 fn terminal_empty(app: &mut Cacharrito) {

@@ -10,8 +10,8 @@ use std::sync::OnceLock;
 
 use cacharrito_config::Rgb;
 use cacharrito_core::{
-    CellAttrs, CellView, Color as TermColor, CursorShape, CursorView, RowView, UnderlineStyle,
-    ViewBuffer,
+    CellAttrs, CellView, Color as TermColor, CursorShape, CursorView, LinkId, RowView,
+    UnderlineStyle, ViewBuffer,
 };
 use rune::{Color, El, Shape, Span, TextStyle, canvas, col, el, memo, rich, text};
 
@@ -107,13 +107,12 @@ impl TerminalSurface for RuneTerminalSurface {
                 &id,
                 self.0,
                 target.selected_columns(row.row),
+                target.search_columns(row.row),
             ));
         }
-        let grid = col()
-            .w_full()
-            .h_full()
-            .children(rows)
-            .child(cursor_memo(buffer, cursor, appearance, metrics, blink_on));
+        let grid = col().w_full().h_full().children(rows).child(cursor_memo(
+            buffer, cursor, appearance, metrics, blink_on, self.0,
+        ));
         el().w_full().h_full().child(grid)
     }
 }
@@ -129,10 +128,12 @@ fn row_memo(
     id: &str,
     pane: Option<cacharrito_core::PaneId>,
     selected: Range<usize>,
+    highlights: Vec<(Range<usize>, bool)>,
 ) -> El {
     let version = (
         pane,
         selected.clone(),
+        highlights.clone(),
         row.generation,
         appearance.revision,
         metrics.cell_w.to_bits(),
@@ -140,7 +141,7 @@ fn row_memo(
     );
     // `id` is borrowed: `IntoMemoKey` copies it into the cache only on a miss.
     memo(id, version, move || {
-        row_el(&row, appearance, metrics, selected)
+        row_el(&row, appearance, metrics, selected, &highlights)
     })
 }
 
@@ -149,19 +150,32 @@ fn row_el(
     appearance: &Appearance,
     metrics: Metrics,
     selected: Range<usize>,
+    highlights: &[(Range<usize>, bool)],
 ) -> El {
-    let painted = if selected.is_empty() {
+    let painted = if selected.is_empty() && highlights.is_empty() {
         paint_row(row, appearance, metrics)
     } else {
         let end = visible_end(row.cells);
         let mut backgrounds = paint_backgrounds(row, appearance, metrics, end);
-        backgrounds.push((
-            rect(selected.start, selected.end, metrics),
-            appearance.selection,
-        ));
+        if !selected.is_empty() {
+            backgrounds.push((
+                rect(selected.start, selected.end, metrics),
+                appearance.selection,
+            ));
+        }
+        for (range, current) in highlights {
+            backgrounds.push((
+                rect(range.start, range.end, metrics),
+                if *current {
+                    appearance.ui.accent
+                } else {
+                    appearance.selection
+                },
+            ));
+        }
         PaintedRow {
             text: paint_text(row, end),
-            spans: paint_spans(row, appearance, end, selected),
+            spans: paint_spans(row, appearance, end, selected, highlights),
             backgrounds,
         }
     };
@@ -207,7 +221,7 @@ fn paint_row(row: &RowView<'_>, appearance: &Appearance, metrics: Metrics) -> Pa
     }
     PaintedRow {
         text,
-        spans: paint_spans(row, appearance, end, 0..0),
+        spans: paint_spans(row, appearance, end, 0..0, &[]),
         backgrounds: paint_backgrounds(row, appearance, metrics, end),
     }
 }
@@ -216,6 +230,7 @@ fn unstyled(cell: &CellView) -> bool {
     cell.fg == TermColor::Default
         && cell.bg == TermColor::Default
         && cell.attrs == CellAttrs::default()
+        && cell.link == LinkId::NONE
 }
 
 fn paint_text(row: &RowView<'_>, end: usize) -> String {
@@ -383,11 +398,13 @@ fn paint_spans(
     appearance: &Appearance,
     end: usize,
     selected: Range<usize>,
+    highlights: &[(Range<usize>, bool)],
 ) -> Vec<Span> {
     const INITIAL_SPANS: usize = 4;
     let mut spans = Vec::with_capacity(INITIAL_SPANS);
     let mut run: Option<(usize, RunStyle)> = None;
     let mut offset = 0usize;
+    let mut hl = 0usize;
 
     for (col, cell) in row.cells[..end].iter().enumerate() {
         if cell.width == 0 {
@@ -410,8 +427,27 @@ fn paint_spans(
         }
 
         let mut style = RunStyle::of(cell, appearance);
+        // OSC 8 cells are underlined, inside the run loop that already
+        // walks this row: one compare per cell, no extra scan.
+        if cell.link != LinkId::NONE && style.underline.is_none() {
+            style.underline = Some(style.fg);
+        }
         if selected.contains(&col) {
             style.fg = appearance.selection_text;
+            style.underline = style.underline.map(|_| style.fg);
+        }
+        // Highlights arrive sorted and non-overlapping (search_columns
+        // splits grid-ordered matches per row), so one advancing pointer
+        // replaces a full scan of every range per cell.
+        while hl < highlights.len() && highlights[hl].0.end <= col {
+            hl += 1;
+        }
+        if hl < highlights.len() && highlights[hl].0.contains(&col) {
+            style.fg = if highlights[hl].1 {
+                appearance.background
+            } else {
+                appearance.selection_text
+            };
             style.underline = style.underline.map(|_| style.fg);
         }
         match run {
@@ -473,6 +509,7 @@ fn cursor_memo(
     appearance: &Appearance,
     metrics: Metrics,
     blink_on: bool,
+    pane: Option<cacharrito_core::PaneId>,
 ) -> El {
     let visible = cursor.visible && blink_on && cursor.row < buffer.row_count();
     let cell = buffer.cell(cursor.row, cursor.col);
@@ -487,7 +524,12 @@ fn cursor_memo(
         cell.map(|cell| cell.ch),
         buffer.row(cursor.row).map(|row| row.generation),
     );
-    memo("cacharrito.term.cursor", version, move || {
+    // Keyed per pane: two panes can show a cursor at the same cell.
+    let id = format!(
+        "cacharrito.term.cursor.{}",
+        pane.map(|p| p.value()).unwrap_or(u64::MAX)
+    );
+    memo(id, version, move || {
         cursor_el(buffer, cursor, appearance, metrics, visible)
     })
 }
