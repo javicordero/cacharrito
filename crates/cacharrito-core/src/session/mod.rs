@@ -33,9 +33,9 @@ use std::time::{Duration, Instant};
 
 use crate::pty::{self, PtyOptions};
 use crate::{
-    CoreConfig, Emulator, EngineEvent, ExitStatus, FrameDamage, LayoutNode, PaneId, ParseBudget,
-    PtyError, PtySession, PtySize, PtyWrite, SessionTree, SplitAxis, Tab, TabId, TermEvent,
-    TermModes, TermSize, UiInput,
+    CoreConfig, Emulator, EngineEvent, ExitStatus, FrameDamage, Hyperlink, LayoutNode, PaneId,
+    ParseBudget, PtyError, PtySession, PtySize, PtyWrite, SearchMatch, SearchQuery, SessionTree,
+    SplitAxis, Tab, TabId, TermEvent, TermModes, TermSize, UiInput,
 };
 
 pub use encoder::{BasicEncoder, InputEncoder};
@@ -244,6 +244,31 @@ impl TerminalSession {
 
     pub fn selection_text(&self) -> Option<String> {
         self.emulator.as_ref()?.selection_text()
+    }
+
+    /// Every match of `query` in this pane, scrollback included, in grid
+    /// order and bounded by `limit`. Empty without an emulator.
+    pub fn search_all(&self, query: &mut SearchQuery, limit: usize) -> Vec<SearchMatch> {
+        self.emulator
+            .as_ref()
+            .map(|engine| engine.search_all(query, limit))
+            .unwrap_or_default()
+    }
+
+    /// Hyperlink covering `point` in this pane, if any. `None` without an
+    /// emulator (Phase B plumbing; no UI consumes this yet).
+    pub fn hyperlink_at(&self, point: crate::GridPoint) -> Option<Hyperlink> {
+        self.emulator.as_ref()?.hyperlink_at(point)
+    }
+
+    /// Bring `point` into this pane's viewport and consume the resulting
+    /// damage immediately, like `scroll`.
+    pub fn scroll_to(&mut self, point: crate::GridPoint) -> FrameDamage {
+        let Some(engine) = self.emulator.as_mut() else {
+            return FrameDamage::default();
+        };
+        engine.scroll_to(point);
+        engine.take_damage()
     }
 
     /// The PTY, or `None` once the pane is terminating and the reaper owns it.
@@ -545,6 +570,10 @@ pub trait PaneSpawner: Send {
         let _ = cwd;
         self.spawn(size, wake)
     }
+
+    /// Retarget shells spawned from now on; live panes keep their shell.
+    /// The default ignores the change (test spawners), like `spawn_in`.
+    fn set_shell(&mut self, _shell: Option<String>) {}
 }
 
 /// Spawns the configured (or platform default) shell on a real PTY.
@@ -559,6 +588,10 @@ impl ShellSpawner {
 }
 
 impl PaneSpawner for ShellSpawner {
+    fn set_shell(&mut self, shell: Option<String>) {
+        self.config.shell = shell;
+    }
+
     fn spawn(&mut self, size: TermSize, wake: WakeHandle) -> Result<TerminalSession, PtyError> {
         self.spawn_in(size, wake, None)
     }
@@ -731,6 +764,13 @@ impl SessionManager {
         Self::with_spawner(config, Box::new(spawner))
     }
 
+    /// Change the shell for panes spawned from now on (settings panel and
+    /// hot reloads). Live panes keep the shell they started with.
+    pub fn set_shell(&mut self, shell: Option<String>) {
+        self.config.shell = shell.clone();
+        self.spawner.set_shell(shell);
+    }
+
     /// Manager with an injected pane spawner (used by tests).
     pub fn with_spawner(config: CoreConfig, spawner: Box<dyn PaneSpawner>) -> Self {
         Self {
@@ -861,6 +901,7 @@ impl SessionManager {
         self.tree.tabs.push(Tab {
             id: tab_id,
             title,
+            manual_title: None,
             focused_pane: Some(pane_id),
             layout: LayoutNode::Leaf(pane_id),
         });
@@ -895,7 +936,15 @@ impl SessionManager {
             .ok_or(SessionError::UnknownPane(target))?
             .size;
         let half = split_size(size, axis);
-        let terminal = self.spawner.spawn(half, self.wake.handle())?;
+        // The new pane is born in the origin pane's directory, like a
+        // new tab; without a known cwd the spawner default applies.
+        let origin_cwd = self
+            .panes
+            .get(&target)
+            .and_then(|pane| pane.terminal.cwd().cloned());
+        let terminal = self
+            .spawner
+            .spawn_in(half, self.wake.handle(), origin_cwd.as_deref())?;
         let new_id = self.next_pane_id();
         if !layout::split_leaf(
             &mut self.tree.tabs[tab_index].layout,
@@ -1019,6 +1068,17 @@ impl SessionManager {
         true
     }
 
+    /// Set (or clear) a tab's manual title. The value is trimmed;
+    /// whitespace-only and `None` both clear it, returning the tab to
+    /// its automatic title. Manual titles live only in this session.
+    pub fn set_tab_title(&mut self, tab: TabId, title: Option<String>) -> bool {
+        let Some(tab) = self.tree.tabs.iter_mut().find(|t| t.id == tab) else {
+            return false;
+        };
+        tab.manual_title = title.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
+        true
+    }
+
     /// Focus a tab.
     pub fn focus_tab(&mut self, id: TabId) -> bool {
         if !self.tree.tabs.iter().any(|tab| tab.id == id) {
@@ -1063,6 +1123,27 @@ impl SessionManager {
         true
     }
 
+    /// Set the ratio of the split whose first subtree starts at
+    /// `first_leaf` (the identity a divider drag carries), then relayout
+    /// the owning tab. False when no such split exists.
+    pub fn set_split_ratio_for(&mut self, first_leaf: PaneId, ratio: f32) -> bool {
+        let Some(tab) = self
+            .tree
+            .tabs
+            .iter_mut()
+            .find(|tab| layout::contains(&tab.layout, first_leaf))
+        else {
+            return false;
+        };
+        if !layout::set_ratio(&mut tab.layout, first_leaf, ratio) {
+            return false;
+        }
+        let tab_id = tab.id;
+        self.recompute_tab(tab_id);
+        self.wake.wake();
+        true
+    }
+
     /// Resize a tab's viewport and relayout every pane in it.
     pub fn resize_tab(&mut self, id: TabId, size: TermSize) -> bool {
         if !self.tree.tabs.iter().any(|tab| tab.id == id) {
@@ -1091,10 +1172,14 @@ impl SessionManager {
         self.poll_for(budget, Some(focused))
     }
 
-    fn poll_for(&mut self, budget: ParseBudget, only: Option<PaneId>) -> FrameDamage {
+    /// Drain every pane and return each pane's damage under its own id,
+    /// so a multi-pane view can repaint every visible pane into its own
+    /// buffer. Panes that produced no damage are omitted. The parse
+    /// budget is still shared and split round-robin across panes.
+    pub fn poll_panes(&mut self, budget: ParseBudget) -> Vec<(PaneId, FrameDamage)> {
         self.wake.take();
         let started = Instant::now();
-        let mut damage = FrameDamage::default();
+        let mut damages: Vec<(PaneId, FrameDamage)> = Vec::new();
 
         if let Some((pane_id, size)) = self.pending_resizes.pop_first() {
             let _ = self.apply_resize(pane_id, size);
@@ -1127,8 +1212,8 @@ impl SessionManager {
                 let (pane_damage, consumed) = pane.terminal.poll(pane_budget);
                 let pane_events = pane.terminal.take_events();
                 remaining = remaining.saturating_sub(consumed);
-                if only.is_none_or(|pane| pane == id) {
-                    damage.merge(pane_damage);
+                if !pane_damage.is_empty() {
+                    damages.push((id, pane_damage));
                 }
                 for event in pane_events {
                     self.push_event(id, event);
@@ -1140,6 +1225,16 @@ impl SessionManager {
 
         if self.has_pending_work() {
             self.wake.wake();
+        }
+        damages
+    }
+
+    fn poll_for(&mut self, budget: ParseBudget, only: Option<PaneId>) -> FrameDamage {
+        let mut damage = FrameDamage::default();
+        for (id, pane_damage) in self.poll_panes(budget) {
+            if only.is_none_or(|pane| pane == id) {
+                damage.merge(pane_damage);
+            }
         }
         damage
     }
@@ -1171,6 +1266,24 @@ impl SessionManager {
     /// deliberately poll every frame.
     pub fn poll_if_needed(&mut self, budget: ParseBudget) -> Option<FrameDamage> {
         self.poll_if_needed_for(budget, None)
+    }
+
+    /// Wake/timer-gated variant of [`Self::poll_panes`]: `None` when
+    /// there was nothing to do, exactly like [`Self::poll_if_needed`].
+    pub fn poll_if_needed_panes(
+        &mut self,
+        budget: ParseBudget,
+    ) -> Option<Vec<(PaneId, FrameDamage)>> {
+        if self.wake.take() {
+            return Some(self.poll_panes(budget));
+        }
+        if self
+            .next_deadline()
+            .is_none_or(|deadline| deadline > Instant::now())
+        {
+            return None;
+        }
+        Some(self.poll_panes(budget))
     }
 
     /// Like [`Self::poll_if_needed`], returning only the focused pane's damage when given.
@@ -1485,6 +1598,7 @@ mod tests {
     struct SpawnLog {
         handles: Arc<Mutex<Vec<MockPtyHandle>>>,
         cwds: Arc<Mutex<Vec<Option<PathBuf>>>>,
+        shells: Arc<Mutex<Vec<Option<String>>>>,
     }
 
     impl SpawnLog {
@@ -1495,14 +1609,23 @@ mod tests {
         fn cwds(&self) -> Vec<Option<PathBuf>> {
             self.cwds.lock().unwrap().clone()
         }
+
+        fn shells(&self) -> Vec<Option<String>> {
+            self.shells.lock().unwrap().clone()
+        }
     }
 
     struct TestSpawner {
         log: SpawnLog,
         consume: usize,
+        shell: Option<String>,
     }
 
     impl PaneSpawner for TestSpawner {
+        fn set_shell(&mut self, shell: Option<String>) {
+            self.shell = shell;
+        }
+
         fn spawn(&mut self, size: TermSize, wake: WakeHandle) -> Result<TerminalSession, PtyError> {
             self.spawn_in(size, wake, None)
         }
@@ -1514,6 +1637,7 @@ mod tests {
             cwd: Option<&Path>,
         ) -> Result<TerminalSession, PtyError> {
             let _ = size;
+            self.log.shells.lock().unwrap().push(self.shell.clone());
             self.log
                 .cwds
                 .lock()
@@ -1533,11 +1657,21 @@ mod tests {
         let spawner = TestSpawner {
             log: log.clone(),
             consume,
+            shell: None,
         };
         (
             SessionManager::with_spawner(CoreConfig::default(), Box::new(spawner)),
             log,
         )
+    }
+
+    #[test]
+    fn set_shell_retargets_only_future_panes() {
+        let (mut manager, log) = manager(0);
+        manager.open_tab(TermSize::new(80, 24)).expect("first tab");
+        manager.set_shell(Some("/bin/zsh".to_owned()));
+        manager.open_tab(TermSize::new(80, 24)).expect("second tab");
+        assert_eq!(log.shells(), vec![None, Some("/bin/zsh".to_owned())]);
     }
 
     fn budget(max_bytes: usize) -> ParseBudget {
@@ -1667,6 +1801,173 @@ mod tests {
         assert_eq!(handles[0].resizes().last().unwrap().rows, 24);
         assert!(handles[1].resizes().is_empty()); // spawned at its final size
         assert_eq!(manager.pane(first).unwrap().size, TermSize::new(40, 24));
+    }
+
+    #[test]
+    fn split_inherits_the_origin_pane_cwd() {
+        let (mut manager, log) = manager(usize::MAX);
+        manager
+            .open_tab_in(TermSize::new(80, 24), Some(Path::new("/tmp/origin")))
+            .unwrap();
+        let first = manager.focused_pane().unwrap();
+        manager.split(first, SplitAxis::Horizontal).unwrap();
+        assert_eq!(
+            log.cwds(),
+            [
+                Some(PathBuf::from("/tmp/origin")),
+                Some(PathBuf::from("/tmp/origin"))
+            ]
+        );
+    }
+
+    #[test]
+    fn poll_panes_keeps_damage_identity_per_pane() {
+        // The test emulator only reports damage on resize, and one
+        // pending resize is applied per poll, so each poll_panes call
+        // surfaces exactly the resized pane, under its own id.
+        let (mut manager, _log) = manager(usize::MAX);
+        manager.open_tab(TermSize::new(80, 24)).unwrap();
+        let first = manager.focused_pane().unwrap();
+        let second = manager.split(first, SplitAxis::Horizontal).unwrap();
+        let tab = manager.layout().focused_tab.unwrap();
+
+        let panes = manager.poll_panes(budget(usize::MAX));
+        assert_eq!(panes.len(), 1);
+        assert_eq!(panes[0].0, first);
+        assert!(panes[0].1.full);
+
+        assert!(manager.resize_tab(tab, TermSize::new(100, 24)));
+        let panes = manager.poll_panes(budget(usize::MAX));
+        assert_eq!(panes.len(), 1);
+        assert_eq!(panes[0].0, first);
+        assert!(panes[0].1.full);
+        let panes = manager.poll_panes(budget(usize::MAX));
+        assert_eq!(panes.len(), 1);
+        assert_eq!(panes[0].0, second);
+        assert!(panes[0].1.full);
+        // Nothing left pending: no phantom entries.
+        assert!(manager.poll_panes(budget(usize::MAX)).is_empty());
+    }
+
+    #[test]
+    fn closing_a_middle_pane_restores_sibling_sizes_and_focus() {
+        let (mut manager, _log) = manager(usize::MAX);
+        manager.open_tab(TermSize::new(90, 24)).unwrap();
+        let first = manager.focused_pane().unwrap();
+        let second = manager.split(first, SplitAxis::Horizontal).unwrap();
+        let third = manager.split(second, SplitAxis::Horizontal).unwrap();
+        for _ in 0..6 {
+            manager.poll(budget(64));
+        }
+        assert_eq!(manager.pane(first).unwrap().size, TermSize::new(45, 24));
+        assert_eq!(manager.pane(second).unwrap().size, TermSize::new(23, 24));
+        assert_eq!(manager.pane(third).unwrap().size, TermSize::new(22, 24));
+
+        assert!(manager.close_pane(second));
+        for _ in 0..6 {
+            manager.poll(budget(64));
+        }
+        // The sibling subtree inherits the whole second half; the tab
+        // and its surviving panes stay alive with focus on a survivor.
+        assert_eq!(manager.tab_count(), 1);
+        assert_eq!(manager.pane_count(), 2);
+        assert_eq!(manager.pane(first).unwrap().size, TermSize::new(45, 24));
+        assert_eq!(manager.pane(third).unwrap().size, TermSize::new(45, 24));
+        assert_eq!(manager.focused_pane(), Some(third));
+        let leaves = layout::leaves(&manager.layout().tabs[0].layout);
+        assert_eq!(leaves, [first, third]);
+    }
+
+    #[test]
+    fn set_split_ratio_for_relayouts_by_first_leaf() {
+        let (mut manager, _log) = manager(usize::MAX);
+        manager.open_tab(TermSize::new(80, 24)).unwrap();
+        let first = manager.focused_pane().unwrap();
+        let second = manager.split(first, SplitAxis::Horizontal).unwrap();
+        assert!(manager.set_split_ratio_for(first, 0.25));
+        for _ in 0..4 {
+            manager.poll(budget(64));
+        }
+        assert_eq!(manager.pane(first).unwrap().size, TermSize::new(20, 24));
+        assert_eq!(manager.pane(second).unwrap().size, TermSize::new(60, 24));
+        // Ratios clamp to the layout limits.
+        assert!(manager.set_split_ratio_for(first, 5.0));
+        for _ in 0..4 {
+            manager.poll(budget(64));
+        }
+        assert_eq!(manager.pane(first).unwrap().size, TermSize::new(72, 24));
+        // An unknown leaf does not match.
+        assert!(!manager.set_split_ratio_for(PaneId::new(999), 0.5));
+    }
+
+    #[test]
+    fn manual_tab_title_wins_over_osc_and_cwd_and_clears() {
+        let (mut manager, _log) = manager(usize::MAX);
+        let tab = manager
+            .open_tab_in(TermSize::new(80, 24), Some(Path::new("/tmp/proj")))
+            .unwrap();
+        let pane = manager.focused_pane().unwrap();
+        let display = |manager: &SessionManager| {
+            let tab = &manager.layout().tabs[0];
+            let pane = manager.pane(tab.focused_pane.unwrap()).unwrap();
+            crate::tab_display_title(
+                tab,
+                Some(pane.terminal.title()),
+                pane.terminal.cwd().map(|p| p.as_path()),
+            )
+        };
+
+        // No manual, placeholder OSC title: cwd basename wins.
+        assert_eq!(display(&manager).as_deref(), Some("proj"));
+        // OSC title beats cwd.
+        manager.pane_mut(pane).unwrap().terminal.set_title("build");
+        assert_eq!(display(&manager).as_deref(), Some("build"));
+
+        // Manual (trimmed on set) beats both, and a later OSC title
+        // does not overwrite it.
+        assert!(manager.set_tab_title(tab, Some("  db  ".into())));
+        assert_eq!(display(&manager).as_deref(), Some("db"));
+        manager.pane_mut(pane).unwrap().terminal.set_title("later");
+        assert_eq!(display(&manager).as_deref(), Some("db"));
+
+        // Whitespace-only clears back to the automatic title.
+        assert!(manager.set_tab_title(tab, Some("   ".into())));
+        assert_eq!(display(&manager).as_deref(), Some("later"));
+        assert!(manager.set_tab_title(tab, None));
+        assert_eq!(display(&manager).as_deref(), Some("later"));
+        assert!(!manager.set_tab_title(TabId::new(999), Some("x".into())));
+    }
+
+    #[test]
+    fn manual_tab_title_survives_pane_focus_changes_in_a_split() {
+        let (mut manager, _log) = manager(usize::MAX);
+        manager.open_tab(TermSize::new(80, 24)).unwrap();
+        let first = manager.focused_pane().unwrap();
+        let second = manager.split(first, SplitAxis::Horizontal).unwrap();
+        let tab = manager.layout().focused_tab.unwrap();
+        manager.pane_mut(first).unwrap().terminal.set_title("left");
+        manager
+            .pane_mut(second)
+            .unwrap()
+            .terminal
+            .set_title("right");
+        assert!(manager.set_tab_title(tab, Some("db".into())));
+
+        for pane_id in [first, second] {
+            assert!(manager.focus_pane(pane_id));
+            let snapshot = manager.layout().tabs[0].clone();
+            let pane = manager.pane(pane_id).unwrap();
+            let shown = crate::tab_display_title(
+                &snapshot,
+                Some(pane.terminal.title()),
+                pane.terminal.cwd().map(|p| p.as_path()),
+            );
+            assert_eq!(
+                shown.as_deref(),
+                Some("db"),
+                "manual survives focus on {pane_id:?}"
+            );
+        }
     }
 
     #[test]

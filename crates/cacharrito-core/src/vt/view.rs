@@ -14,6 +14,7 @@ use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::cell::{Cell, Flags, Hyperlink as CellHyperlink};
 use alacritty_terminal::term::{Term, TermMode};
 use alacritty_terminal::vte::ansi::{self, CursorShape as VteCursorShape};
+use std::collections::VecDeque;
 
 use crate::{
     CELL_EXTRAS, CellAttrs, CellView, Color, CursorShape, CursorView, GridPoint, HistoryUsage,
@@ -358,6 +359,236 @@ pub(crate) fn search<T>(
         start: grid_point(*found.start()),
         end: grid_point(*found.end()),
     })
+}
+
+/// Every match of `query` from the top of the scrollback, in grid order,
+/// bounded by `limit`.
+///
+/// Walks `search` forward, always advancing strictly past the match it
+/// just took, so a zero-width or repeated match cannot loop. A match may
+/// span several rows (wrapped text); it is returned as one
+/// `SearchMatch` and the caller splits it per row.
+pub(crate) fn search_all<T>(
+    term: &Term<T>,
+    query: &mut SearchQuery,
+    limit: usize,
+) -> Vec<SearchMatch> {
+    let mut matches = Vec::new();
+    if limit == 0 {
+        return matches;
+    }
+    // Literal queries take a direct scan (see `search_all_literal`): one
+    // streaming pass over the grid instead of a fresh DFA walk per match.
+    // It returns `None` for the rare case-fold divergences, which fall
+    // through to the engine walk below with identical results.
+    if let Some((text, case_insensitive)) = query.literal_text()
+        && let Some(found) = search_all_literal(term, text, case_insensitive, limit)
+    {
+        return found;
+    }
+    let cols = term.columns();
+    let mut origin = GridPoint {
+        line: term.topmost_line().0,
+        col: 0,
+    };
+    while matches.len() < limit {
+        let Some(found) = search(term, query, origin, SearchDirection::Forward) else {
+            break;
+        };
+        // Advance strictly past this match (inclusive end), wrapping to
+        // the next row at the right edge.
+        let next = if found.end.col + 1 < cols {
+            GridPoint {
+                line: found.end.line,
+                col: found.end.col + 1,
+            }
+        } else {
+            GridPoint {
+                line: found.end.line + 1,
+                col: 0,
+            }
+        };
+        if next <= origin {
+            break;
+        }
+        matches.push(found);
+        origin = next;
+    }
+    matches
+}
+
+/// Characters whose Unicode simple case folding differs from their
+/// lowercase mapping (final sigma, long s, micro sign). The engine DFA
+/// applies simple folding, so a case-insensitive direct scan must not
+/// guess: when either side carries one of these, `search_all_literal`
+/// bails out and the caller falls back to the DFA walk. They are rare
+/// in real terminal text, so the fallback keeps results identical
+/// without giving up the fast path for ordinary searches.
+const FOLD_DIVERGENT: [char; 3] = ['\u{3c2}', '\u{17f}', '\u{b5}'];
+
+/// Every match of a literal query, scanning the grid once.
+///
+/// Mirrors the engine search fed cell by cell: wide-char spacers are
+/// skipped (a wide glyph is fed once, at its leading cell, and a match
+/// ending on it ends at its trailing cell), combining extras are not
+/// fed, unwrapped line breaks reset the match, and wrapped lines join
+/// into one logical line. Matches are non-overlapping, in grid order,
+/// bounded by `limit`. Returns `None` when case folding could diverge
+/// from the engine (see `FOLD_DIVERGENT`), so the DFA walk takes over.
+fn search_all_literal<T>(
+    term: &Term<T>,
+    text: &str,
+    case_insensitive: bool,
+    limit: usize,
+) -> Option<Vec<SearchMatch>> {
+    if case_insensitive && text.chars().any(|ch| FOLD_DIVERGENT.contains(&ch)) {
+        return None;
+    }
+    let pattern: Vec<char> = text.chars().collect();
+    if pattern.is_empty() || pattern.len() > 4096 {
+        return None;
+    }
+    let folded: Vec<Option<char>> = pattern.iter().map(|&ch| single_lowercase(ch)).collect();
+    // KMP prefix function over the pattern, with the same equality the
+    // scan uses (exact, or single-char lowercase reps when insensitive).
+    let mut pi = vec![0usize; pattern.len()];
+    for i in 1..pattern.len() {
+        let mut j = pi[i - 1];
+        while j > 0 && !char_eq(pattern[i], pattern[j], folded[j], case_insensitive) {
+            j = pi[j - 1];
+        }
+        if char_eq(pattern[i], pattern[j], folded[j], case_insensitive) {
+            j += 1;
+        }
+        pi[i] = j;
+    }
+
+    let grid = term.grid();
+    let cols = term.columns();
+    let mut matches = Vec::new();
+    let mut state = 0usize;
+    // Start points of the last `pattern.len()` fed chars on this logical line;
+    // at a match they are exactly the matched span.
+    let mut recent: VecDeque<GridPoint> = VecDeque::with_capacity(pattern.len() + 1);
+    let top = term.topmost_line().0;
+    let bottom = term.bottommost_line().0;
+    for line in top..=bottom {
+        let row = &grid[Line(line)];
+        for col in 0..cols {
+            let cell = &row[Column(col)];
+            if cell
+                .flags
+                .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+            {
+                continue;
+            }
+            let ch = cell.c;
+            if case_insensitive && FOLD_DIVERGENT.contains(&ch) {
+                return None;
+            }
+            loop {
+                if char_eq(ch, pattern[state], folded[state], case_insensitive) {
+                    state += 1;
+                    break;
+                }
+                if state == 0 {
+                    break;
+                }
+                state = pi[state - 1];
+            }
+            recent.push_back(GridPoint { line, col });
+            if recent.len() > pattern.len() {
+                recent.pop_front();
+            }
+            if state == pattern.len() {
+                let mstart = *recent.front().expect("match chars are recent");
+                // The match ends on the current char (its trailing cell
+                // when it is wide).
+                let mend = GridPoint {
+                    line,
+                    col: col + usize::from(cell.flags.contains(Flags::WIDE_CHAR)),
+                };
+                matches.push(SearchMatch {
+                    start: mstart,
+                    end: mend,
+                });
+                if matches.len() >= limit {
+                    return Some(matches);
+                }
+                // Non-overlapping, like the DFA walk advancing past the end.
+                state = 0;
+                recent.clear();
+            }
+        }
+        let wrapped = cols > 0 && row[Column(cols - 1)].flags.contains(Flags::WRAPLINE);
+        if !wrapped {
+            state = 0;
+            recent.clear();
+        }
+    }
+    // The engine iterator reports one extra blank cell just past the
+    // bottommost line, which a single-space search matches at
+    // (bottom + 1, 0). Replicate that quirk so match counts and
+    // navigation stay identical to the DFA walk.
+    if pattern == [' '] && matches.len() < limit {
+        let line = bottom + 1;
+        matches.push(SearchMatch {
+            start: GridPoint { line, col: 0 },
+            end: GridPoint { line, col: 0 },
+        });
+    }
+    Some(matches)
+}
+
+/// The single lowercase mapping of `ch`, or `None` when it expands to
+/// several characters (e.g. U+0130).
+fn single_lowercase(ch: char) -> Option<char> {
+    if ch.is_ascii() {
+        return Some(ch.to_ascii_lowercase());
+    }
+    let mut iter = ch.to_lowercase();
+    let first = iter.next()?;
+    if iter.next().is_some() {
+        None
+    } else {
+        Some(first)
+    }
+}
+
+/// Pattern-side equality for the direct scan: exact, or folded equality
+/// for a case-insensitive search. `pat_fold` is `single_lowercase` of the
+/// pattern char, precomputed by the caller.
+fn char_eq(text_ch: char, pat_ch: char, pat_fold: Option<char>, case_insensitive: bool) -> bool {
+    if text_ch == pat_ch {
+        return true;
+    }
+    if !case_insensitive {
+        return false;
+    }
+    if text_ch.is_ascii() && pat_ch.is_ascii() {
+        return text_ch.eq_ignore_ascii_case(&pat_ch);
+    }
+    match (single_lowercase(text_ch), pat_fold) {
+        (Some(a), Some(b)) => a == b,
+        _ => text_ch.to_lowercase().eq(pat_ch.to_lowercase()),
+    }
+}
+
+/// Scroll so `target` becomes visible, bringing it to the top row when it
+/// is outside the viewport. No-op when it is already on screen.
+pub(crate) fn scroll_to<T: EventListener>(term: &mut Term<T>, target: GridPoint) {
+    let offset = term.grid().display_offset() as i32;
+    let rows = term.screen_lines() as i32;
+    let visible_top = -offset;
+    if target.line >= visible_top && target.line < visible_top + rows {
+        return;
+    }
+    let history = term.grid().history_size() as i32;
+    let desired = (-target.line).clamp(0, history);
+    let delta = desired - offset;
+    if delta != 0 {
+        term.scroll_display(Scroll::Delta(delta));
+    }
 }
 
 /// Engine hyperlink covering one grid point, if any.
@@ -725,6 +956,75 @@ mod tests {
         )
         .unwrap();
         assert_eq!(previous.start, GridPoint { line: 0, col: 0 });
+    }
+
+    #[test]
+    fn search_all_covers_scrollback_and_screen_in_grid_order() {
+        let mut term = term(8, 2);
+        feed(&mut term, b"aa x\r\nbb aa\r\ncc aa\r\ndd aa");
+        let mut query = SearchQuery::literal("aa").unwrap();
+        let all = search_all(&term, &mut query, 100);
+        let starts: Vec<(i32, usize)> = all.iter().map(|m| (m.start.line, m.start.col)).collect();
+        // Two scrollback lines (negative), then the two visible rows.
+        assert_eq!(starts, [(-2, 0), (-1, 3), (0, 3), (1, 3)]);
+        for found in &all {
+            assert!(found.end.line >= found.start.line);
+            assert!(found.end.col >= found.start.col && found.end.col < 8);
+        }
+    }
+
+    #[test]
+    fn search_all_respects_the_limit_and_zero() {
+        let mut term = term(8, 2);
+        feed(&mut term, b"aa aa aa aa aa");
+        let mut query = SearchQuery::literal("aa").unwrap();
+        assert_eq!(search_all(&term, &mut query, 2).len(), 2);
+        assert!(search_all(&term, &mut query, 0).is_empty());
+    }
+
+    #[test]
+    fn literal_search_treats_metacharacters_as_text() {
+        let mut term = term(16, 2);
+        feed(&mut term, b"a[b] axb a.b");
+        let dot = SearchQuery::literal(".").unwrap();
+        let mut query = dot;
+        let dots = search_all(&term, &mut query, 10);
+        assert_eq!(dots.len(), 1, "literal dot must not match any char");
+        assert_eq!(dots[0].start.col, 10);
+
+        let mut bracket = SearchQuery::literal("[b]").unwrap();
+        let found = search_all(&term, &mut bracket, 10);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].start.col, 1);
+    }
+
+    #[test]
+    fn search_all_handles_wide_and_accented_text() {
+        let mut term = term(14, 2);
+        feed(&mut term, "界 界 café".as_bytes());
+        let mut wide = SearchQuery::literal("界").unwrap();
+        let found = search_all(&term, &mut wide, 10);
+        let starts: Vec<usize> = found.iter().map(|m| m.start.col).collect();
+        // Wide glyphs occupy two cells: starts at columns 0 and 3.
+        assert_eq!(starts, [0, 3]);
+        assert!(found.iter().all(|m| m.end.col >= m.start.col));
+
+        let mut accented = SearchQuery::literal("é").unwrap();
+        let found = search_all(&term, &mut accented, 10);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].start.col, 9);
+    }
+
+    #[test]
+    fn search_all_reports_wrapped_matches_across_rows() {
+        let mut term = term(4, 3);
+        // Autowrap fills row 0 with "abcd" and row 1 with "efgh".
+        feed(&mut term, b"abcdefgh");
+        let mut query = SearchQuery::literal("def").unwrap();
+        let found = search_all(&term, &mut query, 10);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].start, GridPoint { line: 0, col: 3 });
+        assert_eq!(found[0].end.line, 1);
     }
 
     #[test]

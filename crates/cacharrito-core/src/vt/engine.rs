@@ -268,6 +268,23 @@ impl VtEmulator {
         view::hyperlink_at(&self.term, point)
     }
 
+    /// Every match of `query` from the top of the scrollback, in grid
+    /// order, bounded by `limit`. See `view::search_all`.
+    pub fn search_all(&self, query: &mut SearchQuery, limit: usize) -> Vec<SearchMatch> {
+        view::search_all(&self.term, query, limit)
+    }
+
+    /// Bring `point` into the viewport (see `view::scroll_to`), forcing a
+    /// full repaint when the offset actually moves.
+    pub fn scroll_to(&mut self, point: GridPoint) {
+        let before = self.term.grid().display_offset();
+        view::scroll_to(&mut self.term, point);
+        if self.term.grid().display_offset() != before {
+            self.damage.force_full();
+            self.cells = OnceCell::new();
+        }
+    }
+
     /// Scrollback lines, cells and approximate bytes.
     pub fn history_usage(&self) -> HistoryUsage {
         view::history_usage(&self.term)
@@ -462,6 +479,27 @@ impl Emulator for VtEmulator {
 
     fn selection_text(&self) -> Option<String> {
         VtEmulator::selection_text(self)
+    }
+
+    fn search(
+        &self,
+        query: &mut SearchQuery,
+        origin: GridPoint,
+        direction: SearchDirection,
+    ) -> Option<SearchMatch> {
+        VtEmulator::search(self, query, origin, direction)
+    }
+
+    fn search_all(&self, query: &mut SearchQuery, limit: usize) -> Vec<SearchMatch> {
+        VtEmulator::search_all(self, query, limit)
+    }
+
+    fn hyperlink_at(&self, point: GridPoint) -> Option<Hyperlink> {
+        VtEmulator::hyperlink_at(self, point)
+    }
+
+    fn scroll_to(&mut self, point: GridPoint) {
+        VtEmulator::scroll_to(self, point);
     }
 
     fn take_events(&mut self) -> Vec<EngineEvent> {
@@ -815,6 +853,53 @@ mod tests {
         assert_eq!(row3.generation, generation, "row 3 was not invalidated");
         assert_eq!(buffer.cell(1, 0).unwrap().ch, 's');
         assert!(!buffer.row_dirty(1));
+    }
+
+    #[test]
+    fn trait_search_all_and_scroll_to_reach_the_vt_engine() {
+        let mut emulator = VtEmulator::new(TermSize::new(16, 3), ScrollbackConfig::default());
+        advance_all(
+            &mut emulator,
+            b"one\r\nneedle here\r\nthree\r\nfour\r\nfive needle",
+        );
+        let _ = emulator.take_damage();
+
+        // Through the trait object, exactly like TerminalSession reaches it.
+        let engine: &dyn Emulator = &emulator;
+        let mut query = SearchQuery::literal("needle").unwrap();
+        let all = engine.search_all(&mut query, 100);
+        assert_eq!(all.len(), 2);
+        // First in scrollback (line -1), second on the visible last row.
+        assert_eq!(all[0].start.line, -1);
+        assert_eq!(all[1].start.line, 2);
+        // Single-match search through the trait agrees with search_all.
+        let first = engine
+            .search(&mut query, all[0].start, SearchDirection::Forward)
+            .unwrap();
+        assert_eq!(first.start, all[0].start);
+
+        // scroll_to through the trait brings the scrollback match on screen.
+        let engine_mut: &mut dyn Emulator = &mut emulator;
+        engine_mut.scroll_to(all[0].start);
+        let position = emulator.scroll_position();
+        assert_eq!(position.offset(), 1);
+        assert!(emulator.take_damage().full);
+    }
+
+    #[test]
+    fn scroll_to_visible_match_does_not_move() {
+        let mut emulator = emulator();
+        advance_all(&mut emulator, b"hello world");
+        let _ = emulator.take_damage();
+        emulator.scroll_to(GridPoint { line: 0, col: 6 });
+        assert!(emulator.scroll_position().at_bottom());
+        // No scroll happened: at most the cursor-cell row damage the
+        // engine reports once more, never a forced full repaint.
+        let damage = emulator.take_damage();
+        assert!(
+            !damage.full,
+            "visible scroll_to must not repaint: {damage:?}"
+        );
     }
 
     #[test]

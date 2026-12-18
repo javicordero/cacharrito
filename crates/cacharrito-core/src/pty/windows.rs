@@ -1,6 +1,6 @@
 //! Windows-specific PTY helpers: Job Objects and shell discovery.
 
-use std::ffi::{OsStr, c_void};
+use std::ffi::c_void;
 use std::path::PathBuf;
 
 use super::ShellSpec;
@@ -145,16 +145,25 @@ fn windows_powershell() -> Option<PathBuf> {
     candidate.is_file().then_some(candidate)
 }
 
-/// pwsh, then Windows PowerShell, then `%COMSPEC%` (cmd).
+/// Standard `%ProgramFiles%\PowerShell\<version>\pwsh.exe` install locations,
+/// for hosts where the installer did not leave the directory on `PATH`.
+fn known_pwsh_install() -> Option<PathBuf> {
+    let program_files = std::env::var_os("ProgramFiles")?;
+    ["7", "6"]
+        .iter()
+        .map(|version| {
+            PathBuf::from(&program_files)
+                .join("PowerShell")
+                .join(version)
+                .join("pwsh.exe")
+        })
+        .find(|candidate| candidate.is_file())
+}
+
+/// pwsh (on `PATH`, else its standard install directory), then Windows
+/// PowerShell, then `%COMSPEC%` (cmd). The priority itself lives in
+/// [`super::shell::default_shell_from`] so it stays testable on any host.
 pub fn default_shell() -> ShellSpec {
-    if let Some(pwsh) = find_on_path("pwsh.exe") {
-        return ShellSpec::new(pwsh).arg("-NoLogo");
-    }
-    if let Some(powershell) = windows_powershell() {
-        return ShellSpec::new(powershell).arg("-NoLogo");
-    }
-    if let Some(comspec) = std::env::var_os("COMSPEC") {
-        return ShellSpec::new(comspec);
-    }
-    ShellSpec::new(OsStr::new("cmd.exe"))
+    let pwsh = find_on_path("pwsh.exe").or_else(known_pwsh_install);
+    super::shell::default_shell_from(pwsh, windows_powershell(), std::env::var_os("COMSPEC"))
 }

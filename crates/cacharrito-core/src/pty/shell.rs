@@ -76,15 +76,45 @@ pub fn from_config(config: &CoreConfig) -> ShellSpec {
 
 /// Split a shell command line into a program and its arguments.
 ///
-/// POSIX-ish: whitespace separates words; single quotes keep everything literal; double
-/// quotes keep spaces but honour backslash; a backslash escapes the next character.
-/// Returns `None` for an empty (or whitespace-only) line.
+/// POSIX-ish on Unix: whitespace separates words; single quotes keep everything literal;
+/// double quotes keep spaces but honour backslash; a backslash escapes the next character.
+///
+/// On Windows the rules follow Windows command lines instead, so paths survive:
+/// whitespace separates words, double quotes group words (and are removed), a backslash
+/// is a literal character except `\"` inside quotes (a literal quote), and single
+/// quotes have no special meaning. A quoted program path with spaces therefore parses
+/// intact, where the POSIX rules would eat every backslash. Returns `None` for an
+/// empty (or whitespace-only) line.
 pub fn parse_command_line(line: &str) -> Option<ShellSpec> {
+    parse_command_line_rules(line, cfg!(windows))
+}
+
+fn parse_command_line_rules(line: &str, windows: bool) -> Option<ShellSpec> {
     let mut words: Vec<OsString> = Vec::new();
     let mut word = String::new();
     let mut in_word = false;
-    let mut chars = line.chars();
+    let mut in_double_quotes = false;
+    let mut chars = line.chars().peekable();
     while let Some(ch) = chars.next() {
+        if in_double_quotes {
+            in_word = true;
+            match ch {
+                '"' => in_double_quotes = false,
+                // Windows: backslash is literal except before a quote.
+                '\\' if windows && chars.peek() == Some(&'"') => {
+                    chars.next();
+                    word.push('"');
+                }
+                // POSIX: backslash escapes the next character.
+                '\\' if !windows => {
+                    if let Some(escaped) = chars.next() {
+                        word.push(escaped);
+                    }
+                }
+                quoted => word.push(quoted),
+            }
+            continue;
+        }
         match ch {
             ch if ch.is_whitespace() => {
                 if in_word {
@@ -92,7 +122,7 @@ pub fn parse_command_line(line: &str) -> Option<ShellSpec> {
                     in_word = false;
                 }
             }
-            '\'' => {
+            '\'' if !windows => {
                 in_word = true;
                 for quoted in chars.by_ref() {
                     if quoted == '\'' {
@@ -103,19 +133,9 @@ pub fn parse_command_line(line: &str) -> Option<ShellSpec> {
             }
             '"' => {
                 in_word = true;
-                while let Some(quoted) = chars.next() {
-                    match quoted {
-                        '"' => break,
-                        '\\' => {
-                            if let Some(escaped) = chars.next() {
-                                word.push(escaped);
-                            }
-                        }
-                        quoted => word.push(quoted),
-                    }
-                }
+                in_double_quotes = true;
             }
-            '\\' => {
+            '\\' if !windows => {
                 in_word = true;
                 if let Some(escaped) = chars.next() {
                     word.push(escaped);
@@ -148,6 +168,28 @@ pub fn default_shell() -> ShellSpec {
 #[cfg(windows)]
 pub fn default_shell() -> ShellSpec {
     super::windows::default_shell()
+}
+
+/// Windows default shell from already-discovered candidates, in priority order:
+/// `pwsh` > Windows PowerShell > `%COMSPEC%` (cmd) > a bare `cmd.exe` lookup.
+///
+/// Kept platform-free so the priority is testable on any host; `pty::windows`
+/// gathers the candidates. An empty `%COMSPEC%` counts as missing.
+pub fn default_shell_from(
+    pwsh: Option<PathBuf>,
+    powershell: Option<PathBuf>,
+    comspec: Option<OsString>,
+) -> ShellSpec {
+    if let Some(pwsh) = pwsh {
+        return ShellSpec::new(pwsh).arg("-NoLogo");
+    }
+    if let Some(powershell) = powershell {
+        return ShellSpec::new(powershell).arg("-NoLogo");
+    }
+    if let Some(comspec) = comspec.filter(|value| !value.is_empty()) {
+        return ShellSpec::new(comspec);
+    }
+    ShellSpec::new(OsString::from("cmd.exe"))
 }
 
 /// A WSL shell. `distro` `None` means the default distribution.
@@ -213,6 +255,70 @@ mod tests {
     fn empty_command_line_has_no_shell() {
         assert!(parse_command_line("   ").is_none());
         assert!(parse_command_line("").is_none());
+    }
+
+    #[test]
+    fn windows_command_line_keeps_backslashes_in_quoted_program() {
+        let shell =
+            parse_command_line_rules(r#""C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo"#, true)
+                .expect("parsed");
+        assert_eq!(
+            shell.program,
+            OsString::from(r"C:\Program Files\PowerShell\7\pwsh.exe")
+        );
+        assert_eq!(shell.args, vec![OsString::from("-NoLogo")]);
+    }
+
+    #[test]
+    fn windows_command_line_keeps_unquoted_backslashes_and_single_quotes_literal() {
+        let shell =
+            parse_command_line_rules(r"C:\tools\pwsh.exe -NoLogo 'a b'", true).expect("parsed");
+        assert_eq!(shell.program, OsString::from(r"C:\tools\pwsh.exe"));
+        assert_eq!(
+            shell.args,
+            vec![
+                OsString::from("-NoLogo"),
+                OsString::from("'a"),
+                OsString::from("b'"),
+            ]
+        );
+    }
+
+    #[test]
+    fn windows_escaped_quote_inside_double_quotes_is_a_literal_quote() {
+        let shell = parse_command_line_rules(r#"a "b\"c" d"#, true).expect("parsed");
+        assert_eq!(
+            shell.args,
+            vec![OsString::from("b\"c"), OsString::from("d")]
+        );
+    }
+
+    #[test]
+    fn windows_default_shell_prefers_pwsh_then_powershell_then_comspec() {
+        let pwsh = default_shell_from(
+            Some(PathBuf::from("pwsh.exe")),
+            Some(PathBuf::from("powershell.exe")),
+            Some(OsString::from("cmd.exe")),
+        );
+        assert_eq!(pwsh.program, OsString::from("pwsh.exe"));
+        assert_eq!(pwsh.args, vec![OsString::from("-NoLogo")]);
+
+        let powershell = default_shell_from(
+            None,
+            Some(PathBuf::from("powershell.exe")),
+            Some(OsString::from("cmd.exe")),
+        );
+        assert_eq!(powershell.program, OsString::from("powershell.exe"));
+        assert_eq!(powershell.args, vec![OsString::from("-NoLogo")]);
+
+        // An empty %COMSPEC% is missing, so the bare lookup wins.
+        let bare = default_shell_from(None, None, Some(OsString::new()));
+        assert_eq!(bare.program, OsString::from("cmd.exe"));
+        assert!(bare.args.is_empty());
+
+        let comspec = default_shell_from(None, None, Some(OsString::from(r"C:\Windows\cmd.exe")));
+        assert_eq!(comspec.program, OsString::from(r"C:\Windows\cmd.exe"));
+        assert!(comspec.args.is_empty());
     }
 
     #[test]

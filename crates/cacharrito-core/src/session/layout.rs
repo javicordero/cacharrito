@@ -154,6 +154,28 @@ pub fn adjust_ratio(node: &mut LayoutNode, target: PaneId, axis: SplitAxis, delt
     }
 }
 
+/// Set the ratio of the split whose first child subtree starts with
+/// `first_leaf` (the identity a divider drag carries). Clamped to
+/// [MIN_RATIO, MAX_RATIO]. False when no split matches.
+pub fn set_ratio(node: &mut LayoutNode, marker: PaneId, ratio: f32) -> bool {
+    match node {
+        LayoutNode::Leaf(_) => false,
+        LayoutNode::Split {
+            ratio: current,
+            first,
+            second,
+            ..
+        } => {
+            if first_leaf(first) == Some(marker) {
+                *current = ratio.clamp(MIN_RATIO, MAX_RATIO);
+                true
+            } else {
+                set_ratio(first, marker, ratio) || set_ratio(second, marker, ratio)
+            }
+        }
+    }
+}
+
 /// Nearest pane in `direction` from `target`, walking the split tree.
 pub fn neighbor(node: &LayoutNode, target: PaneId, direction: FocusDirection) -> Option<PaneId> {
     match node {

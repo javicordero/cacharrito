@@ -808,6 +808,13 @@ pub struct SearchMatch {
     pub end: GridPoint,
 }
 
+/// Upper bound on matches collected by one whole-scrollback search.
+///
+/// The UI caches the result of a single search; capping it keeps a
+/// pathological screen (a full scrollback of one repeated character) from
+/// allocating without bound. Matches past the cap are simply not visited.
+pub const SEARCH_MATCH_LIMIT: usize = 10_000;
+
 /// Scrollback usage of one pane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HistoryUsage {
@@ -1176,6 +1183,38 @@ pub trait Emulator {
 
     /// Move the viewport without sending input to the child.
     fn scroll(&mut self, _command: ScrollCommand) {}
+
+    /// Next match of `query` from `origin` in `direction`, if any.
+    ///
+    /// Default: no search support. The VT engine overrides this; the
+    /// default keeps test doubles and partial emulators compiling.
+    fn search(
+        &self,
+        _query: &mut SearchQuery,
+        _origin: GridPoint,
+        _direction: SearchDirection,
+    ) -> Option<SearchMatch> {
+        None
+    }
+
+    /// Every match of `query` in grid order (scrollback first), bounded
+    /// by `limit`.
+    ///
+    /// Matches may span several rows when the searched text wraps; the
+    /// caller splits them per row for painting. Default: empty.
+    fn search_all(&self, _query: &mut SearchQuery, _limit: usize) -> Vec<SearchMatch> {
+        Vec::new()
+    }
+
+    /// Hyperlink covering one grid point, if any (Phase B plumbing; the
+    /// VT engine resolves the cell under the point).
+    fn hyperlink_at(&self, _point: GridPoint) -> Option<Hyperlink> {
+        None
+    }
+
+    /// Bring `point` into the viewport, scrolling the history if needed.
+    /// No-op when the point is already visible. Default: no-op.
+    fn scroll_to(&mut self, _point: GridPoint) {}
     /// Update the engine-owned selection without materializing its text.
     fn apply_selection(&mut self, _command: SelectionCommand) {}
     /// Resolve text only when the user requests a copy.
@@ -1328,8 +1367,42 @@ pub enum LayoutNode {
 pub struct Tab {
     pub id: TabId,
     pub title: String,
+    /// Manual title set by the user (double-click rename). Wins over
+    /// every automatic source; session-only, never persisted.
+    pub manual_title: Option<String>,
     pub focused_pane: Option<PaneId>,
     pub layout: LayoutNode,
+}
+
+/// Display title for a tab, by precedence: the manual title, then the
+/// focused pane's OSC title, then the basename of its working
+/// directory. `None` means the caller supplies its own fallback (the
+/// UI's translated untitled label for tabs, the app name for the
+/// window). OSC titles are trimmed; the placeholder "Terminal" the
+/// engine starts with does not count as a title.
+pub fn tab_display_title(
+    tab: &Tab,
+    pane_title: Option<&str>,
+    pane_cwd: Option<&std::path::Path>,
+) -> Option<String> {
+    if let Some(manual) = tab
+        .manual_title
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    {
+        return Some(manual.to_owned());
+    }
+    if let Some(title) = pane_title
+        .map(str::trim)
+        .filter(|t| !t.is_empty() && *t != "Terminal")
+    {
+        return Some(title.to_owned());
+    }
+    pane_cwd
+        .and_then(|cwd| cwd.file_name())
+        .filter(|name| !name.is_empty())
+        .map(|name| name.to_string_lossy().into_owned())
 }
 
 /// The session tree exposed to the UI.
@@ -1342,6 +1415,7 @@ pub struct SessionTree {
 // The real manager lives in `session`; re-exported so `cacharrito_core::SessionManager`
 // keeps working without a second, stubbed type in this file.
 pub use session::SessionManager;
+pub use vt::{DetectedLink, SearchQuery, detect_link_at, file_uri_to_path};
 
 #[cfg(test)]
 mod tests {
@@ -1582,6 +1656,38 @@ mod tests {
             ..FrameDamage::default()
         };
         assert!(!damage.is_empty());
+    }
+
+    /// Minimal emulator that implements only the required trait methods:
+    /// the search/hyperlink defaults must answer "nothing" for it.
+    struct StubEmulator;
+
+    impl Emulator for StubEmulator {
+        fn advance(&mut self, _bytes: &[u8], _budget: ParseBudget) -> ParseOutcome {
+            ParseOutcome::default()
+        }
+        fn resize(&mut self, _size: TermSize) {}
+        fn take_damage(&mut self) -> FrameDamage {
+            FrameDamage::default()
+        }
+        fn view(&self) -> ScreenView<'_> {
+            ScreenView::empty()
+        }
+        fn modes(&self) -> TermModes {
+            TermModes::default()
+        }
+    }
+
+    #[test]
+    fn emulator_search_defaults_answer_nothing() {
+        let mut stub = StubEmulator;
+        let mut query = SearchQuery::literal("hello").unwrap();
+        let origin = GridPoint { line: 0, col: 0 };
+        assert!(Emulator::search(&stub, &mut query, origin, SearchDirection::Forward).is_none());
+        assert!(Emulator::search_all(&stub, &mut query, 10).is_empty());
+        assert!(Emulator::hyperlink_at(&stub, origin).is_none());
+        // Default scroll_to is a harmless no-op.
+        Emulator::scroll_to(&mut stub, origin);
     }
 
     #[test]

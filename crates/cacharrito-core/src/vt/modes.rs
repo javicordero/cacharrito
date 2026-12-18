@@ -123,7 +123,22 @@ impl ModeTracker {
 
     /// Feed the next bytes of the terminal stream.
     pub fn advance(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
+        let mut i = 0;
+        while i < bytes.len() {
+            if self.state == ScanState::Ground {
+                // Ordinary text dominates the stream: skip ahead to the
+                // next byte that can start a sequence instead of
+                // dispatching the state machine per byte.
+                match bytes[i..]
+                    .iter()
+                    .position(|&b| b == ESC || b == C1_CSI || b == C1_OSC)
+                {
+                    Some(off) => i += off,
+                    None => return,
+                }
+            }
+            let byte = bytes[i];
+            i += 1;
             match self.state {
                 ScanState::Ground => match byte {
                     ESC => self.state = ScanState::Escape,

@@ -82,7 +82,123 @@ fn encode_key(key: &KeyInput, modes: TermModes) -> Vec<u8> {
     encode_legacy(key, modes)
 }
 
+/// xterm modifier parameter for a special key: `1 + shift + 2*alt + 4*ctrl`
+/// (plus `8*logo`, the same bit [`kitty_modifier_bits`] uses). None when no
+/// modifier is held, so the plain legacy sequences stay byte-identical.
+fn legacy_modifier_parameter(key: &KeyInput) -> Option<u32> {
+    let mut bits = 0;
+    if key.modifiers.shift {
+        bits |= 1;
+    }
+    if key.modifiers.alt {
+        bits |= 2;
+    }
+    if key.modifiers.ctrl {
+        bits |= 4;
+    }
+    if key.modifiers.logo {
+        bits |= 8;
+    }
+    if bits == 0 { None } else { Some(bits + 1) }
+}
+
+/// Modified form of a special key (`ESC[1;{mod}C`, `ESC[3;{mod}~`, ...).
+/// readline, ble.sh and PSReadLine decode these; an Alt ESC prefix plus a
+/// bare sequence does not encode the modifier at all. Modified cursor/Home/
+/// End keys use CSI even in application-cursor mode (xterm behaviour).
+/// Returns None for non-special keys and unknown function numbers, which
+/// keep the plain legacy path below. Built byte by byte in a stack buffer:
+/// the only allocation is the returned Vec the encoder already produces.
+fn modified_special_key(key: &KeyInput) -> Option<Vec<u8>> {
+    let modifier = legacy_modifier_parameter(key)?;
+    fn push_byte(buffer: &mut [u8; 12], len: &mut usize, byte: u8) {
+        buffer[*len] = byte;
+        *len += 1;
+    }
+    fn push_decimal(buffer: &mut [u8; 12], len: &mut usize, value: u32) {
+        if value >= 10 {
+            push_byte(buffer, len, b'0' + (value / 10) as u8);
+        }
+        push_byte(buffer, len, b'0' + (value % 10) as u8);
+    }
+    let mut buffer = [0u8; 12];
+    let mut len = 0usize;
+    push_byte(&mut buffer, &mut len, 0x1b);
+    push_byte(&mut buffer, &mut len, b'[');
+    match &key.code {
+        KeyCode::Up
+        | KeyCode::Down
+        | KeyCode::Right
+        | KeyCode::Left
+        | KeyCode::Home
+        | KeyCode::End => {
+            push_byte(&mut buffer, &mut len, b'1');
+            push_byte(&mut buffer, &mut len, b';');
+            push_decimal(&mut buffer, &mut len, modifier);
+            push_byte(
+                &mut buffer,
+                &mut len,
+                match &key.code {
+                    KeyCode::Up => b'A',
+                    KeyCode::Down => b'B',
+                    KeyCode::Right => b'C',
+                    KeyCode::Left => b'D',
+                    KeyCode::Home => b'H',
+                    _ => b'F',
+                },
+            );
+        }
+        KeyCode::Delete
+        | KeyCode::Insert
+        | KeyCode::PageUp
+        | KeyCode::PageDown
+        | KeyCode::Function(5..=12) => {
+            let base = match &key.code {
+                KeyCode::Delete => 3,
+                KeyCode::Insert => 2,
+                KeyCode::PageUp => 5,
+                KeyCode::PageDown => 6,
+                KeyCode::Function(number) => match number {
+                    5 => 15,
+                    6 => 17,
+                    7 => 18,
+                    8 => 19,
+                    9 => 20,
+                    10 => 21,
+                    11 => 23,
+                    _ => 24,
+                },
+                _ => unreachable!(),
+            };
+            push_decimal(&mut buffer, &mut len, base);
+            push_byte(&mut buffer, &mut len, b';');
+            push_decimal(&mut buffer, &mut len, modifier);
+            push_byte(&mut buffer, &mut len, b'~');
+        }
+        KeyCode::Function(number) => {
+            let final_byte = match number {
+                1 => b'P',
+                2 => b'Q',
+                3 => b'R',
+                4 => b'S',
+                _ => return None,
+            };
+            push_byte(&mut buffer, &mut len, b'1');
+            push_byte(&mut buffer, &mut len, b';');
+            push_decimal(&mut buffer, &mut len, modifier);
+            push_byte(&mut buffer, &mut len, final_byte);
+        }
+        _ => return None,
+    }
+    Some(buffer[..len].to_vec())
+}
+
 fn encode_legacy(key: &KeyInput, modes: TermModes) -> Vec<u8> {
+    // Special keys with modifiers take the xterm modified form; in
+    // particular Alt gets no separate ESC prefix here.
+    if let Some(bytes) = modified_special_key(key) {
+        return bytes;
+    }
     let mut bytes = Vec::new();
     if key.modifiers.alt {
         bytes.push(0x1b);
@@ -177,15 +293,15 @@ fn encode_kitty(key: &KeyInput, flags: KittyKeyboard) -> Vec<u8> {
     };
     let wants_event = flags.event_types && event != 1;
 
-    let mut bytes = Vec::new();
+    let mut bytes = Vec::with_capacity(24);
     bytes.extend_from_slice(b"\x1b[");
-    bytes.extend_from_slice(code.to_string().as_bytes());
+    push_decimal(&mut bytes, code);
     if modifiers > 0 || wants_event {
         bytes.push(b';');
-        bytes.extend_from_slice((modifiers + 1).to_string().as_bytes());
+        push_decimal(&mut bytes, modifiers + 1);
         if wants_event {
             bytes.push(b':');
-            bytes.extend_from_slice(event.to_string().as_bytes());
+            push_decimal(&mut bytes, event);
         }
     }
     if flags.text_as_codepoints
@@ -196,7 +312,7 @@ fn encode_kitty(key: &KeyInput, flags: KittyKeyboard) -> Vec<u8> {
             if index > 0 {
                 bytes.push(b':');
             }
-            bytes.extend_from_slice((ch as u32).to_string().as_bytes());
+            push_decimal(&mut bytes, ch as u32);
         }
     }
     bytes.push(b'u');
@@ -317,8 +433,16 @@ impl BasicEncoder {
         match modes.mouse_encoding {
             // No pixel metrics reach the core yet: pixel reports use cells.
             MouseEncoding::Sgr | MouseEncoding::SgrPixels => {
-                let final_byte = if release { 'm' } else { 'M' };
-                format!("\x1b[<{code};{col};{row}{final_byte}").into_bytes()
+                let final_byte = if release { b'm' } else { b'M' };
+                let mut bytes = Vec::with_capacity(24);
+                bytes.extend_from_slice(b"\x1b[<");
+                push_decimal(&mut bytes, code);
+                bytes.push(b';');
+                push_decimal(&mut bytes, col);
+                bytes.push(b';');
+                push_decimal(&mut bytes, row);
+                bytes.push(final_byte);
+                bytes
             }
             MouseEncoding::Utf8 => {
                 let mut bytes = vec![0x1b, b'[', b'M'];
@@ -327,7 +451,17 @@ impl BasicEncoder {
                 push_utf8_codepoint(&mut bytes, row + 32);
                 bytes
             }
-            MouseEncoding::Urxvt => format!("\x1b[{};{};{}M", code + 32, col, row).into_bytes(),
+            MouseEncoding::Urxvt => {
+                let mut bytes = Vec::with_capacity(24);
+                bytes.extend_from_slice(b"\x1b[");
+                push_decimal(&mut bytes, code + 32);
+                bytes.push(b';');
+                push_decimal(&mut bytes, col);
+                bytes.push(b';');
+                push_decimal(&mut bytes, row);
+                bytes.push(b'M');
+                bytes
+            }
             MouseEncoding::X10 => {
                 // X10 has no button identity on release: it is the generic 3.
                 let code = if release { 3 + modifiers } else { code };
@@ -339,6 +473,21 @@ impl BasicEncoder {
             }
         }
     }
+}
+
+/// Append a decimal value via a stack buffer, avoiding a fresh String per number.
+fn push_decimal(bytes: &mut Vec<u8>, mut value: u32) {
+    let mut buffer = [0u8; 10];
+    let mut len = 0usize;
+    loop {
+        buffer[len] = b'0' + (value % 10) as u8;
+        len += 1;
+        value /= 10;
+        if value == 0 {
+            break;
+        }
+    }
+    bytes.extend(buffer[..len].iter().rev());
 }
 
 fn push_utf8_codepoint(bytes: &mut Vec<u8>, value: u32) {
@@ -449,6 +598,169 @@ mod tests {
             },
         );
         assert_eq!(application, b"\x1bOA");
+    }
+
+    fn logo_modifiers() -> Modifiers {
+        Modifiers {
+            ctrl: false,
+            alt: false,
+            shift: false,
+            logo: true,
+        }
+    }
+
+    #[test]
+    fn modified_cursor_keys_use_xterm_parameter() {
+        let mut encoder = BasicEncoder::default();
+        // (modifiers, xterm parameter = 1 + shift + 2*alt + 4*ctrl)
+        let cases = [
+            (modifiers(false, false, true), 2u32), // Shift
+            (modifiers(false, true, false), 3),    // Alt (no extra ESC prefix)
+            (modifiers(true, false, false), 5),    // Ctrl
+            (modifiers(false, true, true), 4),     // Alt+Shift
+            (modifiers(true, false, true), 6),     // Ctrl+Shift
+            (modifiers(true, true, false), 7),     // Ctrl+Alt
+            (modifiers(true, true, true), 8),      // Ctrl+Alt+Shift
+        ];
+        let keys = [
+            (KeyCode::Up, 'A'),
+            (KeyCode::Down, 'B'),
+            (KeyCode::Right, 'C'),
+            (KeyCode::Left, 'D'),
+            (KeyCode::Home, 'H'),
+            (KeyCode::End, 'F'),
+        ];
+        for (mods, parameter) in cases {
+            for (code, final_byte) in &keys {
+                let bytes = encoder.encode(&key(code.clone(), mods), TermModes::default());
+                let expected = format!("\x1b[1;{parameter}{final_byte}");
+                assert_eq!(
+                    bytes.as_slice(),
+                    expected.as_bytes(),
+                    "{code:?} with {mods:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn modified_cursor_keys_stay_csi_in_application_mode() {
+        let mut encoder = BasicEncoder::default();
+        let modes = TermModes {
+            application_cursor: true,
+            ..TermModes::default()
+        };
+        let right = encoder.encode(&key(KeyCode::Right, modifiers(true, false, false)), modes);
+        assert_eq!(right.as_slice(), b"\x1b[1;5C");
+        let home = encoder.encode(&key(KeyCode::Home, modifiers(false, true, false)), modes);
+        assert_eq!(home.as_slice(), b"\x1b[1;3H");
+    }
+
+    #[test]
+    fn modified_edit_keys_use_xterm_parameter() {
+        let mut encoder = BasicEncoder::default();
+        let keys = [
+            (KeyCode::Insert, 2u32),
+            (KeyCode::Delete, 3),
+            (KeyCode::PageUp, 5),
+            (KeyCode::PageDown, 6),
+        ];
+        let cases = [
+            (modifiers(false, false, true), 2u32),
+            (modifiers(false, true, false), 3),
+            (modifiers(true, false, false), 5),
+            (modifiers(true, false, true), 6),
+            (modifiers(true, true, false), 7),
+        ];
+        for (mods, parameter) in cases {
+            for (code, base) in &keys {
+                let bytes = encoder.encode(&key(code.clone(), mods), TermModes::default());
+                let expected = format!("\x1b[{base};{parameter}~");
+                assert_eq!(
+                    bytes.as_slice(),
+                    expected.as_bytes(),
+                    "{code:?} with {mods:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn modified_function_keys_use_xterm_parameter() {
+        let mut encoder = BasicEncoder::default();
+        let cases = [
+            (1u8, modifiers(false, true, false), "\x1b[1;3P"),
+            (2, modifiers(true, false, false), "\x1b[1;5Q"),
+            (3, modifiers(false, false, true), "\x1b[1;2R"),
+            (4, modifiers(true, false, true), "\x1b[1;6S"),
+            (5, modifiers(false, false, true), "\x1b[15;2~"),
+            (6, modifiers(true, false, false), "\x1b[17;5~"),
+            (8, modifiers(false, true, true), "\x1b[19;4~"),
+            (12, modifiers(true, false, true), "\x1b[24;6~"),
+        ];
+        for (number, mods, expected) in cases {
+            let bytes = encoder.encode(&key(KeyCode::Function(number), mods), TermModes::default());
+            assert_eq!(bytes.as_slice(), expected.as_bytes(), "F{number}");
+        }
+    }
+
+    #[test]
+    fn logo_uses_the_kitty_modifier_bit_in_legacy_mode() {
+        let mut encoder = BasicEncoder::default();
+        let right = encoder.encode(&key(KeyCode::Right, logo_modifiers()), TermModes::default());
+        assert_eq!(right.as_slice(), b"\x1b[1;9C");
+        let delete = encoder.encode(
+            &key(KeyCode::Delete, logo_modifiers()),
+            TermModes::default(),
+        );
+        assert_eq!(delete.as_slice(), b"\x1b[3;9~");
+    }
+
+    #[test]
+    fn plain_special_keys_keep_their_legacy_sequences() {
+        let mut encoder = BasicEncoder::default();
+        let plain = Modifiers::default();
+        let cases: Vec<(KeyCode, TermModes, &[u8])> = vec![
+            (KeyCode::Up, TermModes::default(), b"\x1b[A"),
+            (KeyCode::Right, TermModes::default(), b"\x1b[C"),
+            (KeyCode::Home, TermModes::default(), b"\x1b[H"),
+            (KeyCode::End, TermModes::default(), b"\x1b[F"),
+            (
+                KeyCode::Up,
+                TermModes {
+                    application_cursor: true,
+                    ..TermModes::default()
+                },
+                b"\x1bOA",
+            ),
+            (
+                KeyCode::End,
+                TermModes {
+                    application_cursor: true,
+                    ..TermModes::default()
+                },
+                b"\x1bOF",
+            ),
+            (KeyCode::Delete, TermModes::default(), b"\x1b[3~"),
+            (KeyCode::Insert, TermModes::default(), b"\x1b[2~"),
+            (KeyCode::PageUp, TermModes::default(), b"\x1b[5~"),
+            (KeyCode::PageDown, TermModes::default(), b"\x1b[6~"),
+            (KeyCode::Function(1), TermModes::default(), b"\x1bOP"),
+            (KeyCode::Function(4), TermModes::default(), b"\x1bOS"),
+            (KeyCode::Function(5), TermModes::default(), b"\x1b[15~"),
+            (KeyCode::Function(12), TermModes::default(), b"\x1b[24~"),
+            (KeyCode::BackTab, TermModes::default(), b"\x1b[Z"),
+            (KeyCode::Tab, TermModes::default(), b"\x1b[Z"),
+        ];
+        for (code, modes, expected) in cases {
+            let mods = if code == KeyCode::Tab {
+                modifiers(false, false, true)
+            } else {
+                plain
+            };
+            let bytes = encoder.encode(&key(code.clone(), mods), modes);
+            assert_eq!(bytes.as_slice(), expected, "{code:?}");
+        }
     }
 
     #[test]

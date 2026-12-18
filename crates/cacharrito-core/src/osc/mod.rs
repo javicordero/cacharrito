@@ -167,7 +167,19 @@ impl OscRouter {
     /// VT parser unchanged.
     pub fn advance(&mut self, bytes: &[u8]) -> Vec<TermEvent> {
         let mut events = Vec::new();
-        for &byte in bytes {
+        let mut i = 0;
+        while i < bytes.len() {
+            if self.state == State::Ground {
+                // Ordinary text dominates the stream: skip ahead to the
+                // next byte that can start a sequence instead of
+                // dispatching the state machine per byte.
+                match bytes[i..].iter().position(|&b| b == ESC || b == C1_OSC) {
+                    Some(off) => i += off,
+                    None => break,
+                }
+            }
+            let byte = bytes[i];
+            i += 1;
             match self.state {
                 State::Ground => match byte {
                     ESC => self.state = State::Escape,
@@ -388,9 +400,26 @@ fn prompt_mark(rest: &[u8]) -> Option<PromptMark> {
 
 fn working_directory(rest: &[u8]) -> Option<String> {
     let rest = rest.strip_prefix(b"file://")?;
+    // A Windows drive path may arrive without an authority (`file://C:/Users/...`)
+    // or with one (`file://host/C:/Users/...`); keep the drive in both cases.
+    if rest.len() >= 2 && rest[0].is_ascii_alphabetic() && rest[1] == b':' {
+        return Some(normalize_windows_drive(&percent_decode(rest)));
+    }
     // Skip the (usually empty) authority and keep the absolute path.
     let slash = rest.iter().position(|&byte| byte == b'/')?;
-    Some(percent_decode(&rest[slash..]))
+    Some(normalize_windows_drive(&percent_decode(&rest[slash..])))
+}
+
+/// Strip the leading slash from `/C:/...` drive paths (the usual Windows OSC 7
+/// shape, `file://host/C:/Users/...`): `/C:/...` is root-relative, not absolute,
+/// on Windows, while `C:/...` names the drive. POSIX paths are untouched.
+fn normalize_windows_drive(path: &str) -> String {
+    let bytes = path.as_bytes();
+    if bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b':' {
+        path[1..].to_owned()
+    } else {
+        path.to_owned()
+    }
 }
 
 fn percent_decode(bytes: &[u8]) -> String {
@@ -587,6 +616,31 @@ mod tests {
             hyperlink: 8,
         });
         assert_eq!(collect(&mut router, b"\x1b]52;c;aGVsbG8=\x07").len(), 1);
+    }
+
+    #[test]
+    fn windows_working_directory_keeps_the_drive_letter() {
+        let mut router = OscRouter::new();
+        // file://host/C:/... (PowerShell/Windows emitters) and file://C:/...
+        // must both yield an absolute drive path, not a root-relative one.
+        assert_eq!(
+            collect(&mut router, b"\x1b]7;file://HOST/C:/Users/Javi%20X\x07"),
+            vec![TermEvent::WorkingDirectory("C:/Users/Javi X".into())]
+        );
+        assert_eq!(
+            collect(&mut router, b"\x1b]7;file://C:/Users/Javi\x07"),
+            vec![TermEvent::WorkingDirectory("C:/Users/Javi".into())]
+        );
+        // A percent-encoded colon decodes to the same drive path.
+        assert_eq!(
+            working_directory(b"file:///c%3A/Users/Javi"),
+            Some("c:/Users/Javi".into())
+        );
+        // POSIX paths are untouched.
+        assert_eq!(
+            working_directory(b"file://host/home/javi"),
+            Some("/home/javi".into())
+        );
     }
 
     #[test]
