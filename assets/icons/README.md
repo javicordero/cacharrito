@@ -6,12 +6,12 @@ Rune Desktop shared guidelines; it is not redesigned, recoloured or retouched pi
 ## Origin
 
 - Master: `io.github.javicordero.Cacharrito-36x32.png`, 36 x 32 px, 8-bit RGBA PNG.
-- Byte-for-byte copy of `iconos/terminal/icon.png` in `rune-desktop-guidelines`
+- Byte-for-byte copy of `projects/cacharrito/identity/icon.png` in `mypc`
   (the same image published by the web in `public/projects/terminal.png`).
 - SHA-256:
   `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`.
-- App profile and icon registry: `paletas/cacharrito.md` and
-  `iconos/terminal/README.md` in the shared guidelines.
+- App profile and icon registry: `projects/cacharrito/identity/palette.md` and
+  `projects/cacharrito/identity/README.md` in the shared guidelines.
 
 No local path is needed to rebuild: the versioned master is the source of truth and the
 script does not read the shared guidelines checkout.

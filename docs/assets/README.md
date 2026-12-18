@@ -2,9 +2,9 @@
 
 ## Cacharrito header icon
 
-- Official glyph: `rune-desktop-guidelines/iconos/terminal/icon.png`, published in the
-  shared guide. Profile: `rune-desktop-guidelines/paletas/cacharrito.md`; icon registry:
-  `rune-desktop-guidelines/iconos/terminal/README.md` (revision
+- Official glyph: `mypc/projects/cacharrito/identity/icon.png`, published in the
+  shared guide. Profile: `mypc/projects/cacharrito/identity/palette.md`; icon registry:
+  `mypc/projects/cacharrito/identity/README.md` (revision
   `2c22d16a8cbfe03e0a1c8ccd08b8ddb89cbd768a`).
 - Dimensions: 36 × 32 px, 8-bit RGBA with transparency.
 - The same official glyph is imported as the product master
@@ -41,7 +41,7 @@ in `assets/icons/` and are derived from the same official `icon.png`.
 ## Product icons
 
 - Master: `assets/icons/io.github.javicordero.Cacharrito-36x32.png`, 36 × 32 px RGBA,
-  byte-for-byte copy of `rune-desktop-guidelines/iconos/terminal/icon.png`
+  byte-for-byte copy of `mypc/projects/cacharrito/identity/icon.png`
   (SHA-256 `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`).
 - Generator: `bash scripts/rasterize-icons.sh` (Python 3 standard library only). It verifies
   the master hash and fails if it changes.
@@ -65,11 +65,11 @@ laptop and the seven project cards, with Cacharrito (`#002`) highlighted in the 
 Regenerate them from the repository root:
 
 ```sh
-node ../rune-desktop-guidelines/mapa-readme.mjs cacharrito docs/assets
+node ../mypc/mapa-readme.mjs cacharrito docs/assets
 ```
 
 - Guide revision: `a6eefa5` (the script reads the `terminal` profile from
-  `rune-desktop-guidelines/paletas/cacharrito.md`).
+  `mypc/projects/cacharrito/identity/palette.md`).
 - Requires Node.js (v26.15.0 was used) and `sharp` 0.35.6 from the
   `my-pc-my-software` repository's `node_modules`; the script also reads that
   repository's public project assets.

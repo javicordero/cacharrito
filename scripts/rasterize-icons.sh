@@ -2,7 +2,7 @@
 # Build Cacharrito product icons from the official published glyph.
 # Reproducible: the single master is
 # assets/icons/io.github.javicordero.Cacharrito-36x32.png, a byte-for-byte copy of
-# rune-desktop-guidelines/iconos/terminal/icon.png (verified by SHA-256 below).
+# mypc/projects/cacharrito/identity/icon.png (verified by SHA-256 below).
 # Generates the hicolor PNGs at 16..512 px (nearest-neighbour on a centred square
 # transparent canvas), the scalable SVG (the same pixel grid as crisp rects) and the
 # symbolic monochrome SVG (same grid, foreground pixels as currentColor).

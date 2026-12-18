@@ -1,5 +1,9 @@
 # AGENTS.md
 
+Read `docs/ARCHITECTURE.md`, `docs/PLAN.md` and `CONTRIBUTING.md` before implementation. Keep themes in `assets/themes/` and reproducible measurements in `scripts/bench.sh`, `scripts/bench.ps1`, `docs/BENCHMARKS.md` and `docs/perf/`.
+
+For shared work, consult `../mypc/AGENTS.md` · `../mypc/projects/cacharrito/`. Keep builds independent of this private checkout.
+
 Instructions for AI agents and automated workers in the Cacharrito repository. Humans should read
 [CONTRIBUTING.md](CONTRIBUTING.md); this file adds the operational rules for agents.
 
@@ -9,37 +13,6 @@ Cacharrito is a native terminal emulator in Rust whose entire UI is drawn by
 [Rune](https://github.com/anomalyco/rune), the UI framework by Anomaly. Product target: Arch
 Linux + KDE Plasma 6 + Wayland. Development hosts: Windows 11 (MSVC) and WSL2 Arch.
 Workspace version `0.0.1`, pre-alpha.
-
-## Shared desktop guidelines
-
-Read `../rune-desktop-guidelines/README.md` and `../rune-desktop-guidelines/AGENTS.md`
-before working on Cacharrito, and apply `../rune-desktop-guidelines/PROMPT.md` to the scope of the
-task. The guidelines checkout is private; if it is missing, ask Javier for access instead of
-cloning it. Also read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
-[docs/PLAN.md](docs/PLAN.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before changing
-anything.
-
-## Method of work (from PROMPT.md)
-
-1. **Understand the starting point.** Check the state of this repository, identify other
-   agents' work in progress, and read the shared guides plus Cacharrito's architecture, plan and
-   tests. Note the Rune revision, target platforms and critical flows.
-2. **Audit and implement.** Walk real user flows end to end. Prioritise data loss, crashes and
-   functional failures, then responsiveness, resource use and visual quality. Make small,
-   verifiable changes; keep behaviour covered by tests.
-3. **Investigate and contrast.** Check Rune's documentation and code at the pinned revision,
-   and how other native applications solve the same problem. Prefer Rust and Rune
-   capabilities when they cover the need with less complexity.
-4. **Validate.** Run the project checks (`cargo fmt`, `cargo check`, `cargo clippy`,
-   `cargo test`, `cargo deny`) and exercise the real executable when the harness can hide
-   startup, stack, window or event differences. Review both themes, narrow windows, scaling
-   and translations where relevant.
-5. **Improve shared knowledge.** Ask what the next agent should do differently. Record
-   reusable techniques, Rune limitations or discarded alternatives in the shared guide;
-   correct `PROMPT.md` itself when the method is ambiguous or missing a check. Keep
-   app-specific decisions in this repository.
-6. **Publish and report.** Review the diff and `git diff --check`, commit only your files,
-   and summarise problems, changes, tests, measurements and pending work.
 
 ## Repository map
 
@@ -73,7 +46,7 @@ anything.
 - **The license is TBD (Q2).** Do not add or change a license file, and never choose a
   license on Javier's behalf.
 - **Keep sibling repositories intact.** Work only inside this checkout, except for explicitly
-  requested documentation in `../rune-desktop-guidelines/`.
+  requested documentation in `../mypc/`.
 
 ## Build and test
 
@@ -101,26 +74,9 @@ debug builds are heavy: several minutes and 4.5-9 GB of RAM for a cold build. Wi
 headless runs use a 64 MiB thread stack in `main.rs`; the linker-flag alternative is
 documented but commented out in `.cargo/config.toml` until verified.
 
-## Measurements
-
-Follow `../rune-desktop-guidelines/rendimiento/README.md`. Cacharrito's web identifier is
-`terminal` (from `../rune-desktop-guidelines/paletas/cacharrito.md`).
-
-- Keep the reproducible test and raw samples here: `scripts/bench.sh`, `scripts/bench.ps1`,
-  `docs/BENCHMARKS.md` and `docs/perf/`.
-- Register only real series in `../rune-desktop-guidelines/rendimiento/terminal/<serie>.json`,
-  with `"project": "terminal"`, date, revision, unit, method, conditions, bilingual labels
-  and `samples` in run order. The web computes the median.
-- Use `"machine": "pavilion-15-v1"` only for measurements on the reference laptop, verified
-  as described in the catalog. In `environment`, state the real system, kernel and session.
-- There is no target-hardware measurement yet and no series in the catalog. Never publish
-  dev-host numbers as product results and never invent samples. Separate incompatible
-  platforms and methods into different series.
-- Announce created or updated series and the catalog commit to the web agent.
-
 ## Icons and README header
 
-- The official glyph is `../rune-desktop-guidelines/iconos/terminal/icon.png` (published,
+- The official glyph is `../mypc/projects/cacharrito/identity/icon.png` (published,
   36 × 32 px, RGBA, SHA-256
   `fc783fc0dc87d933047aee7d7b8599b52077bb300e3a5605763e70735e7edbbc`). The documentation
   copy is `docs/assets/terminal.png`, imported byte for byte; provenance is recorded in
@@ -136,13 +92,6 @@ Follow `../rune-desktop-guidelines/rendimiento/README.md`. Cacharrito's web iden
   dark background (see `docs/assets/README.md`).
 - When the web publishes a new `icon.png`, verify the hash, reimport both the documentation
   copy and the product master, regenerate the derivatives and update the recorded hashes.
-
-## Palette profile
-
-Maintain `../rune-desktop-guidelines/paletas/cacharrito.md` when Cacharrito's official name,
-repository, visibility, web identifier or visual identity changes. Edit only that profile
-among the app profiles; the web agent adapts the icon for `/projects`. The theme files in
-`assets/themes/` are the source of truth for colours.
 
 ## Commits and publishing
 
@@ -167,14 +116,6 @@ among the app profiles; the web agent adapts the icon for `/projects`. The theme
 - Architecture decisions live in `docs/ARCHITECTURE.md` and its ADRs; do not duplicate them
   in user docs.
 
-## Shared learnings
-
-When something is learned, record the **problem**, the **decision**, how it was **verified**
-and its **limits**. Put app-specific decisions in this repository's docs; reusable Rune or
-Rust techniques in the matching shared guide; method gaps in `PROMPT.md`; identity or
-repository changes in the palette profile. Mention the Rune revision when an API depends on
-it. Never publish local paths, private data or measurements without context.
-
 ## Current status
 
 Pre-alpha. The three-crate workspace exists (M0 done); the VT core, PTY/sessions, tabs
@@ -184,7 +125,3 @@ and configuration are implemented. Unicode/input and OSC acceptance suites (M2/M
 on the real Arch + KDE machine and target-hardware measurements are pending. Split panes,
 tab drag/reorder/rename, settings UI, search, command palette and context menus are deferred
 per `docs/PLAN.md`. Q1 (Rune revision/fork set) and Q2 (license) are Javier's decisions.
-
-## Linux desktop integration
-
-Before adding or changing a Linux desktop integration, consult the catalog and candidates in `../rune-desktop-guidelines/arquitectura-linux.md` and review `../desktop-platform/README.md` ([public repository](https://github.com/javicordero/desktop-platform)). Reuse an existing contract or Rune API before duplicating code. Record shared needs in the guide; extract only when two consumers need the same contract. Keep builds independent of private access.
