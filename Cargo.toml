@@ -37,3 +37,12 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Strip symbols from release binaries: measured -16,878,152 B (-21.8%) on this host with no
+# runtime change (docs/perf/memory-size-2026-12-18.md). Panic backtraces lose symbol names in
+# release; debug builds are unaffected. panic=abort was rejected (same note: Rune-core uses
+# catch_unwind pervasively). Thin LTO was measured 2026-12-18 and not kept: -322,896 B
+# (-0.53%) and no runtime change, but a one-crate incremental release build took 287 s at
+# jobs=2 vs 20.70 s without it (docs/perf/third-pass-2026-12-18.md). To retry: add lto = "thin".
+[profile.release]
+strip = true

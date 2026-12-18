@@ -180,6 +180,55 @@ pacing and key-to-screen latency were not measurable on this host; Windows
 WorkingSet/PrivateBytes are not Linux VmRSS/PSS; and WSLg does not substitute for KDE
 Plasma on Wayland.
 
+## Second optimisation pass (2026-12-18, Arch host)
+
+A measured pass on this Arch + KDE Wayland host (shared, heavily loaded;
+see the note for method and limits) delivered: literal scrollback search
+`search_all` about 1.6-1.9x faster on full scans (10k lines, 80/200 cols)
+and about 5.5x faster when hitting the 10k match limit; the OSC/mode
+scanners in the parse path about 1.5x faster standalone; and dense search
+highlight painting about 4.9x faster per row (debug probe). Equivalence of
+the search fast path against the previous engine walk was diffed over a
+35-case battery. Full numbers, method and items reviewed without change
+are in [perf/second-pass-2026-12-18.md](perf/second-pass-2026-12-18.md).
+
+## Size and memory pass (2026-12-18, Arch host)
+
+Measured on the shared Arch + KDE Wayland host (load average 18 -> 6 during the session; the
+host hung and restarted twice, after which builds ran sequentially at `CARGO_BUILD_JOBS=2`):
+the release binary dropped from 77,311,944 B to 60,420,488 B (**-21.8%**) by adopting
+`strip = true` in the root `[profile.release]` — the only change, with a manual-strip
+cross-check of 60,433,792 B. `panic = "abort"` was rejected on source evidence (Rune-core uses
+`catch_unwind` pervasively in its task runtime); LTO and `codegen-units = 1` were not measured
+on a host that had just frozen, and unused Rune features already contribute little linked code
+(tooling verified absent from release). RAM: a core harness shows scrollback dominating own-code
+memory (~47 MB per 200x50 pane at the 10k-line cap, already config-bounded), search results
+capped at 320 KiB payload, and idle panes costing ~0; live idle release PSS measured
+67.9 -> 63.0 MiB across the change with RSS moving the other way, i.e. unchanged within host
+variance — no runtime allocation code changed. Full method, per-scenario numbers and items
+reviewed without change are in [perf/memory-size-2026-12-18.md](perf/memory-size-2026-12-18.md).
+
+## Third optimisation pass (2026-12-18, Arch host)
+
+Measured on a calm Arch + KDE Wayland host (load 0.6-2.5, sequential builds at
+CARGO_BUILD_JOBS=2): LTO was measured and not kept. Thin LTO gave 60,406,840 B
+versus 60,729,736 B for strip-only on the same tree (-322,896 B, -0.53%) with no
+runtime change in the interleaved vt_probe pair, but a one-crate incremental
+release build took 287.01 s versus 20.70 s (full thin rebuild 696.92 s). Fat LTO
+with codegen-units=1 was not run: the pass rule required a thin runtime gain
+first, and the build time was already indefensible. The release profile
+therefore stays strip=true; to revert or adopt LTO, delete or add the single
+lto = "thin" line under [profile.release] in the root Cargo.toml. Re-profiling
+on the calm host confirmed the earlier verdicts with numbers: format! keys ~25 ns
+each, idle take_damage 53 ns/call, paint_row (debug) 2.93/6.77/31.63 us per row
+for blank/ascii/styled, reflow ~4.6 ms per resize at 9,951 history lines (inside
+alacritty), --list-scenes median 9.247 ms and headless first frame 12.24-35.67 ms
+dominated by Rune GPU init, and core RSS ~51.7 MB VmRSS for one 200x50 pane at the
+10k scrollback cap (idle pane ~+1.3 MB, search retained ~+0.8 MB, each further
+80x24 tab at 10k ~+19.5 MB; live idle release PSS 65,149 KiB). cargo deny is not
+installed on this host; its check remains a manual pending item for Javier. Full
+method and tables in [perf/third-pass-2026-12-18.md](perf/third-pass-2026-12-18.md).
+
 ## Acceptance budgets (targets, not measurements)
 
 From [ARCHITECTURE.md](ARCHITECTURE.md) §9:
