@@ -40,12 +40,13 @@ rebuild and confirm the fix. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
 ### Running on Windows (from source)
 
-There is no Windows installer, MSIX or signed package yet, and none is promised: choosing
-one needs a publisher/signing decision. The honest Windows route today is building from
-source. The release binary (`target\release\cacharrito.exe` after
-`cargo build --release -p cacharrito`) is a single executable you can copy anywhere and run
-directly; Windows SmartScreen may warn because it is unsigned. A future portable zip, Inno
-Setup installer or MSIX would be packaging proposals on top of that binary, not new code.
+Since v0.1.0 there is a per-user Inno Setup installer in the GitHub release (unsigned, so
+SmartScreen may warn; it installs under `%LOCALAPPDATA%\Programs\cacharrito` without
+administrator access), and building from source remains supported. The release binary
+(`target\release\cacharrito.exe` after `cargo build --release -p cacharrito`) is a single
+executable you can also copy anywhere and run directly. No MSIX or signed package is
+promised: choosing one needs a publisher/signing decision. See `packaging/README.md` for the
+release artifacts.
 
 In PowerShell, from the repository root:
 
@@ -176,10 +177,12 @@ unmeasured.
 
 ## Packaging and install
 
-The M11 skeleton exists: `packaging/arch/PKGBUILD`, desktop entry, icons, terminfo,
-shell integration and the install/uninstall scripts. The PKGBUILD is an **unpublished,
-unvalidated template** (`sha256sums=('SKIP')`, dependencies still to be derived, `pkgver`
-tracks the workspace version `0.0.1`); validate it with `makepkg --printsrcinfo`, `namcap`
+Release artifacts (.deb, per-user tarball, AppImage and the Windows installer) are built
+by `.github/workflows/release.yml` from the scripts and templates in `packaging/`; see
+`packaging/README.md`. The M11 skeleton also exists: `packaging/arch/PKGBUILD`, desktop
+entry, icons, terminfo, shell integration and the install/uninstall scripts. The PKGBUILD
+is an **unpublished, unvalidated template** (`sha256sums=('SKIP')`, dependencies still to
+be derived, `pkgver` tracks the workspace version `0.1.0`); validate it with `makepkg --printsrcinfo`, `namcap`
 and a clean chroot build in WSL Arch before publishing. Do not install it as-is.
 
 ## Pending

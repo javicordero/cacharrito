@@ -9,10 +9,11 @@
 
 <p align="center"><strong>Suggestions as you type. Two terminals in one tab.</strong></p>
 
-<p align="center">Native terminal for Arch Linux + KDE Plasma · Pre-alpha · Project #002 in <em>My PC, My Software</em></p>
+<p align="center">Native terminal for Linux and Windows · Pre-alpha · Project #002 in <em>My PC, My Software</em></p>
 
 <p align="center">
-  <a href="docs/BUILD.md"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
+  <a href="https://github.com/javicordero/cacharrito/releases/tag/v0.1.0"><img alt="Linux · 0.1.0" src="https://img.shields.io/badge/Linux-0.1.0-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
+  <a href="https://github.com/javicordero/cacharrito/releases/tag/v0.1.0"><img alt="Windows x64 · 0.1.0" src="https://img.shields.io/badge/Windows_x64-0.1.0-23764A?style=flat-square&amp;labelColor=202025&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iIzhGRTBBNSIgZD0iTTAgMy40NDkgNy43NSAyLjF2OS40NTFIME0xMC45NDkgOS42MDIgMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoNy43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTMuMDUxLTEuNjAxIi8%2BPC9zdmc%2B"></a>
   <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-23764A?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=8FE0A5"></a>
   <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-23764A?style=flat-square&amp;labelColor=202025"></a><br>
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-23764A?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=8FE0A5"></a>
@@ -21,7 +22,7 @@
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
-  <a href="#my-pc-my-software">The project</a> · <a href="#install-with-ai">Install with AI</a> · <a href="#manual-installation">Manual installation</a>
+  <a href="#download-cacharrito-010">Download</a> · <a href="#my-pc-my-software">The project</a> · <a href="#install-with-ai">Install with AI</a> · <a href="https://github.com/javicordero/cacharrito/releases/tag/v0.1.0">Manual installation</a>
   · <a href="#shortcuts">Shortcuts</a> · <a href="#privacy-and-documentation">Documentation</a>
 </p>
 
@@ -47,25 +48,41 @@ Open, switch, close and rename tabs, each with its own shell, and choose between
 
 Drag over the output to select it, `Ctrl+Shift+C` copies it and `Ctrl+Shift+V` pastes. The wheel or `Shift+PageUp` / `Shift+PageDown` browses the scrollback, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` change the font size and `F11` toggles fullscreen.
 
+## Download Cacharrito 0.1.0
+
+First public release, still pre-alpha (0.1.0, not 1.0). Linux artifacts are built on Ubuntu 24.04 (glibc 2.39 or later); the product target remains Arch Linux + KDE Plasma 6 + Wayland, whose validation on the real machine is still pending. On Windows 11 the installer is unsigned, so SmartScreen may warn.
+
+| Platform | Direct download |
+| --- | --- |
+| Windows x64 | [Installer (.exe)](https://github.com/javicordero/cacharrito/releases/download/v0.1.0/Cacharrito-0.1.0-x64-setup.exe) |
+| Debian / Ubuntu amd64 | [Package (.deb)](https://github.com/javicordero/cacharrito/releases/download/v0.1.0/cacharrito_0.1.0-1_amd64.deb) |
+| Linux x86_64 | [Per-user install (.tar.gz)](https://github.com/javicordero/cacharrito/releases/download/v0.1.0/Cacharrito-0.1.0-x86_64.tar.gz) |
+| Linux x86_64 | [AppImage](https://github.com/javicordero/cacharrito/releases/download/v0.1.0/Cacharrito-0.1.0-x86_64.AppImage) |
+
+[SHA256SUMS](https://github.com/javicordero/cacharrito/releases/download/v0.1.0/SHA256SUMS) · [Release notes](https://github.com/javicordero/cacharrito/releases/tag/v0.1.0)
+
+The tarball and the Windows installer are managed installs: they can check for signed updates in the app. The .deb updates with your package manager and the AppImage by downloading the new file; your configuration is kept either way.
+
 ## My PC, My Software
 
 I put Arch Linux and KDE Plasma on an old HP Pavilion and stopped just before installing my usual apps. Cacharrito is one of the tools I am building myself with Rust and [Rune](https://github.com/anomalyco/rune), the framework that draws its whole UI: a terminal core over a real PTY and a TOML configuration layer, in one native process with no Electron and no web runtime.
 
-It is pre-alpha (workspace version `0.0.1`). The product target is Arch Linux + KDE Plasma 6 + Wayland; Windows 11 + WSL2 Arch are the development hosts.
+It is pre-alpha (workspace version `0.1.0`). The product target is Arch Linux + KDE Plasma 6 + Wayland; it also builds and runs on Windows 11 from source, with WSL2 Arch as the other development host.
 
 [Explore My PC, My Software →](https://mypcmysoftware.com/en/)
 
 ## Install with AI
 
-No release or Arch package is published yet, so there is nothing to download. The repository is private: run this prompt on a machine that already has the checkout. Linux installation is not validated on the target machine yet.
+To build from source on Linux, paste this into an agent with terminal access. The repository is public (v0.1.0); Linux installation is not validated on the target machine yet.
 
 ```text
-Build and install Cacharrito for my Linux user from this checkout
-(the repository is private; do not clone it from GitHub).
+Build and install Cacharrito for my Linux user from the public
+repository https://github.com/javicordero/cacharrito (v0.1.0).
 Install the Arch dependencies listed in docs/BUILD.md: base-devel,
 git, rustup, pkgconf, libxkbcommon, wayland, mesa,
 vulkan-icd-loader, fontconfig, freetype2. Ask before using sudo.
-From the repository root, stop if any step fails:
+Clone the repository if needed and, from its root, stop if any
+step fails:
 cargo build --release -p cacharrito
 PREFIX="$HOME/.local" bash scripts/install.sh
 Verify the executable and launcher:
@@ -76,9 +93,46 @@ Tell me how to launch it or what is missing.
 
 ## Manual installation
 
+### Windows x64
+
+[Download v0.1.0 (.exe)](https://github.com/javicordero/cacharrito/releases/download/v0.1.0/Cacharrito-0.1.0-x64-setup.exe) and check the [SHA-256 checksum and installation notes](https://github.com/javicordero/cacharrito/releases/tag/v0.1.0) before running the unsigned installer. It installs per user, without administrator access, under `%LOCALAPPDATA%\Programs\cacharrito`; open Cacharrito from Start. Windows 11 is the test target. Managed installs can check for signed updates in the app (Settings).
+
+<details>
+<summary>Build the latest Windows version from source</summary>
+
+Install Git, Rust for `x86_64-pc-windows-msvc`, Visual Studio Build Tools with the C++ workload and the Windows SDK. Then, from the repository root:
+
+```powershell
+git clone https://github.com/javicordero/cacharrito.git
+cd cacharrito
+cargo build --release -p cacharrito
+.\target\release\cacharrito.exe
+```
+
+Debug builds with `cargo run -p cacharrito` may need a 64 MiB main-thread stack; see [docs/BUILD.md](docs/BUILD.md) and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+
+</details>
+
 ### Arch Linux / WSL2 Arch
 
-Install the dependencies from [docs/BUILD.md](docs/BUILD.md) and build on the Linux
+Download the [v0.1.0 Linux artifacts](https://github.com/javicordero/cacharrito/releases/tag/v0.1.0) (built on Ubuntu 24.04, glibc 2.39 or newer):
+
+```bash
+# Per-user tarball, no root:
+tar -xzf Cacharrito-0.1.0-x86_64.tar.gz
+PREFIX="$HOME/.local" bash Cacharrito-0.1.0-x86_64/install.sh
+~/.local/bin/cacharrito
+
+# Or Debian/Ubuntu package:
+sudo apt install ./cacharrito_0.1.0-1_amd64.deb
+cacharrito
+
+# Or the AppImage (no install; it does not use the built-in updater):
+chmod +x Cacharrito-0.1.0-x86_64.AppImage
+./Cacharrito-0.1.0-x86_64.AppImage
+```
+
+To build from source instead, install the dependencies from [docs/BUILD.md](docs/BUILD.md) and build on the Linux
 filesystem (for example `~/src/cacharrito`), **never on `/mnt/c`**. From the repository root:
 
 ```sh
@@ -96,23 +150,6 @@ installing it, run `cargo run -p cacharrito`, type `pwd` and press Enter.
 
 `PREFIX="$HOME/.local" bash scripts/uninstall.sh` removes exactly the files installed by
 `install.sh`. Your configuration in `~/.config/cacharrito` and your shell rc files stay untouched.
-
-</details>
-
-<details>
-<summary>Build on Windows 11</summary>
-
-Install Git, Rust for `x86_64-pc-windows-msvc`, Visual Studio Build Tools with the C++
-workload and the Windows SDK. Then, from the repository root:
-
-```powershell
-cargo run -p cacharrito
-```
-
-There is no Windows installer yet: the release binary (`target\release\cacharrito.exe`) is a
-single executable you can copy anywhere and run directly (unsigned, so SmartScreen may warn).
-Debug Rune builds may need a 64 MiB main-thread stack; see
-[docs/BUILD.md](docs/BUILD.md) and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 </details>
 
@@ -159,8 +196,9 @@ report the current directory (OSC 7) and a clean folder or running-command tab t
 the foreground process's directory (`/proc`) is used as well. The `cacharrito` terminfo entry
 ships with the repository, but the UI still exports `TERM=xterm-256color`. The tab bar hides
 with one tab (`tab-bar = "auto"`); `always` and `never` are also available. A command palette
-and context menus are not in the UI yet. Updates are only driven from managed installs; source
-builds update with `git pull` instead of showing a dead control.
+and context menus are not in the UI yet. Updates are only driven from managed installs (the Windows installer and the per-user
+tarball); the .deb updates with your package manager, the AppImage by replacing the file,
+and source builds with `git pull` instead of showing a dead control.
 
 **License: TBD.** The project license has not been decided yet (open question Q2), and no
 license file exists in the repository, so do not assume permission to reuse the content.
