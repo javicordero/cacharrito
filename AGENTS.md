@@ -12,7 +12,7 @@ Instructions for AI agents and automated workers in the Cacharrito repository. H
 Cacharrito is a native terminal emulator in Rust whose entire UI is drawn by
 [Rune](https://github.com/anomalyco/rune), the UI framework by Anomaly. Product target: Arch
 Linux + KDE Plasma 6 + Wayland. Development hosts: Windows 11 (MSVC) and WSL2 Arch.
-Workspace version `0.0.1`, pre-alpha.
+Workspace version `0.1.0`, pre-alpha (first public release: v0.1.0).
 
 ## Repository map
 

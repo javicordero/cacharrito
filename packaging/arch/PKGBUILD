@@ -3,7 +3,7 @@
 # Validate with: makepkg --printsrcinfo, namcap PKGBUILD cacharrito-*.pkg.tar.zst
 # and a clean chroot build before uploading to the AUR.
 pkgname=cacharrito
-pkgver=0.0.1
+pkgver=0.1.0
 pkgrel=1
 pkgdesc="Native terminal emulator built with Rust and Rune"
 arch=('x86_64')
@@ -11,7 +11,7 @@ url="https://github.com/javicordero/cacharrito"
 license=('custom') # TODO(Q2): replace with the SPDX id once Javier decides the license
 depends=('glibc' 'gcc-libs') # TODO: derive from ldd on the built binary
 makedepends=('cargo' 'rust' 'git' 'ncurses') # git: Rune is fetched from its pinned git revision
-source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz") # TODO: the v$pkgver tag does not exist yet
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz") # published from the v$pkgver GitHub release
 sha256sums=('SKIP') # TODO: run updpkgsums before publishing
 
 prepare() {
