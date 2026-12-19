@@ -26,7 +26,7 @@
   · <a href="#atajos">Atajos</a> · <a href="#privacidad-y-documentación">Documentación</a>
 </p>
 
-![Cacharrito en el tema oscuro, con las pestañas build, cacharrito y logs abiertas](docs/assets/app-tabs-dark.png)
+![Cacharrito en el tema oscuro, con las pestañas build, cacharrito y logs abiertas](docs/assets/app-tabs-dark-0.1.0.png)
 
 **Sugerencias al escribir**
 Tu shell puede sugerirte cómo completar un comando. Cacharrito ejecuta tu shell real en un PTY, reenvía las teclas que espera su editor de línea y pinta el resultado; no dibuja sugerencias propias. Consulta la [integración con la shell](assets/shell-integration/README.md) para las notas opcionales de ble.sh y pwsh.

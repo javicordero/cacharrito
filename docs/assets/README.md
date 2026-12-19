@@ -95,12 +95,12 @@ Regenerate them from the repository root:
 
 ```sh
 cargo run -p cacharrito -- --scene terminal-daily --snap docs/assets/app-daily-dark.png --size 720x290 --scale 1.5
-cargo run -p cacharrito -- --scene tabs-dark    --snap docs/assets/app-tabs-dark.png    --size 720x290 --scale 1.5
-cargo run -p cacharrito -- --scene tabs-light   --snap docs/assets/app-tabs-light.png   --size 720x290 --scale 1.5
+cargo run -p cacharrito -- --scene tabs-dark    --snap docs/assets/app-tabs-dark-0.1.0.png    --size 720x290 --scale 1.5
+cargo run -p cacharrito -- --scene tabs-light   --snap docs/assets/app-tabs-light-0.1.0.png   --size 720x290 --scale 1.5
 ```
 
 | File | What it shows | SHA-256 |
 |---|---|---|
 | `app-daily-dark.png` | Daily terminal in the default dark theme, single tab (no tab bar) | `5baa31d2a49cd350ef49b13692e5e9d65396d022b7c59476144d863bdb7e5d5a` |
-| `app-tabs-dark.png` | Tab bar in the dark theme (`build`, `cacharrito`, `logs`) | `afeb64937017ae99d5a8ff0f919c218ffa5d62acfb63dbe74b761fd29719f83b` |
-| `app-tabs-light.png` | Tab bar in Ember Light | `835371d90217abb36b7247fb513d43b901d1349ac029e1aa19abb068a17ce9fd` |
+| `app-tabs-dark-0.1.0.png` | Tab bar in the dark theme (`build`, `cacharrito`, `logs`) | `afeb64937017ae99d5a8ff0f919c218ffa5d62acfb63dbe74b761fd29719f83b` |
+| `app-tabs-light-0.1.0.png` | Tab bar in Ember Light | `835371d90217abb36b7247fb513d43b901d1349ac029e1aa19abb068a17ce9fd` |

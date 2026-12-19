@@ -26,7 +26,7 @@
   · <a href="#shortcuts">Shortcuts</a> · <a href="#privacy-and-documentation">Documentation</a>
 </p>
 
-![Cacharrito in the dark theme, with the build, cacharrito and logs tabs open](docs/assets/app-tabs-dark.png)
+![Cacharrito in the dark theme, with the build, cacharrito and logs tabs open](docs/assets/app-tabs-dark-0.1.0.png)
 
 **Suggestions as you type**
 Your shell can suggest how to complete a command. Cacharrito runs your real shell in a PTY, forwards the keys its line editor expects and paints the result; it draws no suggestions of its own. See [shell integration](assets/shell-integration/README.md) for the optional ble.sh and pwsh notes.
