@@ -93,10 +93,12 @@ friends for Ctrl/Alt/Shift) are what those editors decode, so e.g.
 Alt+Right reaches ble.sh as word-wise acceptance instead of a bare Right.
 The app never installs ble.sh or any plugin and never edits your rc files;
 both snippets below are lines you add yourself, only if you already want
-the plugin. Behaviour inside Cacharrito is **pending validation** on a real
-Arch + KDE machine (experiments E3a/E3b in the research notes): neither
-ble.sh nor pwsh was installed on the machine where this was written, so
-treat the tables as the plugins' documented keys, not as verified here.
+the plugin. The ble.sh face and keys below were verified in a PTY against
+ble.sh 0.4.0-devel3 on Arch Linux (muted `fg=244` ghost with no background,
+Tab/C-i and Right acceptance, and the Tab completion listing when no
+suggestion is showing). The pwsh side remains **pending validation**
+(experiment E3b in the research notes) and was not installed where this
+was written.
 
 ### Bash + ble.sh (only if you already installed ble.sh)
 
@@ -111,16 +113,44 @@ that the folder/command titles and OSC 7 still arrive. If titles break, try
 the reverse order and report which one works. The app itself is agnostic:
 it only forwards keys and paints ANSI.
 
+ble.sh paints its suggestion with the `auto_complete` face, whose default is
+`bg=254,fg=238` — a light block behind the ghost on a dark terminal. To get
+a plain muted-grey ghost on the terminal's default background instead, add
+the following lines to your ~/.bashrc **after** the ble.sh attach line (the
+`ble-face`/`ble-bind` commands need ble.sh loaded; if the `auto_complete`
+keymap is not defined yet ble.sh queues the bindings until it is):
+
+    # ~/.bashrc — after the ble.sh attach line
+    if [[ ${TERM_PROGRAM-} == cacharrito ]] && declare -F ble-face >/dev/null 2>&1; then
+      ble-face auto_complete=fg=244
+      ble-bind -m auto_complete -f TAB auto_complete/insert-on-end
+      ble-bind -m auto_complete -f C-i auto_complete/insert-on-end
+    fi
+
+`fg=244` alone (no `bg=`) is the whole styling: this ble.sh version's face
+spec has no dim/faint attribute, so a mid-grey foreground with no background
+gives the faint look. The two `ble-bind` lines only take effect inside the
+`auto_complete` keymap, which ble.sh pushes while a suggestion is showing:
+Tab (delivered as C-i by most terminals, hence both names) then accepts the
+whole suggestion like Right does, and wins over the completion menu for
+that first Tab. With no suggestion showing, Tab keeps ble.sh's usual
+completion/menu behaviour, and the menu's selected candidate keeps its own
+highlight — only the inline suggestion loses its background.
+
 | Key (in ble.sh) | Accepts / does |
 |---|---|
 | Right, End, Ctrl+f, Ctrl+e (at end of line) | Whole ghost suggestion |
+| Tab, C-i (only with the lines above, suggestion showing) | Whole ghost suggestion |
 | Alt+f, Alt+Right | First word / C-word of the suggestion |
 | Tab, Tab again | Completion menu (Tab does not accept the ghost by default) |
 | Ctrl+j | Accept and execute |
 
 Test: type the start of a command you ran before (e.g. 'git che'), pause,
-and a faint ghost completion should appear after the cursor. Right/End/
-Ctrl+f should accept it into the line; Alt+Right/Alt+f accept one word.
+and a faint ghost completion should appear after the cursor in muted grey
+on the default background. Right/End/Ctrl+f should accept it into the
+line; Alt+Right/Alt+f accept one word. With the lines above, Tab accepts
+the whole suggestion while it is showing; with no suggestion (e.g. a fresh
+partial path) Tab still opens ble.sh completion as usual.
 
 ### pwsh + PSReadLine Predictive IntelliSense
 

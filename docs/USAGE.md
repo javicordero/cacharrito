@@ -104,8 +104,13 @@ repository (M11), but the package is unpublished and unvalidated on Arch.
   opt-in line editor if you already installed it yourself; with pwsh, the optional
   pwsh.ps1 snippet enables PSReadLine Predictive IntelliSense (HistoryAndPlugin,
   inline view) only when TERM_PROGRAM=cacharrito. Keys to accept (Right/Ctrl+f,
-  Alt+Right for a word in ble.sh) are forwarded as modified xterm sequences. Both are
-  **pending validation on the real Arch machine (E3a/E3b)**; see
+  Alt+Right for a word in ble.sh) are forwarded as modified xterm sequences. In
+  ble.sh, `ble-face auto_complete=fg=244` after the attach line (only when
+  `TERM_PROGRAM=cacharrito`) makes the ghost muted grey on the default background
+  instead of ble.sh's light default block, and binding Tab/C-i in ble.sh's
+  `auto_complete` keymap lets Tab accept a visible suggestion while Tab without
+  one still opens completion (verified in a PTY on Arch Linux); the pwsh side is
+  **pending validation on the real Arch machine (E3b)**. See
   [assets/shell-integration/README.md](../assets/shell-integration/README.md).
 
 ## Windows
