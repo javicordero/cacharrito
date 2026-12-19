@@ -270,6 +270,6 @@ mod tests {
     fn update_pill_reserve_is_fixed() {
         // The visible label carries no version, so the reserve is one
         // constant sized for the longest short label ("Actualizar").
-        assert!(UPDATE_PILL_WIDTH >= 100.0);
+        const { assert!(UPDATE_PILL_WIDTH >= 100.0) }
     }
 }

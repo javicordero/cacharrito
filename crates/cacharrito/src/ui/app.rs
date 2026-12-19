@@ -3247,7 +3247,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn update_pill_title_is_localized() {
         let en = Messages::new(Language::En);
         let es = Messages::new(Language::Es);
@@ -3306,6 +3305,11 @@ mod tests {
         ));
         assert!(!pane_has_work_in_progress(None, PaneState::Terminating));
     }
+    // The payload below assumes POSIX separators in the canonical
+    // path; Windows coverage for OSC 7 lives in cacharrito-core's
+    // osc tests, which run on the Windows job.
+    #[cfg(not(windows))]
+    #[test]
     fn osc7_updates_state_and_new_tabs_inherit_it() {
         let (app, log, root) =
             app_with_mock_session("cwd-state", CacharritoConfig::default(), Cli::default());
@@ -3948,7 +3952,18 @@ mod tests {
         ctrl_click(&mut rt, x, y, &mut t);
         let paths = rt.take_path_requests();
         assert_eq!(paths.len(), 1);
-        assert_eq!(paths[0].path, PathBuf::from("/tmp/notes.txt"));
+        // A leading-slash path is absolute on Unix; on Windows it is
+        // rooted without a drive and resolves against the pane cwd
+        // (root) instead. Mirrors open_link_at's resolution.
+        let resolve = |path: &str| {
+            let path = PathBuf::from(path);
+            if path.is_absolute() {
+                path
+            } else {
+                root.path().join(path)
+            }
+        };
+        assert_eq!(paths[0].path, resolve("/tmp/notes.txt"));
         assert_eq!(paths[0].action, rune::PathAction::Open);
 
         // Relative paths resolve against the pane cwd (the temp root the
@@ -3963,7 +3978,7 @@ mod tests {
         ctrl_click(&mut rt, x, y, &mut t);
         let paths = rt.take_path_requests();
         assert_eq!(paths.len(), 1);
-        assert_eq!(paths[0].path, PathBuf::from("/tmp/my file.txt"));
+        assert_eq!(paths[0].path, resolve("/tmp/my file.txt"));
 
         assert!(handle.written().is_empty());
     }

@@ -225,7 +225,10 @@ mod tests {
 
     #[test]
     fn command_line_is_split_into_program_and_arguments() {
-        let shell = parse_command_line("/bin/zsh --login -o 'brace expand'").expect("parsed");
+        // POSIX rules explicitly: parse_command_line follows the host
+        // platform, where single quotes are literal on Windows.
+        let shell =
+            parse_command_line_rules("/bin/zsh --login -o 'brace expand'", false).expect("parsed");
         assert_eq!(shell.program, OsString::from("/bin/zsh"));
         assert_eq!(
             shell.args,
@@ -239,7 +242,8 @@ mod tests {
 
     #[test]
     fn quotes_and_escapes_are_honoured() {
-        let shell = parse_command_line(r#"sh -c "echo \"hi there\"" 'a b'"#).expect("parsed");
+        let shell =
+            parse_command_line_rules(r#"sh -c "echo \"hi there\"" 'a b'"#, false).expect("parsed");
         assert_eq!(shell.program, OsString::from("sh"));
         assert_eq!(
             shell.args,
