@@ -7,15 +7,14 @@
   </picture>
 </p>
 
-<p align="center"><strong>A native terminal emulator in Rust, with its whole UI drawn by Rune.</strong></p>
+<p align="center"><strong>Suggestions as you type. Two terminals in one tab.</strong></p>
 
-<p align="center">Terminal for Arch Linux + KDE Plasma · Pre-alpha · Project #002 in <em>My PC, My Software</em></p>
+<p align="center">Native terminal for Arch Linux + KDE Plasma · Pre-alpha · Project #002 in <em>My PC, My Software</em></p>
 
 <p align="center">
-  <a href="scripts/install.sh"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
+  <a href="docs/BUILD.md"><img alt="Linux · Arch" src="https://img.shields.io/badge/Linux-Arch-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
   <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-23764A?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=8FE0A5"></a>
-  <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-23764A?style=flat-square&amp;labelColor=202025"></a>
-  <a href="docs/ARCHITECTURE.md"><img alt="License: TBD" src="https://img.shields.io/badge/License-TBD-23764A?style=flat-square&amp;labelColor=202025"></a><br>
+  <a href="docs/PLAN.md"><img alt="Pre-alpha" src="https://img.shields.io/badge/Pre--alpha-23764A?style=flat-square&amp;labelColor=202025"></a><br>
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-23764A?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=8FE0A5"></a>
 </p>
 
@@ -23,41 +22,42 @@
 
 <p align="center">
   <a href="#my-pc-my-software">The project</a> · <a href="#install-with-ai">Install with AI</a> · <a href="#manual-installation">Manual installation</a>
-  · <a href="#first-run">First run</a> · <a href="#highlights">Highlights</a> · <a href="#shortcuts">Shortcuts</a>
+  · <a href="#shortcuts">Shortcuts</a> · <a href="#privacy-and-documentation">Documentation</a>
 </p>
 
-Cacharrito is a terminal emulator written in Rust: a terminal core over a real PTY, a TOML
-configuration layer and a Rune interface. It is one native process, with no Electron and no
-web runtime. The product target is Arch Linux + KDE Plasma 6 + Wayland; Windows 11 + WSL2
-Arch is the development host. It is pre-alpha (workspace version `0.0.1`).
+![Cacharrito in the dark theme, with the build, cacharrito and logs tabs open](docs/assets/app-tabs-dark.png)
 
-**Try it:** build the workspace, run `cargo run -p cacharrito`, type `pwd` and press Enter. The
-shell prints the working directory in the terminal pane.
+**Suggestions as you type**
+Your shell can suggest how to complete a command. Cacharrito runs your real shell in a PTY, forwards the keys its line editor expects and paints the result; it draws no suggestions of its own. See [shell integration](assets/shell-integration/README.md) for the optional ble.sh and pwsh notes.
+
+**One tab, two terminals**
+Each terminal works independently, and you can adjust the space it takes. `Ctrl+Shift+Enter` splits the focused pane to the right, dragging the divider resizes the panes, and `F6` / `Shift+F6` moves focus between them.
+
+**Search the terminal**
+Find text in the terminal output and jump from one match to another. `Ctrl+Shift+F` searches the scrollback (literal text); Enter goes to the next match, Shift+Enter to the previous one and Esc closes the search.
+
+**Files and links**
+Paths and links open from the terminal. `Ctrl+click` opens OSC 8 hyperlinks, `http://`/`https://` URLs, `file://` URLs and local paths (absolute, `~/...` or relative to the pane's directory); other schemes are never opened.
+
+**Pick up where you left off**
+When you reopen the terminal, you are back in the last folder you used. Cacharrito remembers the last working directory; `--working-directory DIR` overrides it for one launch.
+
+**Tabs, themes and settings**
+Open, switch, close and rename tabs, each with its own shell, and choose between the bundled themes (Cacharrito dark by default, Ember Dark and Ember Light). The gear button in the tab bar or `Ctrl+Comma` opens the settings panel, which edits the TOML configuration through the same validated writer; `Ctrl+Shift+Comma` reloads it.
+
+Drag over the output to select it, `Ctrl+Shift+C` copies it and `Ctrl+Shift+V` pastes. The wheel or `Shift+PageUp` / `Shift+PageDown` browses the scrollback, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` change the font size and `F11` toggles fullscreen.
 
 ## My PC, My Software
 
-I put Arch Linux and KDE Plasma on an old HP Pavilion and stopped just before installing my
-usual apps. Cacharrito is one of the tools I am building myself with Rust and
-[Rune](https://github.com/anomalyco/rune).
+I put Arch Linux and KDE Plasma on an old HP Pavilion and stopped just before installing my usual apps. Cacharrito is one of the tools I am building myself with Rust and [Rune](https://github.com/anomalyco/rune), the framework that draws its whole UI: a terminal core over a real PTY and a TOML configuration layer, in one native process with no Electron and no web runtime.
 
-![My PC, My Software: the project laptop and seven project cards, with #002 Cacharrito highlighted in green](docs/assets/desktop-en.png)
+It is pre-alpha (workspace version `0.0.1`). The product target is Arch Linux + KDE Plasma 6 + Wayland; Windows 11 + WSL2 Arch are the development hosts.
 
-### How would I document a build that takes a while?
-
-| Project | One journal entry, step by step |
-| :--- | :--- |
-| `#002` **[Cacharrito](#first-run)** | **Run the build in the terminal.** |
-| `#004` Chivato | Check which processes are using the CPU. |
-| `#001` Capturador | Capture both windows and combine them into one image. |
-| `#003` Cajonera | Move the PNG into the journal folder. |
-| `#005` Papelillo | Write the explanation in Markdown. |
-| `#000` My PC, My Software | Publish the entry in English and Spanish. |
+[Explore My PC, My Software →](https://mypcmysoftware.com/en/)
 
 ## Install with AI
 
-No release or Arch package is published yet, so there is nothing to download. The repository
-is private: run this prompt on a machine that already has the checkout. Linux installation is
-not validated on the target machine yet.
+No release or Arch package is published yet, so there is nothing to download. The repository is private: run this prompt on a machine that already has the checkout. Linux installation is not validated on the target machine yet.
 
 ```text
 Build and install Cacharrito for my Linux user from this checkout
@@ -89,7 +89,7 @@ PREFIX="$HOME/.local" bash scripts/install.sh
 
 `scripts/install.sh` writes the binary, desktop entry, icons, terminfo and shell snippets
 under `~/.local`; it never touches your Cacharrito configuration. To try the app without
-installing it, run `cargo run -p cacharrito`.
+installing it, run `cargo run -p cacharrito`, type `pwd` and press Enter.
 
 <details>
 <summary>Uninstall</summary>
@@ -109,6 +109,8 @@ workload and the Windows SDK. Then, from the repository root:
 cargo run -p cacharrito
 ```
 
+There is no Windows installer yet: the release binary (`target\release\cacharrito.exe`) is a
+single executable you can copy anywhere and run directly (unsigned, so SmartScreen may warn).
 Debug Rune builds may need a 64 MiB main-thread stack; see
 [docs/BUILD.md](docs/BUILD.md) and [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
@@ -118,35 +120,6 @@ Debug Rune builds may need a 64 MiB main-thread stack; see
 
 `packaging/arch/PKGBUILD` is an unpublished, unvalidated template. Do not install it as-is;
 see [packaging/arch/README.md](packaging/arch/README.md).
-
-## First run
-
-Run `cargo run -p cacharrito` (or the installed `cacharrito`) and type `pwd` in the terminal. Your
-shell runs in a real PTY and prints the current directory. Cacharrito reopens in the last
-working directory where it was closed; `--working-directory DIR` overrides it for one launch.
-Drag over the output to select it, press `Ctrl+Shift+C` to copy it and `Ctrl+Shift+V` to paste it
-back. The wheel or `Shift+PageUp` / `Shift+PageDown` browses the scrollback; typing returns to
-the live prompt.
-
-## Highlights
-
-- **One native window.** Rune draws the terminal surface and owns the window, GPU and
-  platform layer; the terminal core stays Rune-free.
-- **Real PTY, real shell.** Cacharrito runs your shell; completion, suggestions and history stay
-  with it.
-- **Terminal basics.** Drag selection, copy and paste, scrollback, font zoom and fullscreen.
-- **Tabs and last directory.** Open, switch and close tabs with their own shell and state; new
-  tabs inherit the active directory and the next launch reopens the last one.
-- **TOML configuration.** Themes, keybindings and XDG paths, with an English and a Spanish
-  interface.
-- **Bundled themes.** Cacharrito (dark, the default), Ember Dark and Ember Light.
-  `theme = "auto"` currently picks the dark theme; system colour detection is pending.
-- **Shell integration assets.** Optional OSC 7/133/0 snippets for bash, zsh, fish and pwsh, with
-  clean folder and running-command tab titles.
-
-Not yet in the UI: a command palette and context menus. The in-window settings panel (gear button in the tab bar or `Ctrl+Comma`) edits appearance, terminal, notifications, updates and the configuration file itself; saving goes through the same validated, comment-preserving writer as the config layer. On managed installs, a staged update shows as an "Update \u00b7 {version}" pill above the tab bar: clicking it installs and restarts once every pane is idle at a prompt, otherwise it stays pending until idle or quit. The `cacharrito` terminfo entry ships, but the UI still exports `TERM=xterm-256color`.
-The tab bar auto-hides with one tab (`tab-bar = "auto"`); `always` and `never` are also
-available. See [docs/PLAN.md](docs/PLAN.md).
 
 ## Shortcuts
 
@@ -161,6 +134,7 @@ Defaults, remappable in `config.toml`:
 | Split pane to the right | `Ctrl+Shift+Enter` |
 | Close pane | `Ctrl+Shift+Backspace` |
 | Next / previous pane | `F6` / `Shift+F6` |
+| Search the scrollback | `Ctrl+Shift+F` |
 | Browse history | Wheel, `Shift+PageUp` / `Shift+PageDown` |
 | Toggle fullscreen | `F11` |
 | Larger / smaller / default font | `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` |
@@ -168,7 +142,6 @@ Defaults, remappable in `config.toml`:
 | Settings | `Ctrl+Comma` or the gear button |
 | New tab | `Ctrl+Shift+T` |
 | Close tab | `Ctrl+Shift+W` |
-| Search the scrollback | `Ctrl+Shift+F` |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab`, `Ctrl+PageDown` / `Ctrl+PageUp` |
 | Quit | `Ctrl+Shift+Q` |
 
@@ -177,41 +150,30 @@ the `+` button, and renamed by hand with a double-click (runtime-only; restartin
 app forgets manual names). Unbound keys go to the shell, and on KDE/Wayland the compositor may grab a
 combination first. See [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
-## Documentation
+## Privacy and documentation
 
-| Document | What it covers |
-|---|---|
-| [docs/README.md](docs/README.md) | Index of all documentation |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | v1 architecture, decisions, budgets, risks |
-| [docs/PLAN.md](docs/PLAN.md) | Milestones, ownership and acceptance criteria |
-| [docs/BUILD.md](docs/BUILD.md) | Windows and Arch/WSL build instructions |
-| [docs/USAGE.md](docs/USAGE.md) | CLI, usage and current state |
-| [docs/CONFIG.md](docs/CONFIG.md) | Configuration schema, reference and validation |
-| [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md) | Default key map and rules |
-| [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | Reproducible benchmark protocol and dev-host baseline |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Known and expected problems |
-| [docs/ARCHITECTURE-LINKS.md](docs/ARCHITECTURE-LINKS.md) | Index of architecture and research documents |
+Your configuration lives in `~/.config/cacharrito/config.toml` and the last working directory
+in `$XDG_STATE_HOME/cacharrito/state.toml`; nothing is created on first run. The optional
+[shell-integration snippets](assets/shell-integration/README.md) for bash, zsh, fish and pwsh
+report the current directory (OSC 7) and a clean folder or running-command tab title; on Linux
+the foreground process's directory (`/proc`) is used as well. The `cacharrito` terminfo entry
+ships with the repository, but the UI still exports `TERM=xterm-256color`. The tab bar hides
+with one tab (`tab-bar = "auto"`); `always` and `never` are also available. A command palette
+and context menus are not in the UI yet. Updates are only driven from managed installs; source
+builds update with `git pull` instead of showing a dead control.
 
-## License
+**License: TBD.** The project license has not been decided yet (open question Q2), and no
+license file exists in the repository, so do not assume permission to reuse the content.
+Third-party projects studied or used keep their own licenses.
 
-**TBD.** The project license has not been decided yet (open question Q2; MIT is the
-recommended option in the architecture decisions). No license file exists in the repository
-yet, so do not assume permission to reuse the content. Third-party projects studied or used
-keep their own licenses.
+Built with [Rune](https://github.com/anomalyco/rune) by Anomaly (MIT), which Cacharrito does
+not replace. Rust libraries used: `alacritty_terminal` (Apache-2.0), `portable-pty`,
+`unicode-width`, `unicode-segmentation`, `serde`, `toml`, `toml_edit`, `thiserror`, `bitflags`
+and `log`. Terminals studied as references: Alacritty, kitty, Ghostty, WezTerm, Rio, foot and
+Konsole. No source code was copied from these projects; see `docs/research/` for the notes.
 
-## Credits
-
-- [Rune](https://github.com/anomalyco/rune) by Anomaly (MIT): the UI framework Cacharrito is built
-  with. Cacharrito does not replace Rune.
-- Terminals studied as references: Alacritty, kitty, Ghostty, WezTerm, Rio, foot and Konsole,
-  plus their documentation and test suites.
-- Rust libraries used: `alacritty_terminal` (Apache-2.0), `portable-pty`, `unicode-width`,
-  `unicode-segmentation`, `serde`, `toml`, `toml_edit`, `thiserror`, `bitflags` and `log`.
-
-No source code was copied from these projects: their mechanisms and behaviour were studied
-from source and documentation, and Cacharrito's implementation is its own code against documented
-interfaces. See `docs/research/` for the per-project notes.
+[All documentation](docs/README.md) · [Usage](docs/USAGE.md) · [Configuration](docs/CONFIG.md) · [Keybindings](docs/KEYBINDINGS.md) · [Building](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Benchmarks](docs/BENCHMARKS.md)
 
 ---
 
-<p align="center"><a href="https://github.com/javicordero"><strong>Javier Cordero</strong></a> · <a href="https://x.com/javicordero_dev">X</a> · <a href="https://www.linkedin.com/in/javier-cordero-toscano/">LinkedIn</a></p>
+<p align="center"><a href="https://github.com/javicordero"><strong>Javier Cordero</strong></a> · <a href="https://x.com/javicordero_dev">X</a> · <a href="https://www.linkedin.com/in/javier-cordero-toscano/\">LinkedIn</a></p>
