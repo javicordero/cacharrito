@@ -102,5 +102,5 @@ cargo run -p cacharrito -- --scene tabs-light   --snap docs/assets/app-tabs-ligh
 | File | What it shows | SHA-256 |
 |---|---|---|
 | `app-daily-dark.png` | Daily terminal in the default dark theme, single tab (no tab bar) | `5baa31d2a49cd350ef49b13692e5e9d65396d022b7c59476144d863bdb7e5d5a` |
-| `app-tabs-dark.png` | Tab bar in the dark theme (`build`, `cacharrito`, `logs`) | `280ee7b6ad173abfc1fe1f752b6fbefe772544f7577ff1d313ccc16c96f02e08` |
-| `app-tabs-light.png` | Tab bar in Ember Light | `b6014e88b4bca5bbb6207592641c5a06880240361144608a8574e877d3da8b25` |
+| `app-tabs-dark.png` | Tab bar in the dark theme (`build`, `cacharrito`, `logs`) | `afeb64937017ae99d5a8ff0f919c218ffa5d62acfb63dbe74b761fd29719f83b` |
+| `app-tabs-light.png` | Tab bar in Ember Light | `835371d90217abb36b7247fb513d43b901d1349ac029e1aa19abb068a17ce9fd` |
