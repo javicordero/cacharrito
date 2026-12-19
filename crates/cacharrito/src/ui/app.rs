@@ -1592,11 +1592,10 @@ impl Cacharrito {
         }
     }
 
-    /// One pane's terminal surface: its own target, keyed element, focus
-    /// border, and drag/wheel handlers bound to this pane.
+    /// One pane's terminal surface: its own target, keyed element, and
+    /// drag/wheel handlers bound to this pane.
     fn pane_surface(&self, pane_id: PaneId, metrics: Metrics, reduced_motion: bool) -> El {
         let target = self.target_for(pane_id);
-        let focused = self.focused == Some(pane_id);
         RuneTerminalSurface(Some(pane_id))
             .view(
                 target,
@@ -1606,14 +1605,6 @@ impl Cacharrito {
             )
             .key(format!("cacharrito.pane.{}", pane_id.value()))
             .cursor(rune::Cursor::Text)
-            .border(
-                1.0,
-                if focused {
-                    self.appearance.ui.accent
-                } else {
-                    rune::Color::TRANSPARENT
-                },
-            )
             .on_wheel(move |s: &mut Cacharrito, event, tx| {
                 if event.cancelled || !s.wheel_on_pane(pane_id, event.dy, tx) {
                     tx.live_only();
