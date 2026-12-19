@@ -18,3 +18,7 @@ Thumbs.db
 # Rust backup files and Windows debug symbols
 **/*.rs.bk
 *.pdb
+
+# Release packaging output
+packaging/out/
+packaging/linux/out/
