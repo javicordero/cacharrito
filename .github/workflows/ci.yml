@@ -2,49 +2,73 @@ name: CI
 
 on:
   push:
+    branches: [main]
+    paths-ignore:
+      - 'README*.md'
+      - 'AGENTS.md'
+      - 'docs/**/*.md'
   pull_request:
+  workflow_dispatch:
 
 env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   core-config-windows:
+    if: github.event_name != 'push'
     name: core+config (Windows MSVC)
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install pinned toolchain
         run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check -p cacharrito-core -p cacharrito-config
-      - run: cargo test -p cacharrito-core -p cacharrito-config
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test --locked -p cacharrito-core -p cacharrito-config
       - name: cacharrito-core must not depend on Rune
         shell: pwsh
         run: |
-          $tree = cargo tree -p cacharrito-core
+          $tree = cargo tree --locked -p cacharrito-core
           $tree
           if ($tree | Select-String -Pattern 'rune') { throw 'cacharrito-core pulled in Rune' }
       - name: cacharrito-config must not depend on Rune
         shell: pwsh
         run: |
-          $tree = cargo tree -p cacharrito-config
+          $tree = cargo tree --locked -p cacharrito-config
           $tree
           if ($tree | Select-String -Pattern 'rune') { throw 'cacharrito-config pulled in Rune' }
 
   core-config-linux:
     name: core+config (Linux, proxy for WSL2 Arch)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install pinned toolchain
         run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check -p cacharrito-core -p cacharrito-config
-      - run: cargo test -p cacharrito-core -p cacharrito-config
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test --locked -p cacharrito-core -p cacharrito-config
       - name: cacharrito-core must not depend on Rune
         run: |
-          tree="$(cargo tree -p cacharrito-core)"
+          tree="$(cargo tree --locked -p cacharrito-core)"
           echo "$tree"
           if echo "$tree" | grep -qi rune; then
             echo "::error::cacharrito-core pulled in Rune"
@@ -52,7 +76,7 @@ jobs:
           fi
       - name: cacharrito-config must not depend on Rune
         run: |
-          tree="$(cargo tree -p cacharrito-config)"
+          tree="$(cargo tree --locked -p cacharrito-config)"
           echo "$tree"
           if echo "$tree" | grep -qi rune; then
             echo "::error::cacharrito-config pulled in Rune"
@@ -62,33 +86,46 @@ jobs:
   cacharrito-rune:
     name: cacharrito (Rune UI, Windows MSVC)
     runs-on: windows-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install pinned toolchain
         run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - run: cargo check -p cacharrito --all-targets
-      - run: cargo test -p cacharrito
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - if: github.event_name != 'push'
+        run: cargo test --locked -p cacharrito
       - run: cargo fmt -p cacharrito --check
       # --no-deps keeps this job scoped to the Rune crate; core and config have their own jobs.
-      - run: cargo clippy -p cacharrito --all-targets --no-deps -- -D warnings
+      - run: cargo clippy --locked -p cacharrito --all-targets --no-deps -- -D warnings
       # TODO(M5/M12): once crates/cacharrito exposes headless scenes, add a smoke step such as
       # `cargo run -p cacharrito -- --headless --scene <name> --snap <png>` and upload the snapshot.
 
   lint:
     name: fmt + clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Install pinned toolchain
         run: rustup show
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
-      - run: cargo clippy -p cacharrito-core -p cacharrito-config --all-targets -- -D warnings
+      - run: cargo clippy --locked -p cacharrito-core -p cacharrito-config --all-targets -- -D warnings
 
   deny:
     name: cargo-deny
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@v2
