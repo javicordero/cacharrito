@@ -45,6 +45,7 @@ pub enum Message {
     MenuZoomReset,
     MenuSettings,
     MenuReloadConfig,
+    MenuRenameTab,
     // settings
     SettingsTitle,
     SettingsAppearance,
@@ -129,6 +130,7 @@ impl Message {
         Self::MenuZoomReset,
         Self::MenuSettings,
         Self::MenuReloadConfig,
+        Self::MenuRenameTab,
         Self::SettingsTitle,
         Self::SettingsAppearance,
         Self::SettingsLanguage,
@@ -209,6 +211,7 @@ impl Message {
             Self::MenuZoomReset => "menu.zoom-reset",
             Self::MenuSettings => "menu.settings",
             Self::MenuReloadConfig => "menu.reload-config",
+            Self::MenuRenameTab => "menu.rename-tab",
             Self::SettingsTitle => "settings.title",
             Self::SettingsAppearance => "settings.appearance",
             Self::SettingsLanguage => "settings.language",

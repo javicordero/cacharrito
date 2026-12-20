@@ -34,8 +34,8 @@ use std::time::{Duration, Instant};
 use crate::pty::{self, PtyOptions};
 use crate::{
     CoreConfig, Emulator, EngineEvent, ExitStatus, FrameDamage, Hyperlink, LayoutNode, PaneId,
-    ParseBudget, PtyError, PtySession, PtySize, PtyWrite, SearchMatch, SearchQuery, SessionTree,
-    SplitAxis, Tab, TabId, TermEvent, TermModes, TermSize, UiInput,
+    ParseBudget, PromptMark, PtyError, PtySession, PtySize, PtyWrite, SearchMatch, SearchQuery,
+    SessionTree, SplitAxis, Tab, TabId, TermEvent, TermModes, TermSize, UiInput,
 };
 
 pub use encoder::{BasicEncoder, InputEncoder};
@@ -190,7 +190,13 @@ pub struct TerminalSession {
     pending_start: usize,
     pending_limit: usize,
     state: PaneState,
+    /// Pane title shown in the tab/window. Starts as the `Cacharrito`
+    /// placeholder; OSC titles are ignored until the first line is
+    /// submitted (see `note_input`), so startup noise (e.g. ble.sh's
+    /// `[[`) never replaces it.
     title: String,
+    /// Whether the user has submitted a line (Enter) to this pane.
+    submitted_line: bool,
     cwd: Option<PathBuf>,
     /// Damage produced outside the parse loop (resize) and not returned yet.
     pending_damage: FrameDamage,
@@ -207,7 +213,8 @@ impl TerminalSession {
             pending_start: 0,
             pending_limit: DEFAULT_PENDING_LIMIT,
             state: PaneState::Running,
-            title: String::from("Terminal"),
+            title: String::from("Cacharrito"),
+            submitted_line: false,
             cwd: None,
             pending_damage: FrameDamage::default(),
             events: VecDeque::new(),
@@ -297,6 +304,27 @@ impl TerminalSession {
 
     pub fn set_title(&mut self, title: impl Into<String>) {
         self.title = title.into();
+    }
+
+    /// Mark the first submitted line: drop the `Cacharrito` placeholder
+    /// (an empty title falls back to the cwd basename) and start
+    /// accepting OSC titles.
+    fn mark_line_submitted(&mut self) {
+        if self.submitted_line {
+            return;
+        }
+        self.submitted_line = true;
+        if self.title == "Cacharrito" {
+            self.title.clear();
+        }
+    }
+
+    /// Note user input delivered to the PTY: a newline/CR means a command
+    /// line was submitted. Typing alone does not open the title gate.
+    fn note_input(&mut self, bytes: &[u8]) {
+        if bytes.iter().any(|byte| matches!(byte, b'\n' | b'\r')) {
+            self.mark_line_submitted();
+        }
     }
 
     pub fn cwd(&self) -> Option<&PathBuf> {
@@ -469,11 +497,28 @@ impl TerminalSession {
                         log::debug!("dropping PTY reply: {error}");
                     }
                 }
-                EngineEvent::Term(TermEvent::Title(title)) => self.title = title,
+                EngineEvent::Term(TermEvent::Title(title)) => {
+                    // Until the first command line is submitted, OSC titles
+                    // are startup noise (shell rc / ble.sh internals such
+                    // as `[[`) and must not replace the placeholder.
+                    if self.submitted_line {
+                        self.title = title;
+                    }
+                }
                 EngineEvent::Term(TermEvent::WorkingDirectory(cwd)) => {
                     self.cwd = Some(PathBuf::from(cwd));
                 }
-                EngineEvent::Term(event) => self.push_event(event),
+                EngineEvent::Term(event) => {
+                    // An integrated shell reaching command start/output also
+                    // proves a command ran.
+                    if matches!(
+                        event,
+                        TermEvent::PromptMark(PromptMark::CommandStart | PromptMark::CommandOutput)
+                    ) {
+                        self.mark_line_submitted();
+                    }
+                    self.push_event(event);
+                }
             }
         }
     }
@@ -1411,10 +1456,13 @@ impl SessionManager {
     pub fn deliver(&mut self, write: PtyWrite) -> Result<(), PtyError> {
         match write {
             PtyWrite::Input { pane, bytes } => match self.panes.get_mut(&pane) {
-                Some(pane) => match pane.terminal.pty_mut() {
-                    Some(pty) => pty.write_input(&bytes),
-                    None => Ok(()),
-                },
+                Some(pane) => {
+                    pane.terminal.note_input(&bytes);
+                    match pane.terminal.pty_mut() {
+                        Some(pty) => pty.write_input(&bytes),
+                        None => Ok(()),
+                    }
+                }
                 None => Ok(()),
             },
             PtyWrite::Resize { pane, size } => {
@@ -1917,8 +1965,9 @@ mod tests {
             )
         };
 
-        // No manual, placeholder OSC title: cwd basename wins.
-        assert_eq!(display(&manager).as_deref(), Some("proj"));
+        // No manual title yet: the `Cacharrito` placeholder is shown
+        // until the first command line is submitted.
+        assert_eq!(display(&manager).as_deref(), Some("Cacharrito"));
         // OSC title beats cwd.
         manager.pane_mut(pane).unwrap().terminal.set_title("build");
         assert_eq!(display(&manager).as_deref(), Some("build"));
@@ -2170,6 +2219,8 @@ mod tests {
         let mut emulator = TestEmulator::new(usize::MAX);
         emulator.events = vec![
             EngineEvent::PtyReply(b"\x1b[1;1R".to_vec()),
+            // Command output proves a command ran, opening the title gate.
+            EngineEvent::Term(TermEvent::PromptMark(PromptMark::CommandOutput)),
             EngineEvent::Term(TermEvent::Title("build".into())),
             EngineEvent::Term(TermEvent::WorkingDirectory("/tmp".into())),
             EngineEvent::Term(TermEvent::Bell),
@@ -2186,7 +2237,59 @@ mod tests {
         let terminal = &manager.pane(pane).unwrap().terminal;
         assert_eq!(terminal.title(), "build");
         assert_eq!(terminal.cwd(), Some(&PathBuf::from("/tmp")));
-        assert_eq!(manager.take_events(), vec![(pane, TermEvent::Bell)]);
+        assert_eq!(
+            manager.take_events(),
+            vec![
+                (pane, TermEvent::PromptMark(PromptMark::CommandOutput)),
+                (pane, TermEvent::Bell),
+            ]
+        );
+    }
+
+    #[test]
+    fn startup_titles_are_ignored_until_the_first_line_is_submitted() {
+        let (mut manager, _log) = manager(usize::MAX);
+        manager
+            .open_tab_in(TermSize::new(80, 24), Some(Path::new("/tmp/proj")))
+            .unwrap();
+        let pane = manager.focused_pane().unwrap();
+        let feed_title = |manager: &mut SessionManager, title: &str| {
+            let mut emulator = TestEmulator::new(usize::MAX);
+            emulator.events = vec![EngineEvent::Term(TermEvent::Title(title.into()))];
+            manager
+                .pane_mut(pane)
+                .unwrap()
+                .terminal
+                .attach_emulator(Box::new(emulator));
+            manager.poll(budget(64));
+        };
+
+        // Startup noise (e.g. ble.sh's `[[`) must not replace the
+        // placeholder before any command is written.
+        feed_title(&mut manager, "[[");
+        assert_eq!(manager.pane(pane).unwrap().terminal.title(), "Cacharrito");
+
+        // Typing without submitting a line does not open the gate.
+        manager
+            .deliver(PtyWrite::Input {
+                pane,
+                bytes: b"ec".to_vec(),
+            })
+            .unwrap();
+        feed_title(&mut manager, "[[");
+        assert_eq!(manager.pane(pane).unwrap().terminal.title(), "Cacharrito");
+
+        // Submitting the line drops the placeholder (cwd fallback shows
+        // through an empty title) and later OSC titles are accepted.
+        manager
+            .deliver(PtyWrite::Input {
+                pane,
+                bytes: b"echo hi\r".to_vec(),
+            })
+            .unwrap();
+        assert_eq!(manager.pane(pane).unwrap().terminal.title(), "");
+        feed_title(&mut manager, "build");
+        assert_eq!(manager.pane(pane).unwrap().terminal.title(), "build");
     }
 
     #[test]

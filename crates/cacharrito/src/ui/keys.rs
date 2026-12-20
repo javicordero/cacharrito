@@ -113,8 +113,8 @@ pub fn action(bindings: &BTreeMap<Chord, Action>, event: &KeyEvent) -> Option<Ac
 
 /// Bindings this UI can act on.
 ///
-/// The command palette and settings have no UI yet, so their default
-/// chords stay with the terminal instead of being swallowed by a no-op.
+/// The command palette has no UI yet, so its default chords stay with the
+/// terminal instead of being swallowed by a no-op.
 pub fn is_supported(action: Action) -> bool {
     matches!(
         action,
@@ -131,6 +131,7 @@ pub fn is_supported(action: Action) -> bool {
             | Action::NextTab
             | Action::PreviousTab
             | Action::ReloadConfig
+            | Action::OpenSettings
             | Action::ToggleFullscreen
             | Action::IncreaseFontSize
             | Action::DecreaseFontSize
@@ -245,6 +246,7 @@ mod tests {
             ("ctrl+shift+w", Action::CloseTab),
             ("ctrl+shift+f", Action::Search),
             ("ctrl+shift+enter", Action::SplitRight),
+            ("ctrl+comma", Action::OpenSettings),
             ("ctrl+shift+backspace", Action::ClosePane),
             ("f6", Action::FocusNextPane),
             ("shift+f6", Action::FocusPreviousPane),

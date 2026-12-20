@@ -30,6 +30,7 @@ pub(super) fn lookup(message: Message) -> &'static str {
         Message::MenuZoomReset => "Reset Zoom",
         Message::MenuSettings => "Settings",
         Message::MenuReloadConfig => "Reload Configuration",
+        Message::MenuRenameTab => "Rename Tab",
         // settings
         Message::SettingsTitle => "Settings",
         Message::SettingsAppearance => "Appearance",

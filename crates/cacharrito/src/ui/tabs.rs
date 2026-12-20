@@ -175,6 +175,9 @@ pub(super) fn view(
             .on_middle_press(move |s: &mut Cacharrito, tx: &mut Tx| {
                 s.close_tab_from_ui(id, tx);
             })
+            .on_secondary_press(move |s: &mut Cacharrito, press, _tx| {
+                s.open_tab_menu(id, (press.x, press.y));
+            })
             .on_hover_change(move |s: &mut Cacharrito, inside, tx| {
                 let next = if inside { Some(id) } else { None };
                 if !s.set_hovered_tab(next) {

@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use cacharrito_config::keybind::{Action, Chord};
+use cacharrito_config::keybind::{Action, Chord, Key as ChordKey};
 use cacharrito_config::schema::{
     FontSection, GeneralSection, NotificationsSection, PartialConfig, UiSection,
 };
@@ -38,6 +38,7 @@ use crate::i18n::Messages;
 
 use super::appearance::Appearance;
 use super::keys;
+use super::menu::{self, Menu, MenuAction, MenuItem};
 use super::screen::{OwnedScreen, RenderTarget};
 use super::settings::{PanelAction, PanelFocus, PanelRow, PanelSection, SettingsUi};
 use super::tabs;
@@ -150,6 +151,10 @@ pub struct Cacharrito {
     pane_targets: BTreeMap<PaneId, RenderTarget>,
     /// In-window settings panel state (gear button / `open-settings`).
     pub(super) settings: SettingsUi,
+    /// Open context menu (right-click or the Menu key), if any.
+    pub(super) menu: Option<Menu>,
+    /// Last painted window size, used to anchor a keyboard-opened menu.
+    viewport: Cell<(f32, f32)>,
     /// The loaded file declared a newer schema version: the panel is read-only.
     pub(super) config_read_only: bool,
     /// When each pane's current command started (OSC 133 `C`), for the
@@ -263,6 +268,8 @@ impl Cacharrito {
             search: SearchState::default(),
             pane_targets: BTreeMap::new(),
             settings: SettingsUi::default(),
+            menu: None,
+            viewport: Cell::new((0.0, 0.0)),
             config_read_only: read_only,
             command_started: BTreeMap::new(),
             finished_tabs: BTreeSet::new(),
@@ -279,6 +286,7 @@ impl Cacharrito {
         self.tab_labels.clear();
         self.search = SearchState::default();
         self.settings = SettingsUi::default();
+        self.menu = None;
         self.finished_tabs.clear();
         self.command_started.clear();
         self.pane_targets.clear();
@@ -474,6 +482,316 @@ impl Cacharrito {
     pub(super) fn new_tab_from_ui(&mut self, tx: &mut Tx) -> bool {
         tx.blur();
         self.action_new_tab(tx)
+    }
+
+    /// Label of the chord currently bound to `action`, for menu hints.
+    fn shortcut_label(&self, action: Action) -> Option<String> {
+        self.bindings
+            .iter()
+            .find(|(_, bound)| **bound == action)
+            .map(|(chord, _)| format_chord(*chord))
+    }
+
+    /// One enabled/disabled menu entry with its translated label and shortcut.
+    fn menu_item(
+        &self,
+        key: &'static str,
+        label: crate::i18n::Message,
+        action: MenuAction,
+        enabled: bool,
+        shortcut: Option<Action>,
+    ) -> MenuItem {
+        MenuItem {
+            key,
+            label: self.messages.get(label).to_owned(),
+            shortcut: shortcut.and_then(|action| self.shortcut_label(action)),
+            enabled,
+            action: Some(action),
+            target: None,
+        }
+    }
+
+    /// Number of panes in the focused tab.
+    fn active_pane_count(&self) -> usize {
+        let Some(session) = self.session.as_ref() else {
+            return 0;
+        };
+        let layout = session.layout();
+        layout
+            .focused_tab
+            .and_then(|id| layout.tabs.iter().find(|tab| tab.id == id))
+            .map(|tab| cacharrito_core::session::layout::leaves(&tab.layout).len())
+            .unwrap_or(0)
+    }
+
+    /// Open the terminal context menu at a window point (pointer or keyboard anchor).
+    pub(super) fn open_terminal_menu(&mut self, point: (f32, f32)) {
+        if self.settings.open || self.scene.is_some() {
+            return;
+        }
+        let live = self.session.is_some();
+        let split = self.active_pane_count() > 1;
+        let has_selection = self.target.selection.is_some();
+        use crate::i18n::Message;
+        let items = vec![
+            self.menu_item(
+                "new-tab",
+                Message::MenuNewTab,
+                MenuAction::NewTab,
+                live,
+                Some(Action::NewTab),
+            ),
+            self.menu_item(
+                "split-right",
+                Message::MenuSplitRight,
+                MenuAction::SplitRight,
+                live,
+                Some(Action::SplitRight),
+            ),
+            self.menu_item(
+                "split-down",
+                Message::MenuSplitDown,
+                MenuAction::SplitDown,
+                live,
+                Some(Action::SplitDown),
+            ),
+            MenuItem::separator(),
+            self.menu_item(
+                "copy",
+                Message::MenuCopy,
+                MenuAction::Copy,
+                has_selection,
+                Some(Action::Copy),
+            ),
+            self.menu_item(
+                "paste",
+                Message::MenuPaste,
+                MenuAction::Paste,
+                live,
+                Some(Action::Paste),
+            ),
+            self.menu_item(
+                "select-all",
+                Message::MenuSelectAll,
+                MenuAction::SelectAll,
+                live,
+                None,
+            ),
+            self.menu_item(
+                "find",
+                Message::MenuFind,
+                MenuAction::Find,
+                live,
+                Some(Action::Search),
+            ),
+            MenuItem::separator(),
+            self.menu_item(
+                "zoom-in",
+                Message::MenuZoomIn,
+                MenuAction::ZoomIn,
+                true,
+                Some(Action::IncreaseFontSize),
+            ),
+            self.menu_item(
+                "zoom-out",
+                Message::MenuZoomOut,
+                MenuAction::ZoomOut,
+                true,
+                Some(Action::DecreaseFontSize),
+            ),
+            self.menu_item(
+                "zoom-reset",
+                Message::MenuZoomReset,
+                MenuAction::ZoomReset,
+                true,
+                Some(Action::ResetFontSize),
+            ),
+            MenuItem::separator(),
+            self.menu_item(
+                "close-pane",
+                Message::MenuClosePane,
+                MenuAction::ClosePane,
+                live && split,
+                Some(Action::ClosePane),
+            ),
+            self.menu_item(
+                "close-tab",
+                Message::MenuCloseTab,
+                MenuAction::CloseTab,
+                live,
+                Some(Action::CloseTab),
+            ),
+            MenuItem::separator(),
+            self.menu_item(
+                "settings",
+                Message::MenuSettings,
+                MenuAction::Settings,
+                true,
+                Some(Action::OpenSettings),
+            ),
+            self.menu_item(
+                "reload-config",
+                Message::MenuReloadConfig,
+                MenuAction::ReloadConfig,
+                true,
+                Some(Action::ReloadConfig),
+            ),
+        ];
+        self.menu = Some(Menu::new(items, point));
+    }
+
+    /// Open the tab context menu targeting one tab of the bar.
+    pub(super) fn open_tab_menu(&mut self, tab_id: TabId, point: (f32, f32)) {
+        if self.settings.open || self.scene.is_some() {
+            return;
+        }
+        let live = self.session.is_some();
+        use crate::i18n::Message;
+        let mut rename = self.menu_item(
+            "rename-tab",
+            Message::MenuRenameTab,
+            MenuAction::RenameTab,
+            live,
+            None,
+        );
+        rename.target = Some(tab_id);
+        let mut close = self.menu_item(
+            "close-tab",
+            Message::MenuCloseTab,
+            MenuAction::CloseTab,
+            live,
+            Some(Action::CloseTab),
+        );
+        close.target = Some(tab_id);
+        let items = vec![
+            rename,
+            MenuItem::separator(),
+            close,
+            self.menu_item(
+                "new-tab",
+                Message::MenuNewTab,
+                MenuAction::NewTab,
+                live,
+                Some(Action::NewTab),
+            ),
+        ];
+        self.menu = Some(Menu::new(items, point));
+    }
+
+    /// Close the menu and run its selected action.
+    pub(super) fn run_menu_action(
+        &mut self,
+        action: MenuAction,
+        target: Option<TabId>,
+        tx: &mut Tx,
+    ) {
+        self.menu = None;
+        match action {
+            MenuAction::NewTab => {
+                self.action_new_tab(tx);
+            }
+            MenuAction::SplitRight => {
+                self.action_split_right(tx);
+            }
+            MenuAction::SplitDown => {
+                self.action_split_down(tx);
+            }
+            MenuAction::CloseTab => match target {
+                Some(id) => {
+                    self.close_tab(id, tx);
+                }
+                None => {
+                    self.action_close_tab(tx);
+                }
+            },
+            MenuAction::ClosePane => {
+                self.action_close_pane(tx);
+            }
+            MenuAction::Copy => {
+                self.run_action(Action::Copy, tx);
+            }
+            MenuAction::Paste => {
+                self.run_action(Action::Paste, tx);
+            }
+            MenuAction::SelectAll => {
+                self.select(SelectionCommand::SelectAll);
+            }
+            MenuAction::Find => {
+                self.action_search(tx);
+            }
+            MenuAction::ZoomIn => {
+                self.action_change_font(1.0);
+            }
+            MenuAction::ZoomOut => {
+                self.action_change_font(-1.0);
+            }
+            MenuAction::ZoomReset => {
+                self.action_reset_font();
+            }
+            MenuAction::Settings => {
+                self.toggle_settings(tx);
+            }
+            MenuAction::ReloadConfig => {
+                self.action_reload_config(tx);
+            }
+            MenuAction::RenameTab => {
+                if let Some(id) = target {
+                    self.begin_tab_rename(id, tx);
+                }
+            }
+        }
+    }
+
+    /// Keys while a context menu is open: Up/Down/Tab navigate, Home/End jump,
+    /// Enter/Space activate, Escape closes; everything else is swallowed.
+    fn menu_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+        use rune::Key;
+        if event.key == Key::Escape {
+            self.menu = None;
+            return true;
+        }
+        let activation = match event.key {
+            Key::Up => {
+                if let Some(menu) = self.menu.as_mut() {
+                    menu.step(false);
+                }
+                None
+            }
+            Key::Down => {
+                if let Some(menu) = self.menu.as_mut() {
+                    menu.step(true);
+                }
+                None
+            }
+            Key::Tab => {
+                let forward = !event.mods.shift;
+                if let Some(menu) = self.menu.as_mut() {
+                    menu.step(forward);
+                }
+                None
+            }
+            Key::Home => {
+                if let Some(menu) = self.menu.as_mut() {
+                    menu.select_edge(true);
+                }
+                None
+            }
+            Key::End => {
+                if let Some(menu) = self.menu.as_mut() {
+                    menu.select_edge(false);
+                }
+                None
+            }
+            Key::Enter => self.menu.as_ref().and_then(Menu::selected_action),
+            Key::Text(ref value) if value == " " && event.mods == rune::Mods::default() => {
+                self.menu.as_ref().and_then(Menu::selected_action)
+            }
+            _ => None,
+        };
+        if let Some((action, target)) = activation {
+            self.run_menu_action(action, target, tx);
+        }
+        true
     }
 
     fn padding(&self) -> (f32, f32) {
@@ -1474,6 +1792,9 @@ impl Cacharrito {
                 .on_drag(|s: &mut Cacharrito, drag, tx| {
                     let pane_id = s.focused.unwrap_or(PaneId::new(0));
                     s.drag(drag, tx, pane_id);
+                })
+                .on_secondary_press(|s: &mut Cacharrito, press, _tx| {
+                    s.open_terminal_menu((press.x, press.y));
                 }),
         }
     }
@@ -1612,6 +1933,12 @@ impl Cacharrito {
                 true
             })
             .on_drag(move |s: &mut Cacharrito, drag, tx| s.drag(drag, tx, pane_id))
+            .on_secondary_press(move |s: &mut Cacharrito, press, tx: &mut Tx| {
+                if s.focused != Some(pane_id) {
+                    let _ = s.focus_pane_from_ui(pane_id, tx);
+                }
+                s.open_terminal_menu((press.x, press.y));
+            })
     }
 
     /// Open the inline rename editor for a tab (double-click). The
@@ -2289,6 +2616,43 @@ impl Cacharrito {
     }
 }
 
+/// Human-readable shortcut label (`Ctrl+Shift+T`) for menu hints.
+fn format_chord(chord: Chord) -> String {
+    let mut parts = Vec::with_capacity(5);
+    if chord.modifiers.ctrl {
+        parts.push(String::from("Ctrl"));
+    }
+    if chord.modifiers.alt {
+        parts.push(String::from("Alt"));
+    }
+    if chord.modifiers.shift {
+        parts.push(String::from("Shift"));
+    }
+    if chord.modifiers.super_key {
+        parts.push(String::from("Super"));
+    }
+    parts.push(match chord.key {
+        ChordKey::Char('+') => String::from("Plus"),
+        ChordKey::Char(character) => character.to_ascii_uppercase().to_string(),
+        ChordKey::Enter => String::from("Enter"),
+        ChordKey::Escape => String::from("Esc"),
+        ChordKey::Tab => String::from("Tab"),
+        ChordKey::Backspace => String::from("Backspace"),
+        ChordKey::Delete => String::from("Del"),
+        ChordKey::Insert => String::from("Ins"),
+        ChordKey::Home => String::from("Home"),
+        ChordKey::End => String::from("End"),
+        ChordKey::PageUp => String::from("PageUp"),
+        ChordKey::PageDown => String::from("PageDown"),
+        ChordKey::ArrowUp => String::from("↑"),
+        ChordKey::ArrowDown => String::from("↓"),
+        ChordKey::ArrowLeft => String::from("←"),
+        ChordKey::ArrowRight => String::from("→"),
+        ChordKey::Function(number) => format!("F{number}"),
+    });
+    parts.join("+")
+}
+
 /// Display label for a tab: manual title, then the focused pane's OSC
 /// title, then its cwd basename, then the translated fallback. The
 /// precedence itself lives in core (`tab_display_title`) so the window
@@ -2564,6 +2928,9 @@ pub fn on_key(state: &mut Cacharrito, event: &KeyEvent, tx: &mut Tx) -> bool {
     if state.scene.is_some() {
         return false;
     }
+    if state.menu.is_some() {
+        return state.menu_key(event, tx);
+    }
     if state.search.open {
         // The bar is open: nothing may reach the PTY. A focused field
         // keeps its keys (search_field_key handles Escape/Enter there);
@@ -2609,6 +2976,12 @@ pub fn on_key(state: &mut Cacharrito, event: &KeyEvent, tx: &mut Tx) -> bool {
         // the same pattern). Esc closes back to the terminal. False means
         // the shell field keeps the key (text editing).
         return state.settings_key(event, tx);
+    }
+    if event.key == rune::Key::ContextMenu
+        || (event.mods == rune::Mods::SHIFT && event.key == rune::Key::Function(10))
+    {
+        state.open_terminal_menu((24.0, super::tabs::BAR_HEIGHT + 8.0));
+        return true;
     }
     if let Some(action) = keys::action(&state.bindings, event) {
         // A bound chord is consumed even when the action is a no-op: letting it fall
@@ -2738,6 +3111,7 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
     // Keep pointer presses on the tab bar from stealing keyboard focus from the terminal.
     cx.keyboard_focus_only();
     let (width, window_height) = cx.window_size();
+    state.viewport.set((width, window_height));
     let height = window_height;
     // The update pill lives in the tab bar's right-hand group (next to the
     // gear); it no longer reserves a row of its own above the bar.
@@ -2804,36 +3178,43 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
             root = root.child(bar);
         }
     }
+    let mut root = root;
     if state.settings.open {
-        return root.child(super::settings::view(state));
-    }
-    let target = &state.target;
-    if target.buffer.row_count() == 0 {
+        root = root.child(super::settings::view(state));
+    } else if state.target.buffer.row_count() == 0 {
         let detail = state.detail();
-        return root.child(state.empty_state(detail.as_deref()));
-    }
-
-    let (pad_x, pad_y) = state.padding();
-    let body = state.pane_tree_view(
-        metrics,
-        reduced_motion,
-        (width - 2.0 * pad_x).max(0.0),
-        (terminal_height - 2.0 * pad_y).max(0.0),
-    );
-    let root = root.child(
-        rune::el()
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .px(pad_x)
-            .py(pad_y)
-            .child(body),
-    );
-    if state.search.open {
-        root.child(state.search_bar())
+        root = root.child(state.empty_state(detail.as_deref()));
     } else {
-        root
+        let (pad_x, pad_y) = state.padding();
+        let body = state.pane_tree_view(
+            metrics,
+            reduced_motion,
+            (width - 2.0 * pad_x).max(0.0),
+            (terminal_height - 2.0 * pad_y).max(0.0),
+        );
+        root = root.child(
+            rune::el()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .px(pad_x)
+                .py(pad_y)
+                .child(body),
+        );
+        if state.search.open {
+            root = root.child(state.search_bar());
+        }
     }
+    if let Some(menu) = &state.menu {
+        root = root.child(menu::view(
+            menu,
+            &state.appearance,
+            state.messages,
+            width,
+            window_height,
+        ));
+    }
+    root
 }
 
 /// Pointer positions are in local layout points, while history uses negative lines.
@@ -4249,8 +4630,8 @@ mod tests {
         assert!(rt.state.target.search_matches.is_empty());
 
         // The tab label follows the focused pane's OSC title.
-        pump_output(&mut rt, &handles[0], b"\x1b]2;firstpane\x07", 2.0);
-        pump_output(&mut rt, &handles[1], b"\x1b]2;secondpane\x07", 2.5);
+        pump_output(&mut rt, &handles[0], b"\x1b]133;C\x1b\\\x1b]2;firstpane\x07", 2.0);
+        pump_output(&mut rt, &handles[1], b"\x1b]133;C\x1b\\\x1b]2;secondpane\x07", 2.5);
         settle_frames(&mut rt, &mut t, 2);
         assert_eq!(rt.state.tab_entries()[0].label, "firstpane");
         let second_rect = element_rect(&rt, &format!("cacharrito.pane.{}", second.value()));
@@ -4345,7 +4726,7 @@ mod tests {
         assert_eq!(rt.state.focused_tab_display_title().as_deref(), Some("db"));
 
         // A later OSC title does not overwrite the manual name.
-        pump_output(&mut rt, &handles[0], b"\x1b]2;shelltitle\x07", 1.0);
+        pump_output(&mut rt, &handles[0], b"\x1b]133;C\x1b\\\x1b]2;shelltitle\x07", 1.0);
         settle_frames(&mut rt, &mut t, 1);
         assert_eq!(rt.state.tab_entries()[0].label, "db");
 
@@ -4537,5 +4918,232 @@ mod tests {
         assert!(target.selection.is_none());
         assert_eq!(target.offset, 0);
         assert!(target.cursor.visible);
+    }
+
+    fn secondary_click_at(rt: &mut Runtime<Cacharrito>, x: f32, y: f32, t: &mut f64) {
+        rt.secondary_down(x, y);
+        rt.secondary_up(x, y);
+        *t += 0.016;
+        rt.frame(*t);
+    }
+
+    fn terminal_center(rt: &Runtime<Cacharrito>) -> (f32, f32) {
+        let session = rt.state.session.as_ref().expect("session");
+        let pane = session.focused_pane().expect("focused pane");
+        let rect = element_rect(rt, &format!("cacharrito.pane.{}", pane.value()));
+        (rect[0] + rect[2] * 0.5, rect[1] + rect[3] * 0.5)
+    }
+
+    fn menu_item_enabled(rt: &Runtime<Cacharrito>, key: &str) -> bool {
+        let element = rt
+            .elements()
+            .into_iter()
+            .find(|element| element.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("menu item {key} should exist"));
+        !element.disabled
+    }
+
+    #[test]
+    fn terminal_context_menu_opens_navigates_and_runs_actions() {
+        let (app, log, _root) =
+            app_with_mock_session("menu-terminal", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        let (px, py) = terminal_center(&rt);
+        secondary_click_at(&mut rt, px, py, &mut t);
+
+        assert!(rt.state.menu.is_some(), "right-click opens the menu");
+        assert!(rt.find("cacharrito.menu").is_some());
+        for key in [
+            "new-tab",
+            "split-right",
+            "split-down",
+            "copy",
+            "paste",
+            "select-all",
+            "find",
+            "zoom-in",
+            "zoom-out",
+            "zoom-reset",
+            "close-pane",
+            "close-tab",
+            "settings",
+            "reload-config",
+        ] {
+            assert!(
+                rt.find(&format!("cacharrito.menu.{key}")).is_some(),
+                "{key} should be offered"
+            );
+        }
+        let menu = rt.state.menu.as_ref().unwrap();
+        assert_eq!(menu.selected, Some(0));
+        let new_tab = menu
+            .items
+            .iter()
+            .find(|item| item.key == "new-tab")
+            .unwrap();
+        assert_eq!(
+            new_tab.label,
+            rt.state.messages.get(crate::i18n::Message::MenuNewTab)
+        );
+        assert_eq!(new_tab.shortcut.as_deref(), Some("Ctrl+Shift+T"));
+        let split_right = menu
+            .items
+            .iter()
+            .find(|item| item.key == "split-right")
+            .unwrap();
+        assert_eq!(split_right.shortcut.as_deref(), Some("Ctrl+Shift+Enter"));
+        assert!(!menu_item_enabled(&rt, "cacharrito.menu.copy"));
+        assert!(!menu_item_enabled(&rt, "cacharrito.menu.close-pane"));
+        assert!(menu_item_enabled(&rt, "cacharrito.menu.close-tab"));
+
+        // Down moves past separators; Enter runs the highlighted action.
+        rt.key(key(RuneKey::Down, Mods::NONE));
+        rt.frame(0.032);
+        assert_eq!(rt.state.menu.as_ref().unwrap().selected, Some(1));
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        rt.frame(0.048);
+        assert!(rt.state.menu.is_none(), "activation closes the menu");
+        assert_eq!(rt.state.session.as_ref().unwrap().pane_count(), 2);
+        assert_eq!(log.handles().len(), 2);
+
+        // With a split the close-pane entry becomes available; clicking an
+        // item runs it and closes the menu.
+        let (px, py) = terminal_center(&rt);
+        secondary_click_at(&mut rt, px, py, &mut t);
+        assert!(menu_item_enabled(&rt, "cacharrito.menu.close-pane"));
+        rt.click("cacharrito.menu.new-tab");
+        rt.frame(0.064);
+        assert!(rt.state.menu.is_none());
+        assert_eq!(rt.state.session.as_ref().unwrap().tab_count(), 2);
+    }
+
+    #[test]
+    fn terminal_context_menu_select_all_enables_copy_and_escape_swallows_keys() {
+        let (app, log, _root) =
+            app_with_mock_session("menu-select", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        let handle = log.handles()[0].clone();
+        let (px, py) = terminal_center(&rt);
+        secondary_click_at(&mut rt, px, py, &mut t);
+        assert!(!menu_item_enabled(&rt, "cacharrito.menu.copy"));
+        rt.click("cacharrito.menu.select-all");
+        rt.frame(0.032);
+        assert!(rt.state.menu.is_none());
+        assert!(rt.state.target.selection.is_some(), "Select All selects");
+
+        secondary_click_at(&mut rt, px, py, &mut t);
+        assert!(menu_item_enabled(&rt, "cacharrito.menu.copy"));
+
+        // Keys typed while the menu is open never reach the PTY; Escape closes it.
+        let before = handle.written().len();
+        rt.key(key(RuneKey::Text(String::from("x")), Mods::NONE));
+        rt.frame(0.048);
+        assert!(rt.state.menu.is_some());
+        assert_eq!(handle.written().len(), before);
+        rt.key(key(RuneKey::Escape, Mods::NONE));
+        rt.frame(0.064);
+        assert!(rt.state.menu.is_none());
+        assert_eq!(handle.written().len(), before);
+    }
+
+    #[test]
+    fn terminal_context_menu_clamps_to_window_and_keyboard_opens_it() {
+        let (app, _log, _root) =
+            app_with_mock_session("menu-clamp", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        // Right-click near the pane's bottom-right corner: the popup stays inside 800x480.
+        let pane = element_rect(&rt, "cacharrito.pane.0");
+        secondary_click_at(
+            &mut rt,
+            pane[0] + pane[2] - 1.0,
+            pane[1] + pane[3] - 1.0,
+            &mut t,
+        );
+        let rect = element_rect(&rt, "cacharrito.menu");
+        assert!(
+            rect[0] >= 0.0 && rect[1] >= 0.0,
+            "menu starts inside: {rect:?}"
+        );
+        assert!(
+            rect[0] + rect[2] <= 800.01,
+            "menu stays inside horizontally: {rect:?}"
+        );
+        assert!(
+            rect[1] + rect[3] <= 480.01,
+            "menu stays inside vertically: {rect:?}"
+        );
+        // A press outside the popup dismisses it (the popup occupies the right
+        // side of this window, so the left edge is outside).
+        rt.pointer_down(10.0, 200.0);
+        rt.pointer_up(10.0, 200.0);
+        rt.frame(0.032);
+        assert!(rt.state.menu.is_none(), "outside press dismisses the menu");
+        // The Menu key / Shift+F10 opens the terminal menu at a default anchor.
+        rt.key(key(RuneKey::ContextMenu, Mods::NONE));
+        rt.frame(0.048);
+        assert!(rt.state.menu.is_some(), "the Menu key opens the menu");
+        rt.key(key(RuneKey::Escape, Mods::NONE));
+        rt.frame(0.064);
+        rt.key(key(RuneKey::Function(10), mods(false, true)));
+        rt.frame(0.080);
+        assert!(rt.state.menu.is_some(), "Shift+F10 opens the menu");
+    }
+
+    #[test]
+    fn tab_context_menu_renames_and_closes_the_clicked_tab() {
+        let (app, _log, _root) =
+            app_with_mock_session("menu-tab", CacharritoConfig::default(), Cli::default());
+        let mut rt = runtime(app);
+        let mut t = 0.0;
+        rt.key(key(RuneKey::Command('t'), mods(true, true)));
+        settle_frames(&mut rt, &mut t, 2);
+        let tabs: Vec<TabId> = rt
+            .state
+            .session
+            .as_ref()
+            .unwrap()
+            .layout()
+            .tabs
+            .iter()
+            .map(|tab| tab.id)
+            .collect();
+        let (first, second) = (tabs[0], tabs[1]);
+
+        let (tx, ty) = rt
+            .find(&format!("cacharrito.tab.{}", first.value()))
+            .unwrap();
+        secondary_click_at(&mut rt, tx, ty, &mut t);
+        assert!(rt.state.menu.is_some());
+        for key in ["rename-tab", "close-tab", "new-tab"] {
+            assert!(rt.find(&format!("cacharrito.menu.{key}")).is_some());
+        }
+        // The first entry is highlighted: Enter opens the inline rename editor
+        // on the clicked tab, which also becomes active.
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 2);
+        assert!(rt.state.menu.is_none());
+        assert_eq!(rt.state.editing_tab, Some(first));
+        assert_eq!(rt.state.tab, Some(first));
+        rt.key(key(RuneKey::Escape, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 2);
+        assert_eq!(rt.state.editing_tab, None);
+
+        // Down skips the separator to Close Tab; closing the active first tab
+        // leaves the other tab active.
+        let (tx, ty) = rt
+            .find(&format!("cacharrito.tab.{}", first.value()))
+            .unwrap();
+        secondary_click_at(&mut rt, tx, ty, &mut t);
+        rt.key(key(RuneKey::Down, Mods::NONE));
+        rt.frame(t);
+        assert_eq!(rt.state.menu.as_ref().unwrap().selected, Some(2));
+        rt.key(key(RuneKey::Enter, Mods::NONE));
+        settle_frames(&mut rt, &mut t, 2);
+        assert!(rt.state.menu.is_none());
+        assert_eq!(rt.state.session.as_ref().unwrap().tab_count(), 1);
+        assert_eq!(rt.state.tab, Some(second));
     }
 }
