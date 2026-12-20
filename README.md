@@ -44,7 +44,7 @@ Paths and links open from the terminal. `Ctrl+click` opens OSC 8 hyperlinks, `ht
 When you reopen the terminal, you are back in the last folder you used. Cacharrito remembers the last working directory; `--working-directory DIR` overrides it for one launch.
 
 **Tabs, themes and settings**
-Open, switch, close and rename tabs, each with its own shell, and choose between the bundled themes (Cacharrito dark by default, Ember Dark and Ember Light). The gear button in the tab bar or `Ctrl+Comma` opens the settings panel, which edits the TOML configuration through the same validated writer; `Ctrl+Shift+Comma` reloads it.
+Open, switch, close and rename tabs, each with its own shell, and choose between the bundled themes (Cacharrito dark by default, Ember Dark and Ember Light). The gear button in the tab bar or `Ctrl+Comma` opens a separate settings window, which edits the TOML configuration through the same validated writer; `Ctrl+Shift+Comma` reloads it.
 
 Drag over the output to select it, `Ctrl+Shift+C` copies it and `Ctrl+Shift+V` pastes. The wheel or `Shift+PageUp` / `Shift+PageDown` browses the scrollback, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` change the font size and `F11` toggles fullscreen.
 

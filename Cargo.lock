@@ -561,6 +561,7 @@ dependencies = [
  "cacharrito-config",
  "cacharrito-core",
  "rune",
+ "rune-settings",
  "rune-updater",
 ]
 
@@ -3154,6 +3155,13 @@ dependencies = [
  "web-sys",
  "wgpu",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rune-settings"
+version = "0.1.0"
+dependencies = [
+ "rune",
 ]
 
 [[package]]

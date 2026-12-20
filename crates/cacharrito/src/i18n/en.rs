@@ -33,7 +33,7 @@ pub(super) fn lookup(message: Message) -> &'static str {
         Message::MenuRenameTab => "Rename Tab",
         // settings
         Message::SettingsTitle => "Settings",
-        Message::SettingsAppearance => "Appearance",
+        Message::SettingsAppearance => "General",
         Message::SettingsLanguage => "Language",
         Message::SettingsLanguageAuto => "Automatic",
         Message::SettingsLanguageEn => "English",

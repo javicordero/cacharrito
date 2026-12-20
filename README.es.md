@@ -44,7 +44,7 @@ Las rutas y los enlaces se abren desde la terminal. `Ctrl+clic` abre hipervíncu
 Al reabrir la terminal, vuelves a la última carpeta que usaste. Cacharrito recuerda el último directorio de trabajo; `--working-directory DIR` lo sustituye en un solo arranque.
 
 **Pestañas, temas y ajustes**
-Abre, cambia, cierra y renombra pestañas, cada una con su propia shell, y elige entre los temas incluidos (Cacharrito oscuro por defecto, Ember Dark y Ember Light). El botón de engranaje en la barra de pestañas o `Ctrl+Coma` abre el panel de ajustes, que edita la configuración TOML con el mismo escritor validado; `Ctrl+Mayús+Coma` la recarga.
+Abre, cambia, cierra y renombra pestañas, cada una con su propia shell, y elige entre los temas incluidos (Cacharrito oscuro por defecto, Ember Dark y Ember Light). El botón de engranaje en la barra de pestañas o `Ctrl+Coma` abre una ventana de ajustes independiente, que edita la configuración TOML con el mismo escritor validado; `Ctrl+Mayús+Coma` la recarga.
 
 Arrastra sobre la salida para seleccionarla, `Ctrl+Mayús+C` la copia y `Ctrl+Mayús+V` la pega. La rueda o `Mayús+RePág` / `Mayús+AvPág` recorren el historial, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` cambian el tamaño de la fuente y `F11` activa la pantalla completa.
 

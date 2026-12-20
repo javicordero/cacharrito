@@ -33,7 +33,7 @@ pub(super) fn lookup(message: Message) -> &'static str {
         Message::MenuRenameTab => "Cambiar nombre de pestaña",
         // settings
         Message::SettingsTitle => "Ajustes",
-        Message::SettingsAppearance => "Apariencia",
+        Message::SettingsAppearance => "General",
         Message::SettingsLanguage => "Idioma",
         Message::SettingsLanguageAuto => "Automático",
         Message::SettingsLanguageEn => "Inglés",

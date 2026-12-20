@@ -1,9 +1,4 @@
-//! In-window settings panel (M9 MVP), modelled on Capturador's settings:
-//! a 190 px sidebar of sections, grouped cards and compact rows with the
-//! value on the right. Capturador opens a separate Rune window; Cacharrito
-//! has one window, so the panel takes over the body below the tab bar while
-//! it is open and the shell keeps running underneath.
-//!
+//! Native settings window sharing the live terminal configuration.
 //! This module only paints. State changes, persistence (through
 //! `cacharrito_config::save`, which preserves comments and unknown keys),
 //! keyboard handling and the finished-command marks live in `app.rs`;
@@ -12,14 +7,13 @@
 use std::time::Duration;
 
 use cacharrito_config::{CacharritoConfig, Language, ThemeSelection, WorkingDirectory};
-use rune::{Color, Cursor, El, TextStyle, Tx, col, el, row, text};
+use rune::{Color, El, TextStyle, Tx, col, el, row, text};
 
 use super::app::Cacharrito;
 use super::appearance::Appearance;
 use crate::i18n::{Message, Messages};
 
 /// Sidebar width, the same measure Capturador's settings use.
-const SIDEBAR_WIDTH: f32 = 190.0;
 
 /// Panel sections, in sidebar order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -71,6 +65,7 @@ pub(super) enum PanelFocus {
 #[derive(Default)]
 pub(super) struct SettingsUi {
     pub(super) open: bool,
+    pub(super) window: rune_settings::Window,
     pub(super) section: PanelSection,
     pub(super) focus: PanelFocus,
     pub(super) notice: Option<String>,
@@ -147,11 +142,7 @@ pub(super) fn theme_options(paths: &cacharrito_config::ConfigPaths) -> Vec<Strin
 
 /// The theme label a cycle should land on, wrapping at both ends.
 pub(super) fn cycled_theme(options: &[String], current: &ThemeSelection, dir: i32) -> String {
-    let label = match current {
-        ThemeSelection::Auto => "auto".to_owned(),
-        ThemeSelection::Named(name) => name.clone(),
-        ThemeSelection::Path(path) => path_name(path),
-    };
+    let label = theme_name(current);
     let index = options.iter().position(|o| o == &label).unwrap_or(0) as isize;
     let next = (index + dir as isize).rem_euclid(options.len() as isize) as usize;
     options[next].clone()
@@ -212,93 +203,91 @@ struct Look<'a> {
     messages: Messages,
 }
 
-/// Paint the whole panel body (below the tab bar and the update pill).
+impl Look<'_> {
+    fn colors(&self) -> rune_settings::Look {
+        let p = self.appearance.ui;
+        rune_settings::Look {
+            family: self.appearance.font.family,
+            background: p.background,
+            surface: p.surface,
+            accent: p.accent,
+            text: p.text,
+            muted: p.text_muted,
+            border: p.text.alpha(0.12),
+        }
+    }
+}
+/// Render the native settings window and its isolated screenshot scene.
 pub(super) fn view(state: &Cacharrito) -> El {
     let look = Look {
         ui: &state.settings,
         appearance: &state.appearance,
         messages: state.messages,
     };
-    row()
+    let colors = look.colors();
+    let mut form = rune_settings::Form::new(
+        colors,
+        state.settings.window.choice,
+        |s: &mut Cacharrito| &mut s.settings.window.choice,
+    );
+    let es = state.messages.language() == Language::Es;
+    let root = row()
+        .h_full()
         .key("cacharrito.settings")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .fill(state.appearance.ui.background)
         .child(sidebar(&look))
-        .child(content(state, &look))
+        .child(
+            col()
+                .w(0.)
+                .grow(1.)
+                .h_full()
+                .padding(20.)
+                .child(colors.immediate::<Cacharrito>(content(state, &look, &mut form), es)),
+        );
+    form.finish(root)
 }
 
 fn sidebar(look: &Look<'_>) -> El {
+    let colors = look.colors();
     let palette = look.appearance.ui;
-    let title_style = TextStyle::new(13.0, 600.0).family(look.appearance.font.family);
-    let item_style = TextStyle::new(12.5, 500.0).family(look.appearance.font.family);
-    let active_style = TextStyle {
-        weight: 600.0,
-        ..item_style
-    };
-    let version_style = TextStyle::new(11.0, 400.0).family(look.appearance.font.family);
-
-    let mut nav = col().w_full().gap(2.0).px(8.0);
+    let version_style = rune_settings::CAPTION.family(colors.family);
+    let mut nav = col().w_full().gap(2.).px(8.);
     for section in PanelSection::ALL {
         let active = look.ui.section == section;
-        let focused = look.ui.focus == PanelFocus::Sidebar && active;
-        let label = section.title(look.messages).to_owned();
-        let item = row()
-            .key(format!("cacharrito.settings.nav.{}", nav_key(section)))
-            .w_full()
-            .h(30.0)
-            .px(10.0)
-            .items_center()
-            .radius(7.0)
-            .fill(if focused {
-                palette.accent.alpha(0.24)
-            } else if active {
-                palette.accent.alpha(0.16)
+        let kind = match section {
+            PanelSection::Appearance => rune_settings::Section::General,
+            PanelSection::Terminal => rune_settings::Section::Terminal,
+            PanelSection::Notifications => rune_settings::Section::Notifications,
+            PanelSection::Updates => rune_settings::Section::Updates,
+            PanelSection::ConfigFile => rune_settings::Section::ConfigFile,
+        };
+        let title = if section == PanelSection::ConfigFile {
+            if look.messages.language() == Language::Es {
+                "Archivo TOML"
             } else {
-                Color::TRANSPARENT
-            })
-            .hover_fill(palette.surface.alpha(0.7))
-            .cursor(Cursor::Pointer)
-            .role("button")
-            .label(label.clone())
-            .help(label.clone())
+                "TOML file"
+            }
+        } else {
+            section.title(look.messages)
+        };
+        let mut item = colors
+            .nav_item(kind, title, active)
+            .key(format!("cacharrito.settings.nav.{}", nav_key(section)))
+            .help(section.title(look.messages))
             .on_press(move |s: &mut Cacharrito, tx: &mut Tx| {
-                s.settings_select_section(section, tx);
-            })
-            .child(
-                text(label)
-                    .font(if active { active_style } else { item_style })
-                    .color(if active {
-                        palette.text
-                    } else {
-                        palette.text_muted
-                    })
-                    .max_lines(1)
-                    .truncate(),
-            );
+                s.settings_select_section(section, tx)
+            });
+        if active && look.ui.focus == PanelFocus::Sidebar {
+            item = item.fill(palette.accent.alpha(0.20))
+        }
         nav = nav.child(item);
     }
-
-    col()
+    colors
+        .side(look.messages.get(Message::SettingsTitle))
         .key("cacharrito.settings.sidebar")
-        .w(SIDEBAR_WIDTH)
-        .h_full()
-        .fill(palette.surface)
-        .child(
-            row()
-                .w_full()
-                .px(14.0)
-                .py(14.0)
-                .gap(8.0)
-                .items_center()
-                .child(text("⚙").font(title_style).color(palette.text_muted))
-                .child(
-                    text(look.messages.get(Message::SettingsTitle))
-                        .font(title_style)
-                        .color(palette.text),
-                ),
-        )
         .child(nav)
         .child(el().grow(1.0).min_h(0.0))
         .child(
@@ -324,13 +313,13 @@ fn nav_key(section: PanelSection) -> &'static str {
     }
 }
 
-fn content(state: &Cacharrito, look: &Look<'_>) -> El {
+fn content(state: &Cacharrito, look: &Look<'_>, form: &mut rune_settings::Form<Cacharrito>) -> El {
     let palette = look.appearance.ui;
     let config = &state.config;
     let section = look.ui.section;
-    let title_style = TextStyle::new(16.0, 600.0).family(look.appearance.font.family);
+    let title_style = rune_settings::TITLE.family(look.appearance.font.family);
 
-    let mut body = col().w_full().px(16.0).py(14.0).gap(12.0).child(
+    let mut body = col().w_full().gap(12.0).child(
         text(section.title(look.messages))
             .font(title_style)
             .color(palette.text),
@@ -344,8 +333,8 @@ fn content(state: &Cacharrito, look: &Look<'_>) -> El {
     }
 
     body = match section {
-        PanelSection::Appearance => appearance_section(look, config, body),
-        PanelSection::Terminal => terminal_section(state, look, config, body),
+        PanelSection::Appearance => appearance_section(look, config, body, form),
+        PanelSection::Terminal => terminal_section(state, look, config, body, form),
         PanelSection::Notifications => notifications_section(look, config, body),
         PanelSection::Updates => updates_section(look, body),
         PanelSection::ConfigFile => config_file_section(state, look, body),
@@ -355,7 +344,7 @@ fn content(state: &Cacharrito, look: &Look<'_>) -> El {
     col()
         .grow(1.0)
         .min_w(0.0)
-        .h_full()
+        .min_h(0.)
         .scroll(rune::ScrollSpec {
             stick_bottom: false,
         })
@@ -396,7 +385,7 @@ fn wrap_hint(value: &str, width: usize) -> String {
 
 fn notice_bar(look: &Look<'_>, notice: &str) -> El {
     let palette = look.appearance.ui;
-    let style = TextStyle::new(12.0, 500.0).family(look.appearance.font.family);
+    let style = rune_settings::LABEL.family(look.appearance.font.family);
     el().key("cacharrito.settings.notice")
         .w_full()
         .px(10.0)
@@ -407,13 +396,13 @@ fn notice_bar(look: &Look<'_>, notice: &str) -> El {
 }
 
 fn card_rows_list(look: &Look<'_>, body: El, rows: Vec<El>) -> El {
-    let mut card_el = col()
-        .key("cacharrito.settings.card")
-        .w_full()
-        .radius(8.0)
-        .fill(look.appearance.ui.surface)
-        .px(12.0)
-        .py(4.0);
+    let mut card_el = rune_settings::card(
+        look.appearance.ui.surface,
+        look.appearance.ui.text.alpha(0.12),
+        1.,
+    )
+    .key("cacharrito.settings.card")
+    .py(4.);
     for row_el in rows {
         card_el = card_el.child(row_el);
     }
@@ -422,7 +411,7 @@ fn card_rows_list(look: &Look<'_>, body: El, rows: Vec<El>) -> El {
 
 fn row_shell(look: &Look<'_>, focused: bool, row_id: PanelRow, children: El) -> El {
     let palette = look.appearance.ui;
-    row()
+    rune_settings::field()
         .key(format!("cacharrito.settings.row.{row_id:?}"))
         .w_full()
         .min_h(36.0)
@@ -441,7 +430,7 @@ fn row_shell(look: &Look<'_>, focused: bool, row_id: PanelRow, children: El) -> 
 fn label_el(look: &Look<'_>, label: &str) -> El {
     row().grow(1.0).min_w(0.0).items_center().child(
         text(label.to_owned())
-            .font(TextStyle::new(12.5, 500.0).family(look.appearance.font.family))
+            .font(rune_settings::BODY.family(look.appearance.font.family))
             .color(look.appearance.ui.text)
             .max_lines(1)
             .truncate()
@@ -451,52 +440,31 @@ fn label_el(look: &Look<'_>, label: &str) -> El {
 }
 
 fn value_button(look: &Look<'_>, key: &str, label: String, action: PanelAction) -> El {
-    let palette = look.appearance.ui;
-    let style = TextStyle::new(12.0, 500.0).family(look.appearance.font.family);
-    el().key(key.to_owned())
-        .h(28.0)
-        .px(10.0)
-        .center()
-        .radius(6.0)
-        .fill(palette.accent.alpha(0.12))
-        .hover_fill(palette.accent.alpha(0.22))
-        .cursor(Cursor::Pointer)
-        .role("button")
-        .label(label.clone())
-        .help(label.clone())
+    look.colors()
+        .button(&label, false)
+        .key(key.to_owned())
         .on_press(move |s: &mut Cacharrito, tx: &mut Tx| {
             s.settings_row_action(action, tx);
         })
-        .child(text(label).font(style).color(palette.text))
 }
-
 fn stepper(look: &Look<'_>, row_id: PanelRow, prefix: &str, value: String) -> El {
     let palette = look.appearance.ui;
     let style = TextStyle::new(12.5, 600.0).family(look.appearance.font.family);
-    let glyph = TextStyle::new(14.0, 500.0).family(look.appearance.font.family);
     let step_button = |sign: &str, dir: i32| {
-        el().key(format!(
-            "cacharrito.settings.{prefix}.{}",
-            if dir < 0 { "minus" } else { "plus" }
-        ))
-        .w(28.0)
-        .h(28.0)
-        .center()
-        .radius(6.0)
-        .fill(palette.accent.alpha(0.12))
-        .hover_fill(palette.accent.alpha(0.22))
-        .cursor(Cursor::Pointer)
-        .role("button")
-        .label(sign.to_owned())
-        .on_press(move |s: &mut Cacharrito, tx: &mut Tx| {
-            s.settings_row_action(PanelAction::Step(row_id, dir), tx);
-        })
-        .child(text(sign.to_owned()).font(glyph).color(palette.text))
+        look.colors()
+            .step(sign)
+            .key(format!(
+                "cacharrito.settings.{prefix}.{}",
+                if dir < 0 { "minus" } else { "plus" }
+            ))
+            .on_press(move |s: &mut Cacharrito, tx: &mut Tx| {
+                s.settings_row_action(PanelAction::Step(row_id, dir), tx);
+            })
     };
     row()
         .items_center()
         .gap(6.0)
-        .child(step_button("-", -1))
+        .child(step_button("−", -1))
         .child(text(value).font(style).color(palette.text).min_w(44.0))
         .child(step_button("+", 1))
 }
@@ -505,14 +473,71 @@ fn focused_is(look: &Look<'_>, index: usize) -> bool {
     look.ui.focus == PanelFocus::Row(index)
 }
 
-fn appearance_section(look: &Look<'_>, config: &CacharritoConfig, body: El) -> El {
-    let messages = look.messages;
-    let theme_label = match &config.ui.theme {
+fn theme_name(theme: &ThemeSelection) -> String {
+    match theme {
         ThemeSelection::Auto => "auto".to_owned(),
         ThemeSelection::Named(name) => name.clone(),
         ThemeSelection::Path(path) => path_name(path),
+    }
+}
+fn theme_position(options: &[String], label: &str) -> usize {
+    options
+        .iter()
+        .position(|v| v == label)
+        .unwrap_or(options.len())
+}
+pub(super) fn open_selector(state: &mut Cacharrito, row: PanelRow) {
+    let config = &state.config;
+    let (id, index) = match row {
+        PanelRow::Theme => (
+            "cacharrito.settings.theme",
+            theme_position(&state.settings.theme_options, &theme_name(&config.ui.theme)),
+        ),
+        PanelRow::Language => (
+            "cacharrito.settings.language",
+            [Language::Auto, Language::En, Language::Es]
+                .iter()
+                .position(|v| *v == config.ui.language)
+                .unwrap_or_default(),
+        ),
+        PanelRow::WorkingDirectory => (
+            "cacharrito.settings.working-directory",
+            [
+                WorkingDirectory::Inherit,
+                WorkingDirectory::Home,
+                WorkingDirectory::Last,
+            ]
+            .iter()
+            .position(|v| *v == config.general.working_directory)
+            .unwrap_or_default(),
+        ),
+        _ => return,
     };
-    let language = language_label(config.ui.language, messages).to_owned();
+    state.settings.window.choice.open_at(id, index);
+}
+fn appearance_section(
+    look: &Look<'_>,
+    config: &CacharritoConfig,
+    body: El,
+    form: &mut rune_settings::Form<Cacharrito>,
+) -> El {
+    let messages = look.messages;
+    let theme_label = theme_name(&config.ui.theme);
+    let mut themes = look
+        .ui
+        .theme_options
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let theme_index = theme_position(&look.ui.theme_options, &theme_label);
+    if theme_index == themes.len() {
+        themes.push(&theme_label);
+    }
+    let languages = [Language::Auto, Language::En, Language::Es];
+    let lang_index = languages
+        .iter()
+        .position(|v| *v == config.ui.language)
+        .unwrap_or(0);
     card_rows_list(
         look,
         body,
@@ -526,11 +551,22 @@ fn appearance_section(look: &Look<'_>, config: &CacharritoConfig, body: El) -> E
                     .items_center()
                     .gap(8.0)
                     .child(label_el(look, messages.get(Message::SettingsTheme)))
-                    .child(value_button(
-                        look,
-                        "cacharrito.settings.theme.cycle",
-                        format!("{theme_label}  ›"),
-                        PanelAction::Cycle(PanelRow::Theme, 1),
+                    .child(form.select_tx(
+                        "cacharrito.settings.theme",
+                        messages.get(Message::SettingsTheme),
+                        &themes,
+                        theme_index,
+                        move |s, i, tx| {
+                            if i != theme_index {
+                                s.settings_row_action(
+                                    PanelAction::Cycle(
+                                        PanelRow::Theme,
+                                        i as i32 - theme_index as i32,
+                                    ),
+                                    tx,
+                                );
+                            }
+                        },
                     )),
             ),
             row_shell(
@@ -542,11 +578,22 @@ fn appearance_section(look: &Look<'_>, config: &CacharritoConfig, body: El) -> E
                     .items_center()
                     .gap(8.0)
                     .child(label_el(look, messages.get(Message::SettingsLanguage)))
-                    .child(value_button(
-                        look,
-                        "cacharrito.settings.language.cycle",
-                        format!("{language}  ›"),
-                        PanelAction::Cycle(PanelRow::Language, 1),
+                    .child(form.select_tx(
+                        "cacharrito.settings.language",
+                        messages.get(Message::SettingsLanguage),
+                        &languages.map(|v| language_label(v, messages)),
+                        lang_index,
+                        move |s, i, tx| {
+                            if i != lang_index {
+                                s.settings_row_action(
+                                    PanelAction::Cycle(
+                                        PanelRow::Language,
+                                        i as i32 - lang_index as i32,
+                                    ),
+                                    tx,
+                                );
+                            }
+                        },
                     )),
             ),
             row_shell(
@@ -574,9 +621,19 @@ fn terminal_section(
     look: &Look<'_>,
     config: &CacharritoConfig,
     body: El,
+    form: &mut rune_settings::Form<Cacharrito>,
 ) -> El {
     let messages = look.messages;
-    let field_style = TextStyle::new(12.5, 500.0).family(look.appearance.font.family);
+    let dirs = [
+        WorkingDirectory::Inherit,
+        WorkingDirectory::Home,
+        WorkingDirectory::Last,
+    ];
+    let dir_index = dirs
+        .iter()
+        .position(|v| *v == config.general.working_directory)
+        .unwrap_or(0);
+    let field_style = rune_settings::BODY.family(look.appearance.font.family);
     let shell_field = rune::text_input(&state.settings.shell_edit, field_style)
         .key("cacharrito.settings.shell.field")
         .single_line()
@@ -622,14 +679,22 @@ fn terminal_section(
                         look,
                         messages.get(Message::SettingsWorkingDirectory),
                     ))
-                    .child(value_button(
-                        look,
-                        "cacharrito.settings.working-directory.cycle",
-                        format!(
-                            "{}  ›",
-                            working_directory_label(config.general.working_directory)
-                        ),
-                        PanelAction::Cycle(PanelRow::WorkingDirectory, 1),
+                    .child(form.select_tx(
+                        "cacharrito.settings.working-directory",
+                        messages.get(Message::SettingsWorkingDirectory),
+                        &dirs.map(working_directory_label),
+                        dir_index,
+                        move |s, i, tx| {
+                            if i != dir_index {
+                                s.settings_row_action(
+                                    PanelAction::Cycle(
+                                        PanelRow::WorkingDirectory,
+                                        i as i32 - dir_index as i32,
+                                    ),
+                                    tx,
+                                );
+                            }
+                        },
                     )),
             ),
         ],
@@ -663,12 +728,17 @@ fn notifications_section(look: &Look<'_>, config: &CacharritoConfig, body: El) -
                     .items_center()
                     .gap(8.0)
                     .child(label_el(look, messages.get(Message::SettingsNotifyEnabled)))
-                    .child(value_button(
-                        look,
-                        "cacharrito.settings.notify.enabled",
-                        toggle_label(look, notifications.enabled),
-                        PanelAction::Toggle(PanelRow::NotifyEnabled),
-                    )),
+                    .child(
+                        rune_settings::toggle(
+                            &toggle_label(look, notifications.enabled),
+                            notifications.enabled,
+                            look.colors(),
+                        )
+                        .key("cacharrito.settings.notify.enabled")
+                        .on_press(|s: &mut Cacharrito, tx: &mut Tx| {
+                            s.settings_row_action(PanelAction::Toggle(PanelRow::NotifyEnabled), tx);
+                        }),
+                    ),
             ),
             row_shell(
                 look,
@@ -698,7 +768,7 @@ fn notifications_section(look: &Look<'_>, config: &CacharritoConfig, body: El) -
     // System notifications are saved but inert in this phase: shown muted,
     // with the current value, and no working control.
     let palette = look.appearance.ui;
-    let style = TextStyle::new(12.5, 500.0).family(look.appearance.font.family);
+    let style = rune_settings::BODY.family(look.appearance.font.family);
     let row_el = row()
         .key("cacharrito.settings.notify.system")
         .w_full()
@@ -768,12 +838,17 @@ fn updates_section(look: &Look<'_>, body: El) -> El {
                     .items_center()
                     .gap(8.0)
                     .child(label_el(look, messages.get(Message::SettingsUpdatesAuto)))
-                    .child(value_button(
-                        look,
-                        "cacharrito.settings.updates.auto",
-                        toggle_label(look, status.automatic),
-                        PanelAction::Toggle(PanelRow::UpdateAuto),
-                    )),
+                    .child(
+                        rune_settings::toggle(
+                            &toggle_label(look, status.automatic),
+                            status.automatic,
+                            look.colors(),
+                        )
+                        .key("cacharrito.settings.updates.auto")
+                        .on_press(|s: &mut Cacharrito, tx: &mut Tx| {
+                            s.settings_row_action(PanelAction::Toggle(PanelRow::UpdateAuto), tx);
+                        }),
+                    ),
             ),
         ],
     )

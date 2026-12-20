@@ -922,7 +922,7 @@ impl Cacharrito {
         if shell_changed && let Some(session) = self.session.as_mut() {
             session.set_shell(self.config.general.shell.clone());
         }
-        if self.settings.open {
+        if self.settings.open || self.settings.window.visible {
             self.refresh_panel_choices();
             if !self.settings.shell_edit.focused {
                 self.settings.shell_edit =
@@ -2119,13 +2119,24 @@ impl Cacharrito {
     // Settings panel (M9 MVP)
     // -----------------------------------------------------------------
 
-    /// Open or close the settings panel (gear button / `open-settings`).
+    /// Open or focus the settings window.
     pub(super) fn toggle_settings(&mut self, tx: &mut Tx) -> bool {
         tx.blur();
-        if self.settings.open {
-            self.close_settings();
-        } else {
-            self.settings.open = true;
+        if self.settings.window.visible {
+            tx.focus_window("settings");
+            return true;
+        }
+        {
+            self.settings.window.visible = true;
+            tx.open_shared_window(
+                rune_settings::window(
+                    self.messages.get(crate::i18n::Message::SettingsTitle),
+                    |s: &Cacharrito, _| super::settings::view(s),
+                )
+                .on_key(Self::settings_key)
+                .on_close(|s, _| s.close_settings())
+                .on_open_failed(|s, _, _| s.close_settings()),
+            );
             self.settings.section = PanelSection::Appearance;
             self.settings.focus = PanelFocus::Sidebar;
             self.settings.notice = None;
@@ -2138,6 +2149,7 @@ impl Cacharrito {
 
     fn close_settings(&mut self) {
         self.settings.open = false;
+        self.settings.window = Default::default();
         self.settings.shell_edit.focused = false;
     }
 
@@ -2399,7 +2411,8 @@ impl Cacharrito {
         match row {
             PanelRow::Shell => self.commit_shell(true),
             PanelRow::Theme | PanelRow::Language | PanelRow::WorkingDirectory => {
-                self.settings_row_action(PanelAction::Cycle(row, step), tx)
+                super::settings::open_selector(self, row);
+                true
             }
             PanelRow::FontSize | PanelRow::NotifyAfter => {
                 self.settings_row_action(PanelAction::Step(row, step), tx)
@@ -2464,7 +2477,11 @@ impl Cacharrito {
         use rune::Key;
         match event.key {
             Key::Escape => {
-                self.close_settings();
+                if self.settings.window.visible {
+                    tx.close_window()
+                } else {
+                    self.close_settings()
+                }
                 true
             }
             Key::Tab => {
@@ -3170,7 +3187,7 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
             &state.appearance,
             state.messages,
             editing,
-            state.settings.open,
+            state.settings.open || state.settings.window.visible,
             update
                 .as_ref()
                 .map(|(label, help, pending)| (*label, help.as_str(), *pending)),
@@ -3180,7 +3197,7 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
     }
     let mut root = root;
     if state.settings.open {
-        root = root.child(super::settings::view(state));
+        return super::settings::view(state);
     } else if state.target.buffer.row_count() == 0 {
         let detail = state.detail();
         root = root.child(state.empty_state(detail.as_deref()));
@@ -4013,6 +4030,39 @@ mod tests {
     }
 
     #[test]
+    fn settings_open_in_a_separate_window_and_close_without_changing_the_terminal() {
+        let root = TempRoot::new("settings-window");
+        let mut app = Cacharrito::new(Loaded {
+            config: CacharritoConfig::default(),
+            paths: root.paths(),
+            ..Loaded::default()
+        });
+        app.load_scene("tabs-dark", OwnedScreen::blank(TermSize::new(20, 5)));
+        app.set_scene_tabs(&[("build", true), ("logs", false)]);
+        let size = (960., 600.);
+        let mut rt = rune::App::new(rune::AppSpec::new("Cacharrito", size, init, view))
+            .init(move || app)
+            .headless_runtime(size, Env::new(true, 1.));
+        rt.frame(0.);
+        rt.click("cacharrito.settings.button");
+        rt.frame(0.);
+        assert!(!rt.state.settings.open);
+        rt.with_window("settings", |win| {
+            win.frame(0.);
+            win.state.settings.focus = PanelFocus::Row(1);
+            win.key(rune::KeyEvent::from(rune::Key::Enter));
+            win.frame(0.1);
+            assert!(win.find("cacharrito.settings.language-option-2").is_some());
+            win.key(rune::KeyEvent::from(rune::Key::Escape));
+            win.frame(0.1);
+            assert!(!win.state.settings.window.choice.is_open());
+            win.click("settings-close");
+            win.frame(0.1);
+        })
+        .expect("settings window");
+        assert!(!rt.state.settings.window.visible);
+    }
+    #[test]
     fn panel_persist_validates_before_writing_and_preserves_the_file() {
         let root = TempRoot::new("panel-save");
         let paths = root.paths();
@@ -4630,8 +4680,18 @@ mod tests {
         assert!(rt.state.target.search_matches.is_empty());
 
         // The tab label follows the focused pane's OSC title.
-        pump_output(&mut rt, &handles[0], b"\x1b]133;C\x1b\\\x1b]2;firstpane\x07", 2.0);
-        pump_output(&mut rt, &handles[1], b"\x1b]133;C\x1b\\\x1b]2;secondpane\x07", 2.5);
+        pump_output(
+            &mut rt,
+            &handles[0],
+            b"\x1b]133;C\x1b\\\x1b]2;firstpane\x07",
+            2.0,
+        );
+        pump_output(
+            &mut rt,
+            &handles[1],
+            b"\x1b]133;C\x1b\\\x1b]2;secondpane\x07",
+            2.5,
+        );
         settle_frames(&mut rt, &mut t, 2);
         assert_eq!(rt.state.tab_entries()[0].label, "firstpane");
         let second_rect = element_rect(&rt, &format!("cacharrito.pane.{}", second.value()));
@@ -4726,7 +4786,12 @@ mod tests {
         assert_eq!(rt.state.focused_tab_display_title().as_deref(), Some("db"));
 
         // A later OSC title does not overwrite the manual name.
-        pump_output(&mut rt, &handles[0], b"\x1b]133;C\x1b\\\x1b]2;shelltitle\x07", 1.0);
+        pump_output(
+            &mut rt,
+            &handles[0],
+            b"\x1b]133;C\x1b\\\x1b]2;shelltitle\x07",
+            1.0,
+        );
         settle_frames(&mut rt, &mut t, 1);
         assert_eq!(rt.state.tab_entries()[0].label, "db");
 
