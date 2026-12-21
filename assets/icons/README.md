@@ -6,7 +6,7 @@ Rune Desktop shared guidelines; it is not redesigned, recoloured or retouched pi
 ## Origin
 
 - Master: `io.github.javicordero.Cacharrito-36x32.png`, 36 x 32 px, 8-bit RGBA PNG.
-- Byte-for-byte copy of `projects/cacharrito/identity/icon.png` in `mypc`
+- Byte-for-byte copy of `projects/cacharrito/identity/icon.png` in `mypc-platform`
   (the same image published by the web in `public/projects/terminal.png`).
 - SHA-256:
   `c54a7f9126f79423044994df68107593973202de84c794cb72bc87d30541eac9`.

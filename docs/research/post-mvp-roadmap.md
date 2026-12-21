@@ -684,7 +684,7 @@ Recorded for their owners; this report changes none of these files.
    Code contradicts this: ui/app.rs pump_reload/apply_loaded apply reloaded config, appearance, language and bindings
    live. Still true and still missing: the diagnostics banner (Rejected goes to stderr only, candidate C8).
 3. **Q1 discrepancy.** AGENTS.md lists Q1 (Rune revision confirmation) as open with Javier, while
-   ../mypc/projects/cacharrito/status.md (2026-12-18) records "Rune 037b027 confirmado en Cargo.toml". Both can be
+   ../mypc-platform/projects/cacharrito/status.md (2026-12-18) records "Rune 037b027 confirmado en Cargo.toml". Both can be
    literally true — pin present in Cargo.toml versus decision taken — but the pair reads as settled and unsettled at
    once. Main should reconcile the wording in one place.
 4. Theme = "auto" documentation versus behaviour: docs describe portal following; code resolves auto to dark with a
@@ -698,7 +698,7 @@ Local, verified 2026-12-18 in this checkout: AGENTS.md, docs/ARCHITECTURE.md, do
 docs/USAGE.md, docs/CONFIG.md, docs/research/autocomplete-suggestions.md (read in full), crates/cacharrito-core (vt,
 osc, pty, session incl. layout.rs and encoder.rs), crates/cacharrito-config (schema, merge, validate, loader/ save,
 watch, state, keybind, theme), crates/cacharrito (ui/app.rs, ui/tabs.rs, ui/keys.rs, ui/terminal.rs, ui/appearance.rs,
-cli.rs), assets/shell-integration/, and ../mypc/projects/cacharrito/status.md.
+cli.rs), assets/shell-integration/, and ../mypc-platform/projects/cacharrito/status.md.
 
 External knowledge (Warp, Fig, VS Code profiles and OSC 633, Windows Terminal, iTerm2, WezTerm, Ghostty, Kitty,
 Alacritty, Nushell/Reedline, fish reader, zsh-autosuggestions, atuin, carapace, Cobra/clap_complete, PSReadLine

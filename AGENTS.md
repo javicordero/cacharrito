@@ -2,7 +2,7 @@
 
 Read `docs/ARCHITECTURE.md`, `docs/PLAN.md` and `CONTRIBUTING.md` before implementation. Keep themes in `assets/themes/` and reproducible measurements in `scripts/bench.sh`, `scripts/bench.ps1`, `docs/BENCHMARKS.md` and `docs/perf/`.
 
-For shared work, consult `../mypc/AGENTS.md` · `../mypc/projects/cacharrito/`. Keep builds independent of this private checkout.
+For shared work, consult `../mypc-engineering/AGENTS.md` · `../mypc-platform/projects/cacharrito/`. Keep builds independent of this private checkout.
 
 Instructions for AI agents and automated workers in the Cacharrito repository. Humans should read
 [CONTRIBUTING.md](CONTRIBUTING.md); this file adds the operational rules for agents.
@@ -46,7 +46,7 @@ Workspace version `0.1.0`, pre-alpha (first public release: v0.1.0).
 - **The license is TBD (Q2).** Do not add or change a license file, and never choose a
   license on Javier's behalf.
 - **Keep sibling repositories intact.** Work only inside this checkout, except for explicitly
-  requested documentation in `../mypc/`.
+  requested documentation in `../mypc-engineering/`.
 
 ## Build and test
 
@@ -76,7 +76,7 @@ documented but commented out in `.cargo/config.toml` until verified.
 
 ## Icons and README header
 
-- The official glyph is `../mypc/projects/cacharrito/identity/icon.png` (published,
+- The official glyph is `../mypc-platform/projects/cacharrito/identity/icon.png` (published,
   36 × 32 px, RGBA, SHA-256
   `c54a7f9126f79423044994df68107593973202de84c794cb72bc87d30541eac9`). The documentation
   copy is `docs/assets/terminal.png`, imported byte for byte; provenance is recorded in

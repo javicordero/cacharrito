@@ -2,9 +2,9 @@
 
 ## Cacharrito header icon
 
-- Official glyph: `mypc/projects/cacharrito/identity/icon.png`, published in the
-  shared guide. Profile: `mypc/projects/cacharrito/identity/palette.md`; icon registry:
-  `mypc/projects/cacharrito/identity/README.md` (revision
+- Official glyph: `mypc-platform/projects/cacharrito/identity/icon.png`, published in the
+  shared guide. Profile: `mypc-platform/projects/cacharrito/identity/palette.md`; icon registry:
+  `mypc-platform/projects/cacharrito/identity/README.md` (revision
   `2c22d16a8cbfe03e0a1c8ccd08b8ddb89cbd768a`).
 - Dimensions: 36 × 32 px, 8-bit RGBA with transparency.
 - The same official glyph is imported as the product master
@@ -41,7 +41,7 @@ in `assets/icons/` and are derived from the same official `icon.png`.
 ## Product icons
 
 - Master: `assets/icons/io.github.javicordero.Cacharrito-36x32.png`, 36 × 32 px RGBA,
-  byte-for-byte copy of `mypc/projects/cacharrito/identity/icon.png`
+  byte-for-byte copy of `mypc-platform/projects/cacharrito/identity/icon.png`
   (SHA-256 `c54a7f9126f79423044994df68107593973202de84c794cb72bc87d30541eac9`).
 - Generator: `bash scripts/rasterize-icons.sh` (Python 3 standard library only). It verifies
   the master hash and fails if it changes.
@@ -65,11 +65,11 @@ laptop and the seven project cards, with Cacharrito (`#002`) highlighted in the 
 Regenerate them from the repository root:
 
 ```sh
-node ../mypc/mapa-readme.mjs cacharrito docs/assets
+node ../mypc-platform/mapa-readme.mjs cacharrito docs/assets
 ```
 
 - Guide revision: `a6eefa5` (the script reads the `terminal` profile from
-  `mypc/projects/cacharrito/identity/palette.md`).
+  `mypc-platform/projects/cacharrito/identity/palette.md`).
 - Requires Node.js (v26.15.0 was used) and `sharp` 0.35.6 from the
   `my-pc-my-software` repository's `node_modules`; the script also reads that
   repository's public project assets.
@@ -88,7 +88,7 @@ fixture script), taken with a debug build at `--size 720x290 --scale 1.5`
 (1080 × 435 px each). The capture host did not have JetBrains Mono installed,
 so Rune fell back to the platform monospace font; themes and the tab bar are
 the app's own. The master copy for the website lives in the shared My PC
-documentation (`mypc/projects/cacharrito/media/capturas/`); these are the
+documentation (`mypc-platform/projects/cacharrito/media/capturas/`); these are the
 byte-identical embeddable copies.
 
 Regenerate them from the repository root:
