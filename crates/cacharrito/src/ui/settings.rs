@@ -13,8 +13,6 @@ use super::app::Cacharrito;
 use super::appearance::Appearance;
 use crate::i18n::{Message, Messages};
 
-/// Sidebar width, the same measure Capturador's settings use.
-
 /// Panel sections, in sidebar order.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum PanelSection {
