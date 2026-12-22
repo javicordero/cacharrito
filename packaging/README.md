@@ -1,6 +1,6 @@
 # Release packaging
 
-How the v0.1.0 release artifacts are built, following the same pattern as
+How the release artifacts are built, following the same pattern as
 Capturador: one signed GitHub release with a Windows installer and the
 Linux user artifacts, plus the signed updater channel.
 
@@ -31,6 +31,11 @@ Windows (needs Inno Setup 6):
 ```powershell
 .\packaging\build-installer.ps1          # add -SkipBuild to reuse an existing binary
 ```
+
+The in-app updater is only compiled in when `RUNE_UPDATE_KEY` (the Ed25519
+public key) and `RUNE_UPDATE_FEED` are set at build time;
+`.github/workflows/release.yml` sets both from the repository variables. A
+build without them is fully functional but stays offline for updates.
 
 The installer output lands in `packaging/out/`. The executable icon is
 embedded by `crates/cacharrito/build.rs` from `packaging/windows/`

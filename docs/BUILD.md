@@ -182,7 +182,7 @@ by `.github/workflows/release.yml` from the scripts and templates in `packaging/
 `packaging/README.md`. The M11 skeleton also exists: `packaging/arch/PKGBUILD`, desktop
 entry, icons, terminfo, shell integration and the install/uninstall scripts. The PKGBUILD
 is an **unpublished, unvalidated template** (`sha256sums=('SKIP')`, dependencies still to
-be derived, `pkgver` tracks the workspace version `0.1.0`); validate it with `makepkg --printsrcinfo`, `namcap`
+be derived, `pkgver` tracks the workspace version `1.0.0`); validate it with `makepkg --printsrcinfo`, `namcap`
 and a clean chroot build in WSL Arch before publishing. Do not install it as-is.
 
 ## Pending

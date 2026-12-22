@@ -12,7 +12,7 @@ Instructions for AI agents and automated workers in the Cacharrito repository. H
 Cacharrito is a native terminal emulator in Rust whose entire UI is drawn by
 [Rune](https://github.com/anomalyco/rune), the UI framework by Anomaly. Product target: Arch
 Linux + KDE Plasma 6 + Wayland. Development hosts: Windows 11 (MSVC) and WSL2 Arch.
-Workspace version `0.1.0`, pre-alpha (first public release: v0.1.0).
+Workspace version `1.0.0` (first public release: v0.1.0).
 
 ## Repository map
 
@@ -118,10 +118,11 @@ documented but commented out in `.cargo/config.toml` until verified.
 
 ## Current status
 
-Pre-alpha. The three-crate workspace exists (M0 done); the VT core, PTY/sessions, tabs
-(open/switch/close with a 32 px Rune bar and default shortcuts), last-cwd persistence
-(`$XDG_STATE_HOME/cacharrito/state.toml`, `working-directory = "last"`), `--working-directory`
-and configuration are implemented. Unicode/input and OSC acceptance suites (M2/M3), validation
-on the real Arch + KDE machine and target-hardware measurements are pending. Split panes,
-tab drag/reorder/rename, settings UI, search, command palette and context menus are deferred
-per `docs/PLAN.md`. Q1 (Rune revision/fork set) and Q2 (license) are Javier's decisions.
+1.0.0. The three-crate workspace exists (M0 done); the VT core, PTY/sessions, tabs
+(open/switch/close with a 32 px Rune bar and default shortcuts), split panes, scrollback
+search, right-click context menus, the settings window over `rune-settings`, last-cwd
+persistence (`$XDG_STATE_HOME/cacharrito/state.toml`, `working-directory = "last"`),
+`--working-directory` and configuration are implemented. Unicode/input and OSC acceptance
+suites (M2/M3), validation on the real Arch + KDE machine and target-hardware measurements
+are pending. Tab drag/reorder and the command palette are deferred per `docs/PLAN.md`.
+Q1 (Rune revision/fork set) and Q2 (license) are Javier's decisions.
