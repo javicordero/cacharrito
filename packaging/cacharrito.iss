@@ -12,7 +12,7 @@
 ; No Authenticode certificate: SmartScreen may warn about the unsigned setup.
 
 #define AppName "Cacharrito"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define AppPublisher "Javier Cordero"
 #define AppExeName "cacharrito.exe"
 

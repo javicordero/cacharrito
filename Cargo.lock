@@ -556,7 +556,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cacharrito"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "cacharrito-config",
  "cacharrito-core",
@@ -567,7 +567,7 @@ dependencies = [
 
 [[package]]
 name = "cacharrito-config"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "log",
  "serde",
@@ -579,7 +579,7 @@ dependencies = [
 
 [[package]]
 name = "cacharrito-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "alacritty_terminal",
  "bitflags 2.13.2",
