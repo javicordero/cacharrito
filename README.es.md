@@ -7,7 +7,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>Sugerencias al escribir. Dos terminales en una pestaña.</strong></p>
+<p align="center"><strong>Sugerencias al escribir. Múltiples terminales en una pestaña.</strong></p>
 
 <p align="center">Terminal nativa para Linux y Windows · Proyecto #002 de <em>My PC, My Software</em></p>
 
@@ -21,31 +21,31 @@
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
 <p align="center">
-  <a href="#descargar-cacharrito-101">Descargar</a> · <a href="#my-pc-my-software">El proyecto</a> · <a href="#instalar-con-ia">Instalar con IA</a> · <a href="#instalación-manual">Instalación manual</a>
+  <a href="#funciones-destacadas">Funciones</a> · <a href="#descargar-cacharrito-101">Descargar</a> · <a href="#my-pc-my-software">El proyecto</a> · <a href="#instalar-con-ia">Instalar con IA</a> · <a href="#instalación-manual">Instalación manual</a>
   · <a href="#atajos">Atajos</a> · <a href="#privacidad-y-documentación">Documentación</a>
 </p>
 
 ![Cacharrito en el tema oscuro, con las pestañas build, cacharrito y logs abiertas](docs/assets/app-tabs-dark-0.1.0.png)
 
-**Sugerencias al escribir**
-Tu shell puede sugerirte cómo completar un comando. Cacharrito ejecuta tu shell real en un PTY, reenvía las teclas que espera su editor de línea y pinta el resultado; no dibuja sugerencias propias. Consulta la [integración con la shell](assets/shell-integration/README.md) para las notas opcionales de ble.sh y pwsh.
+## Funciones destacadas
 
-**Una pestaña, dos terminales**
-Cada terminal funciona de forma independiente y puedes ajustar el espacio que ocupa. `Ctrl+Mayús+Intro` divide el panel enfocado a la derecha, arrastrar el divisor redimensiona los paneles y `F6` / `Mayús+F6` mueve el foco entre ellos.
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/features/suggestions-es.webp" alt="Escribiendo git log con sugerencia de la shell, aceptándola con la flecha derecha y ejecutándola"><br><b>Sugerencias al escribir</b><br>Tu shell real en un PTY sugiere comandos al escribir; Cacharrito reenvía las teclas y pinta el resultado (<a href="assets/shell-integration/README.md">notas de ble.sh / pwsh</a>).</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/splits-es.webp" alt="Dividiendo una pestaña en varios paneles de terminal y redimensionando el divisor"><br><b>Una pestaña, múltiples terminales</b><br>Divide con <code>Ctrl+Mayús+Intro</code>, redimensiona arrastrando el divisor y cambia el foco con <code>F6</code> / <code>Mayús+F6</code>.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/features/search-es.webp" alt="Buscando en la salida de la terminal con Ctrl+Mayús+F y saltando entre coincidencias"><br><b>Busca en la terminal</b><br>Pulsa <code>Ctrl+Mayús+F</code> para buscar en el historial. <code>Intro</code> y <code>Mayús+Intro</code> recorren las coincidencias; <code>Esc</code> cierra la búsqueda.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/links-es.webp" alt="Abriendo una ruta de imagen local y una URL con Ctrl+clic dentro de la terminal"><br><b>Archivos y enlaces</b><br><code>Ctrl+clic</code> abre enlaces OSC 8, URL <code>http://</code>/<code>https://</code> y <code>file://</code>, y rutas locales. Otros esquemas nunca se abren.</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top"><img src="docs/assets/features/resume-es.webp" width="420" alt="Cerrando Cacharrito en una carpeta de proyecto y volviendo a abrirlo en ese mismo directorio"><br><b>Retoma donde lo dejaste</b><br>Reabre en el último directorio de trabajo que usaste. Pasa <code>--working-directory DIR</code> para sustituirlo en un solo arranque.</td>
+  </tr>
+</table>
 
-**Busca en la terminal**
-Puedes buscar texto en la salida de la terminal y saltar de una coincidencia a otra. `Ctrl+Mayús+F` busca en el historial (texto literal); Intro va a la coincidencia siguiente, Mayús+Intro a la anterior y Esc cierra la búsqueda.
+- **Pestañas, temas y ajustes**: abre, cambia, cierra y renombra pestañas. Elige Cacharrito oscuro, Ember Dark o Ember Light, y edita el TOML con `Ctrl+Coma` (`Ctrl+Mayús+Coma` recarga).
 
-**Archivos y enlaces**
-Las rutas y los enlaces se abren desde la terminal. `Ctrl+clic` abre hipervínculos OSC 8, URL `http://`/`https://`, URL `file://` y rutas locales (absolutas, `~/...` o relativas al directorio del panel); otros esquemas nunca se abren.
-
-**Retoma donde lo dejaste**
-Al reabrir la terminal, vuelves a la última carpeta que usaste. Cacharrito recuerda el último directorio de trabajo; `--working-directory DIR` lo sustituye en un solo arranque.
-
-**Pestañas, temas y ajustes**
-Abre, cambia, cierra y renombra pestañas, cada una con su propia shell, y elige entre los temas incluidos (Cacharrito oscuro por defecto, Ember Dark y Ember Light). El botón de engranaje en la barra de pestañas o `Ctrl+Coma` abre una ventana de ajustes independiente, que edita la configuración TOML con el mismo escritor validado; `Ctrl+Mayús+Coma` la recarga.
-
-Arrastra sobre la salida para seleccionarla, `Ctrl+Mayús+C` la copia y `Ctrl+Mayús+V` la pega. La rueda o `Mayús+RePág` / `Mayús+AvPág` recorren el historial, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` cambian el tamaño de la fuente y `F11` activa la pantalla completa. Haz clic derecho en la terminal o en una pestaña para abrir el menú contextual.
+Arrastra sobre la salida para seleccionarla, `Ctrl+Mayús+C` copia y `Ctrl+Mayús+V` pega. La rueda o `Mayús+RePág` / `Mayús+AvPág` recorren el historial, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` cambian el tamaño de la fuente y `F11` activa la pantalla completa. Haz clic derecho en la terminal o en una pestaña para abrir el menú contextual.
 
 ## Descargar Cacharrito 1.0.1
 

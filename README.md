@@ -7,7 +7,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>Suggestions as you type. Two terminals in one tab.</strong></p>
+<p align="center"><strong>Suggestions as you type. Multiple terminals in one tab.</strong></p>
 
 <p align="center">Native terminal for Linux and Windows · Project #002 in <em>My PC, My Software</em></p>
 
@@ -21,31 +21,31 @@
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
-  <a href="#download-cacharrito-101">Download</a> · <a href="#my-pc-my-software">The project</a> · <a href="#install-with-ai">Install with AI</a> · <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.1">Manual installation</a>
+  <a href="#features">Features</a> · <a href="#download-cacharrito-101">Download</a> · <a href="#my-pc-my-software">The project</a> · <a href="#install-with-ai">Install with AI</a> · <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.1">Manual installation</a>
   · <a href="#shortcuts">Shortcuts</a> · <a href="#privacy-and-documentation">Documentation</a>
 </p>
 
 ![Cacharrito in the dark theme, with the build, cacharrito and logs tabs open](docs/assets/app-tabs-dark-0.1.0.png)
 
-**Suggestions as you type**
-Your shell can suggest how to complete a command. Cacharrito runs your real shell in a PTY, forwards the keys its line editor expects and paints the result; it draws no suggestions of its own. See [shell integration](assets/shell-integration/README.md) for the optional ble.sh and pwsh notes.
+## Features
 
-**One tab, two terminals**
-Each terminal works independently, and you can adjust the space it takes. `Ctrl+Shift+Enter` splits the focused pane to the right, dragging the divider resizes the panes, and `F6` / `Shift+F6` moves focus between them.
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/features/suggestions.webp" alt="Typing git log with a shell suggestion, accepting it with Right arrow and running it"><br><b>Suggestions as you type</b><br>Your real shell in a PTY suggests commands as you type; Cacharrito forwards the keys and paints the result (<a href="assets/shell-integration/README.md">ble.sh / pwsh notes</a>).</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/splits.webp" alt="Splitting one tab into multiple terminal panes and resizing the divider"><br><b>One tab, multiple terminals</b><br>Split with <code>Ctrl+Shift+Enter</code>, resize by dragging the divider and jump focus with <code>F6</code> / <code>Shift+F6</code>.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/features/search.webp" alt="Searching terminal output with Ctrl+Shift+F and jumping between matches"><br><b>Search the terminal</b><br>Press <code>Ctrl+Shift+F</code> to search the scrollback. <code>Enter</code> and <code>Shift+Enter</code> step through matches; <code>Esc</code> closes search.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/links.webp" alt="Ctrl+clicking a local image path and a website URL inside the terminal"><br><b>Files and links</b><br><code>Ctrl+click</code> opens OSC 8 links, <code>http://</code>/<code>https://</code> and <code>file://</code> URLs, and local paths. Other schemes are never opened.</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center" valign="top"><img src="docs/assets/features/resume.webp" width="420" alt="Closing Cacharrito inside a project folder and reopening in the same directory"><br><b>Pick up where you left off</b><br>Reopens in the last working directory you used. Pass <code>--working-directory DIR</code> to override it for one launch.</td>
+  </tr>
+</table>
 
-**Search the terminal**
-Find text in the terminal output and jump from one match to another. `Ctrl+Shift+F` searches the scrollback (literal text); Enter goes to the next match, Shift+Enter to the previous one and Esc closes the search.
+- **Tabs, themes and settings**: open, switch, close and rename tabs. Pick Cacharrito dark, Ember Dark or Ember Light, and edit TOML settings with `Ctrl+Comma` (`Ctrl+Shift+Comma` reloads).
 
-**Files and links**
-Paths and links open from the terminal. `Ctrl+click` opens OSC 8 hyperlinks, `http://`/`https://` URLs, `file://` URLs and local paths (absolute, `~/...` or relative to the pane's directory); other schemes are never opened.
-
-**Pick up where you left off**
-When you reopen the terminal, you are back in the last folder you used. Cacharrito remembers the last working directory; `--working-directory DIR` overrides it for one launch.
-
-**Tabs, themes and settings**
-Open, switch, close and rename tabs, each with its own shell, and choose between the bundled themes (Cacharrito dark by default, Ember Dark and Ember Light). The gear button in the tab bar or `Ctrl+Comma` opens a separate settings window, which edits the TOML configuration through the same validated writer; `Ctrl+Shift+Comma` reloads it.
-
-Drag over the output to select it, `Ctrl+Shift+C` copies it and `Ctrl+Shift+V` pastes. The wheel or `Shift+PageUp` / `Shift+PageDown` browses the scrollback, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` change the font size and `F11` toggles fullscreen. Right-click the terminal or a tab for the context menu.
+Drag over output to select it, `Ctrl+Shift+C` copies and `Ctrl+Shift+V` pastes. The wheel or `Shift+PageUp` / `Shift+PageDown` scrolls history, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` changes font size and `F11` toggles fullscreen. Right-click the terminal or a tab for the context menu.
 
 ## Download Cacharrito 1.0.1
 
