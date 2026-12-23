@@ -4,6 +4,7 @@
 //! screen and the input path, while `ui::terminal` paints it. Core and config stay
 //! Rune-free (docs/ARCHITECTURE.md §2).
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
 mod cli;
