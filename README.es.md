@@ -25,27 +25,31 @@
   · <a href="#atajos">Atajos</a> · <a href="#privacidad-y-documentación">Documentación</a>
 </p>
 
-![Cacharrito en el tema oscuro, con las pestañas build, cacharrito y logs abiertas](docs/assets/app-tabs-dark-0.1.0.png)
+[![Cacharrito en acción: aceptar una sugerencia, dividir una pestaña en cuatro terminales y encontrar una aguja en un pajar](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002-es.webp)](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002-es.mp4)
+
+[Descargar el vídeo con sonido](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002-es.mp4) · 0:35 · MP4 · 1080p60 · 16 MB
 
 ## Funciones destacadas
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/assets/features/suggestions-es.webp" alt="Escribiendo git log con sugerencia de la shell, aceptándola con la flecha derecha y ejecutándola"><br><b>Sugerencias al escribir</b><br>Tu shell real en un PTY sugiere comandos al escribir; Cacharrito reenvía las teclas y pinta el resultado (<a href="assets/shell-integration/README.md">notas de ble.sh / pwsh</a>).</td>
-    <td width="50%" valign="top"><img src="docs/assets/features/splits-es.webp" alt="Dividiendo una pestaña en varios paneles de terminal y redimensionando el divisor"><br><b>Una pestaña, múltiples terminales</b><br>Divide con <code>Ctrl+Mayús+Intro</code>, redimensiona arrastrando el divisor y cambia el foco con <code>F6</code> / <code>Mayús+F6</code>.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/suggestions-es.webp" alt="Escribiendo dos letras, aceptando con la flecha derecha la sugerencia git log --oneline --graph --all y ejecutándola"><br><b>Sugerencias al escribir</b><br>Tu shell real en un PTY sugiere comandos al escribir; Cacharrito reenvía las teclas y pinta el resultado (<a href="assets/shell-integration/README.md">notas de ble.sh / pwsh</a>).</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/splits-es.webp" alt="Dividiendo una pestaña en cuatro terminales con un dónut, un tren, una pecera y una hoguera en ASCII"><br><b>Una pestaña, múltiples terminales</b><br>Divide con <code>Ctrl+Mayús+Intro</code>, redimensiona arrastrando el divisor y cambia el foco con <code>F6</code> / <code>Mayús+F6</code>.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/assets/features/search-es.webp" alt="Buscando en la salida de la terminal con Ctrl+Mayús+F y saltando entre coincidencias"><br><b>Busca en la terminal</b><br>Pulsa <code>Ctrl+Mayús+F</code> para buscar en el historial. <code>Intro</code> y <code>Mayús+Intro</code> recorren las coincidencias; <code>Esc</code> cierra la búsqueda.</td>
-    <td width="50%" valign="top"><img src="docs/assets/features/links-es.webp" alt="Abriendo una ruta de imagen local y una URL con Ctrl+clic dentro de la terminal"><br><b>Archivos y enlaces</b><br><code>Ctrl+clic</code> abre enlaces OSC 8, URL <code>http://</code>/<code>https://</code> y <code>file://</code>, y rutas locales. Otros esquemas nunca se abren.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/search-es.webp" alt="Buscando con Ctrl+Mayús+F la palabra aguja en una pantalla llena de paja"><br><b>Busca en la terminal</b><br>Pulsa <code>Ctrl+Mayús+F</code> para buscar en el historial. <code>Intro</code> y <code>Mayús+Intro</code> recorren las coincidencias; <code>Esc</code> cierra la búsqueda.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/links-es.webp" alt="Abriendo una foto de la Tierra con Ctrl+clic sobre su ruta en la terminal"><br><b>Archivos y enlaces</b><br><code>Ctrl+clic</code> abre enlaces OSC 8, URL <code>http://</code>/<code>https://</code> y <code>file://</code>, y rutas locales. Otros esquemas nunca se abren.</td>
   </tr>
   <tr>
-    <td colspan="2" align="center" valign="top"><img src="docs/assets/features/resume-es.webp" width="420" alt="Cerrando Cacharrito en una carpeta de proyecto y volviendo a abrirlo en ese mismo directorio"><br><b>Retoma donde lo dejaste</b><br>Reabre en el último directorio de trabajo que usaste. Pasa <code>--working-directory DIR</code> para sustituirlo en un solo arranque.</td>
+    <td colspan="2" align="center" valign="top"><img src="docs/assets/features/resume-es.webp" width="420" alt="Cerrando la ventana en la carpeta mi-web y volviéndola a abrir en esa misma carpeta"><br><b>Retoma donde lo dejaste</b><br>Reabre en el último directorio de trabajo que usaste. Pasa <code>--working-directory DIR</code> para sustituirlo en un solo arranque.</td>
   </tr>
 </table>
 
 - **Pestañas, temas y ajustes**: abre, cambia, cierra y renombra pestañas. Elige Cacharrito oscuro, Ember Dark o Ember Light, y edita el TOML con `Ctrl+Coma` (`Ctrl+Mayús+Coma` recarga).
 
 Arrastra sobre la salida para seleccionarla, `Ctrl+Mayús+C` copia y `Ctrl+Mayús+V` pega. La rueda o `Mayús+RePág` / `Mayús+AvPág` recorren el historial, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` cambian el tamaño de la fuente y `F11` activa la pantalla completa. Haz clic derecho en la terminal o en una pestaña para abrir el menú contextual.
+
+![Cacharrito en el tema oscuro, con las pestañas build, cacharrito y logs abiertas](docs/assets/app-tabs-dark-0.1.0.png)
 
 ## Descargar Cacharrito 1.0.1
 

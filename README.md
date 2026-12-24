@@ -25,27 +25,31 @@
   · <a href="#shortcuts">Shortcuts</a> · <a href="#privacy-and-documentation">Documentation</a>
 </p>
 
-![Cacharrito in the dark theme, with the build, cacharrito and logs tabs open](docs/assets/app-tabs-dark-0.1.0.png)
+[![Cacharrito in action: accepting a suggestion, splitting one tab into four terminals and finding a needle among noodles](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002.webp)](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002.mp4)
+
+[Download the video with sound](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002.mp4) · 0:35 · MP4 · 1080p60 · 16 MB
 
 ## Features
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/assets/features/suggestions.webp" alt="Typing git log with a shell suggestion, accepting it with Right arrow and running it"><br><b>Suggestions as you type</b><br>Your real shell in a PTY suggests commands as you type; Cacharrito forwards the keys and paints the result (<a href="assets/shell-integration/README.md">ble.sh / pwsh notes</a>).</td>
-    <td width="50%" valign="top"><img src="docs/assets/features/splits.webp" alt="Splitting one tab into multiple terminal panes and resizing the divider"><br><b>One tab, multiple terminals</b><br>Split with <code>Ctrl+Shift+Enter</code>, resize by dragging the divider and jump focus with <code>F6</code> / <code>Shift+F6</code>.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/suggestions.webp" alt="Typing two letters, accepting the git log --oneline --graph --all suggestion with Right arrow and running it"><br><b>Suggestions as you type</b><br>Your real shell in a PTY suggests commands as you type; Cacharrito forwards the keys and paints the result (<a href="assets/shell-integration/README.md">ble.sh / pwsh notes</a>).</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/splits.webp" alt="Splitting one tab into four terminals running an ASCII donut, train, fish tank and bonfire"><br><b>One tab, multiple terminals</b><br>Split with <code>Ctrl+Shift+Enter</code>, resize by dragging the divider and jump focus with <code>F6</code> / <code>Shift+F6</code>.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/assets/features/search.webp" alt="Searching terminal output with Ctrl+Shift+F and jumping between matches"><br><b>Search the terminal</b><br>Press <code>Ctrl+Shift+F</code> to search the scrollback. <code>Enter</code> and <code>Shift+Enter</code> step through matches; <code>Esc</code> closes search.</td>
-    <td width="50%" valign="top"><img src="docs/assets/features/links.webp" alt="Ctrl+clicking a local image path and a website URL inside the terminal"><br><b>Files and links</b><br><code>Ctrl+click</code> opens OSC 8 links, <code>http://</code>/<code>https://</code> and <code>file://</code> URLs, and local paths. Other schemes are never opened.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/search.webp" alt="Searching with Ctrl+Shift+F for the word needle on a screen full of noodles"><br><b>Search the terminal</b><br>Press <code>Ctrl+Shift+F</code> to search the scrollback. <code>Enter</code> and <code>Shift+Enter</code> step through matches; <code>Esc</code> closes search.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/links.webp" alt="Opening a photo of the Earth by Ctrl+clicking its path in the terminal"><br><b>Files and links</b><br><code>Ctrl+click</code> opens OSC 8 links, <code>http://</code>/<code>https://</code> and <code>file://</code> URLs, and local paths. Other schemes are never opened.</td>
   </tr>
   <tr>
-    <td colspan="2" align="center" valign="top"><img src="docs/assets/features/resume.webp" width="420" alt="Closing Cacharrito inside a project folder and reopening in the same directory"><br><b>Pick up where you left off</b><br>Reopens in the last working directory you used. Pass <code>--working-directory DIR</code> to override it for one launch.</td>
+    <td colspan="2" align="center" valign="top"><img src="docs/assets/features/resume.webp" width="420" alt="Closing the window in the my-site folder and reopening it in that same folder"><br><b>Pick up where you left off</b><br>Reopens in the last working directory you used. Pass <code>--working-directory DIR</code> to override it for one launch.</td>
   </tr>
 </table>
 
 - **Tabs, themes and settings**: open, switch, close and rename tabs. Pick Cacharrito dark, Ember Dark or Ember Light, and edit TOML settings with `Ctrl+Comma` (`Ctrl+Shift+Comma` reloads).
 
 Drag over output to select it, `Ctrl+Shift+C` copies and `Ctrl+Shift+V` pastes. The wheel or `Shift+PageUp` / `Shift+PageDown` scrolls history, `Ctrl+Plus` / `Ctrl+Minus` / `Ctrl+0` changes font size and `F11` toggles fullscreen. Right-click the terminal or a tab for the context menu.
+
+![Cacharrito in the dark theme, with the build, cacharrito and logs tabs open](docs/assets/app-tabs-dark-0.1.0.png)
 
 ## Download Cacharrito 1.0.1
 
