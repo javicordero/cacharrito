@@ -21,7 +21,7 @@
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
 <p align="center">
-  <a href="#funciones-destacadas">Funciones</a> · <a href="#descargar-cacharrito-101">Descargar</a> · <a href="#my-pc-my-software">El proyecto</a> · <a href="#instalar-con-ia">Instalar con IA</a> · <a href="#instalación-manual">Instalación manual</a>
+  <a href="#funciones-destacadas">Funciones</a> · <a href="#my-pc-my-software">El proyecto</a> · <a href="#descargar-cacharrito-101">Descargar</a> · <a href="#instalar-con-ia">Instalar con IA</a> · <a href="#instalación-manual">Instalación manual</a>
   · <a href="#atajos">Atajos</a> · <a href="#privacidad-y-documentación">Documentación</a>
 </p>
 
@@ -51,6 +51,18 @@ Arrastra sobre la salida para seleccionarla, `Ctrl+Mayús+C` copia y `Ctrl+Mayú
 
 ![Cacharrito en el tema oscuro, con las pestañas build, cacharrito y logs abiertas](docs/assets/app-tabs-dark-0.1.0.png)
 
+## My PC, My Software
+
+<p align="center"><a href="https://mypcmysoftware.com/"><img src="docs/assets/mypc-suite.webp" width="100%" alt="My PC My Software: un ordenador antiguo escribe 4 8 15 16 23 42 en su pantalla"></a></p>
+
+Cacharrito es el proyecto **#002** de **My PC, My Software**. Os cuento:
+
+Llevaba un tiempo con ganas de desarrollar algo, pero no se me ocurría nada… Entonces se me ocurrió: ¿por qué no todo?
+
+Instalé un Arch Linux vacío y empecé a desarrollar cada aplicación que necesitaba.
+
+[Descubre My PC, My Software →](https://mypcmysoftware.com/)
+
 ## Descargar Cacharrito 1.0.1
 
 Cacharrito 1.0.1. Los artefactos Linux están compilados en Arch Linux (glibc 2.44 o posterior); la plataforma objetivo es Arch Linux + KDE Plasma 6 + Wayland. En Windows 11 el instalador no está firmado, así que SmartScreen puede avisar.
@@ -65,14 +77,6 @@ Cacharrito 1.0.1. Los artefactos Linux están compilados en Arch Linux (glibc 2.
 [SHA256SUMS](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/SHA256SUMS) · [Notas de la versión](https://github.com/javicordero/cacharrito/releases/tag/v1.0.1)
 
 El tarball y el instalador de Windows son instalaciones gestionadas: pueden buscar actualizaciones firmadas en la app. El .deb se actualiza con el gestor de paquetes y el AppImage descargando el archivo nuevo; tu configuración se conserva en ambos casos.
-
-## My PC, My Software
-
-Instalé Arch Linux y KDE Plasma en un viejo HP Pavilion y paré justo antes de descargar los programas de siempre. Cacharrito es una de las herramientas que me estoy haciendo con Rust y [Rune](https://github.com/anomalyco/rune), el framework que dibuja toda su interfaz: un núcleo de terminal sobre un PTY real y una capa de configuración TOML, en un único proceso nativo, sin Electron y sin runtime web.
-
-Es la versión `1.0.1`. La plataforma objetivo es Arch Linux + KDE Plasma 6 + Wayland; también compila y se ejecuta en Windows 11 desde el código fuente, con WSL2 Arch como el otro entorno de desarrollo.
-
-[Descubre My PC, My Software →](https://mypcmysoftware.com/)
 
 ## Instalar con IA
 

@@ -21,7 +21,7 @@
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
-  <a href="#features">Features</a> · <a href="#download-cacharrito-101">Download</a> · <a href="#my-pc-my-software">The project</a> · <a href="#install-with-ai">Install with AI</a> · <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.1">Manual installation</a>
+  <a href="#features">Features</a> · <a href="#my-pc-my-software">The project</a> · <a href="#download-cacharrito-101">Download</a> · <a href="#install-with-ai">Install with AI</a> · <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.1">Manual installation</a>
   · <a href="#shortcuts">Shortcuts</a> · <a href="#privacy-and-documentation">Documentation</a>
 </p>
 
@@ -51,6 +51,18 @@ Drag over output to select it, `Ctrl+Shift+C` copies and `Ctrl+Shift+V` pastes. 
 
 ![Cacharrito in the dark theme, with the build, cacharrito and logs tabs open](docs/assets/app-tabs-dark-0.1.0.png)
 
+## My PC, My Software
+
+<p align="center"><a href="https://mypcmysoftware.com/en/"><img src="docs/assets/mypc-suite.webp" width="100%" alt="My PC My Software: a vintage computer typing 4 8 15 16 23 42 on its screen"></a></p>
+
+Cacharrito is project **#002** in **My PC, My Software**. Here’s the story:
+
+I wanted to build something, but I couldn’t decide what. Then I thought: why not everything?
+
+I started with a bare Arch Linux install and began building every app I needed.
+
+[Explore My PC, My Software →](https://mypcmysoftware.com/en/)
+
 ## Download Cacharrito 1.0.1
 
 Cacharrito 1.0.1. Linux artifacts are built on Arch Linux (glibc 2.44 or later); the product target is Arch Linux + KDE Plasma 6 + Wayland. On Windows 11 the installer is unsigned, so SmartScreen may warn.
@@ -65,14 +77,6 @@ Cacharrito 1.0.1. Linux artifacts are built on Arch Linux (glibc 2.44 or later);
 [SHA256SUMS](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/SHA256SUMS) · [Release notes](https://github.com/javicordero/cacharrito/releases/tag/v1.0.1)
 
 The tarball and the Windows installer are managed installs: they can check for signed updates in the app. The .deb updates with your package manager and the AppImage by downloading the new file; your configuration is kept either way.
-
-## My PC, My Software
-
-I put Arch Linux and KDE Plasma on an old HP Pavilion and stopped just before installing my usual apps. Cacharrito is one of the tools I am building myself with Rust and [Rune](https://github.com/anomalyco/rune), the framework that draws its whole UI: a terminal core over a real PTY and a TOML configuration layer, in one native process with no Electron and no web runtime.
-
-It is version `1.0.1`. The product target is Arch Linux + KDE Plasma 6 + Wayland; it also builds and runs on Windows 11 from source, with WSL2 Arch as the other development host.
-
-[Explore My PC, My Software →](https://mypcmysoftware.com/en/)
 
 ## Install with AI
 
