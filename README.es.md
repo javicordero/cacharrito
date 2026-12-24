@@ -55,7 +55,15 @@ Arrastra sobre la salida para seleccionarla, `Ctrl+Mayús+C` copia y `Ctrl+Mayú
 
 <p align="center"><a href="https://mypcmysoftware.com/"><img src="docs/assets/mypc-suite.webp" width="100%" alt="My PC My Software: un ordenador antiguo escribe 4 8 15 16 23 42 en su pantalla"></a></p>
 
-Cacharrito es el proyecto **#002** de **My PC, My Software**. Os cuento:
+Cacharrito es el proyecto **#002** de **My PC, My Software**.
+
+Los otros proyectos:
+
+- **#001** [Capturador](https://github.com/javicordero/capturador): Capturas de pantalla en lote.
+- **#003** [Marco](https://github.com/javicordero/marco): Visor de imágenes que permite copiar el texto de una foto.
+- **#004** [Cajonera](https://github.com/javicordero/cajonera): Gestor de archivos para Linux y Windows.
+
+Os cuento:
 
 Llevaba un tiempo con ganas de desarrollar algo, pero no se me ocurría nada… Entonces se me ocurrió: ¿por qué no todo?
 
