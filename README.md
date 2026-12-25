@@ -27,7 +27,7 @@
 
 [![Cacharrito in action: accepting a suggestion, splitting one tab into four terminals and finding a needle among noodles](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002.webp)](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002.mp4)
 
-[Download the video with sound](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002.mp4) · 0:35 · MP4 · 1080p60 · 16 MB
+[Download the video with sound](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002.mp4) · 0:29 · MP4 · 1080p60 · 18 MB
 
 ## Features
 

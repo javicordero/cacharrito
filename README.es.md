@@ -27,7 +27,7 @@
 
 [![Cacharrito en acción: aceptar una sugerencia, dividir una pestaña en cuatro terminales y encontrar una aguja en un pajar](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002-es.webp)](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002-es.mp4)
 
-[Descargar el vídeo con sonido](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002-es.mp4) · 0:35 · MP4 · 1080p60 · 16 MB
+[Descargar el vídeo con sonido](https://raw.githubusercontent.com/javicordero/cacharrito/main/Cacharrito-002-es.mp4) · 0:29 · MP4 · 1080p60 · 18 MB
 
 ## Funciones destacadas
 
