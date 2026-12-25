@@ -94,6 +94,18 @@ documented but commented out in `.cargo/config.toml` until verified.
 
 ## Commits and publishing
 
+- **Protected GitHub Flow on `main`:** no direct pushes, no force-push, and no
+  permanent `dev` branch. Every change starts on a short-lived branch or
+  worktree from `origin/main` (`feat/...`, `fix/...`, `perf/...`,
+  `refactor/...`, `docs/...`) and merges via Pull Request (Squash and merge or
+  Rebase and merge; rebase onto `origin/main` instead of merging `main` back).
+- After a PR is merged (GitHub auto-deletes the remote branch), remove the
+  local worktree and branch immediately (`git worktree remove`, `git branch -d`,
+  `git worktree prune`).
+- Releases go through a release PR to `main` + annotated tag (`vX.Y.Z` or
+  `vX.Y.Z-rc.N`). Urgent hotfixes use a temporary `release/X.Y` branch from the
+  affected tag only when `main` already has unreleased changes, with a
+  cherry-pick back to `main` and deletion afterwards.
 - Small commits, one per logical change. Keep documentation commits separate from code
   commits.
 - Never `git add`, `git commit` or `git push` unless Javier or the task explicitly
