@@ -12,8 +12,8 @@
 <p align="center">Terminal nativa para Linux y Windows · Proyecto #002 de <em>My PC, My Software</em></p>
 
 <p align="center">
-  <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.1"><img alt="Linux · 1.0.1" src="https://img.shields.io/badge/Linux-1.0.1-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
-  <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.1"><img alt="Windows x64 · 1.0.1" src="https://img.shields.io/badge/Windows_x64-1.0.1-23764A?style=flat-square&amp;labelColor=202025&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iIzhGRTBBNSIgZD0iTTAgMy40NDkgNy43NSAyLjF2OS40NTFIME0xMC45NDkgOS42MDIgMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoNy43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTMuMDUxLTEuNjAxIi8%2BPC9zdmc%2B"></a>
+  <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.2"><img alt="Linux · 1.0.2" src="https://img.shields.io/badge/Linux-1.0.2-23764A?style=flat-square&amp;labelColor=202025&amp;logo=linux&amp;logoColor=8FE0A5"></a>
+  <a href="https://github.com/javicordero/cacharrito/releases/tag/v1.0.2"><img alt="Windows x64 · 1.0.2" src="https://img.shields.io/badge/Windows_x64-1.0.2-23764A?style=flat-square&amp;labelColor=202025&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iIzhGRTBBNSIgZD0iTTAgMy40NDkgNy43NSAyLjF2OS40NTFIME0xMC45NDkgOS42MDIgMjQgMHYxMS40SDEwLjk0OU0wIDEyLjZoNy43NXY5LjQ1MUwwIDIwLjY5OU0xMC45NDkgMTIuNkgyNFYyNGwtMTMuMDUxLTEuNjAxIi8%2BPC9zdmc%2B"></a>
   <a href="Cargo.toml"><img alt="Rust + Rune" src="https://img.shields.io/badge/Rust-Rune-23764A?style=flat-square&amp;labelColor=202025&amp;logo=rust&amp;logoColor=8FE0A5"></a><br>
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-23764A?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=8FE0A5"></a>
 </p>
@@ -21,7 +21,7 @@
 <p align="center"><a href="README.md">English</a> · <b>Español</b></p>
 
 <p align="center">
-  <a href="#funciones-destacadas">Funciones</a> · <a href="#my-pc-my-software">El proyecto</a> · <a href="#descargar-cacharrito-101">Descargar</a> · <a href="#instalar-con-ia">Instalar con IA</a> · <a href="#instalación-manual">Instalación manual</a>
+  <a href="#funciones-destacadas">Funciones</a> · <a href="#my-pc-my-software">El proyecto</a> · <a href="#descargar-cacharrito-102">Descargar</a> · <a href="#instalar-con-ia">Instalar con IA</a> · <a href="#instalación-manual">Instalación manual</a>
   · <a href="#atajos">Atajos</a> · <a href="#privacidad-y-documentación">Documentación</a>
 </p>
 
@@ -71,30 +71,30 @@ Instalé un Arch Linux vacío y empecé a desarrollar cada aplicación que neces
 
 [Descubre My PC, My Software →](https://mypcmysoftware.com/)
 
-## Descargar Cacharrito 1.0.1
+## Descargar Cacharrito 1.0.2
 
-Cacharrito 1.0.1. Los artefactos Linux están compilados en Arch Linux (glibc 2.44 o posterior); la plataforma objetivo es Arch Linux + KDE Plasma 6 + Wayland. En Windows 11 el instalador no está firmado, así que SmartScreen puede avisar.
+Cacharrito 1.0.2. Los artefactos Linux están compilados en Ubuntu 22.04 (glibc 2.35 o posterior); la plataforma objetivo es Arch Linux + KDE Plasma 6 + Wayland. En Windows 11 el instalador no está firmado, así que SmartScreen puede avisar.
 
 | Plataforma | Descarga directa |
 | --- | --- |
-| Windows x64 | [Instalador (.exe)](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/Cacharrito-1.0.1-x64-setup.exe) |
-| Debian / Ubuntu amd64 | [Paquete (.deb)](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/cacharrito_1.0.1-1_amd64.deb) |
-| Linux x86_64 | [Instalación por usuario (.tar.gz)](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/Cacharrito-1.0.1-x86_64.tar.gz) |
-| Linux x86_64 | [AppImage](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/Cacharrito-1.0.1-x86_64.AppImage) |
+| Windows x64 | [Instalador (.exe)](https://github.com/javicordero/cacharrito/releases/download/v1.0.2/Cacharrito-1.0.2-x64-setup.exe) |
+| Debian / Ubuntu amd64 | [Paquete (.deb)](https://github.com/javicordero/cacharrito/releases/download/v1.0.2/cacharrito_1.0.2-1_amd64.deb) |
+| Linux x86_64 | [Instalación por usuario (.tar.gz)](https://github.com/javicordero/cacharrito/releases/download/v1.0.2/Cacharrito-1.0.2-x86_64.tar.gz) |
+| Linux x86_64 | [AppImage](https://github.com/javicordero/cacharrito/releases/download/v1.0.2/Cacharrito-1.0.2-x86_64.AppImage) |
 
-[SHA256SUMS](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/SHA256SUMS) · [Notas de la versión](https://github.com/javicordero/cacharrito/releases/tag/v1.0.1)
+[SHA256SUMS](https://github.com/javicordero/cacharrito/releases/download/v1.0.2/SHA256SUMS) · [Notas de la versión](https://github.com/javicordero/cacharrito/releases/tag/v1.0.2)
 
-El tarball y el instalador de Windows son instalaciones gestionadas: pueden buscar actualizaciones firmadas en la app. El .deb se actualiza con el gestor de paquetes y el AppImage descargando el archivo nuevo; tu configuración se conserva en ambos casos.
+El tarball y el instalador de Windows son instalaciones gestionadas: pueden buscar actualizaciones firmadas en la app. El .deb se actualiza con el gestor de paquetes y el AppImage con AppImageUpdate o descargando el archivo nuevo; tu configuración se conserva en ambos casos.
 
 ## Instalar con IA
 
 Para compilar desde el código fuente en Linux, copia este bloque en un agente con acceso
-a la terminal. El repositorio es público (v1.0.1); la instalación en Linux aún no está
+a la terminal. El repositorio es público (v1.0.2); la instalación en Linux aún no está
 validada en la máquina objetivo.
 
 ```text
 Compila e instala Cacharrito para mi usuario de Linux desde el repositorio público
-https://github.com/javicordero/cacharrito (v1.0.1).
+https://github.com/javicordero/cacharrito (v1.0.2).
 Instala las dependencias de Arch de docs/BUILD.md: base-devel,
 git, rustup, pkgconf, libxkbcommon, wayland, mesa,
 vulkan-icd-loader, fontconfig, freetype2. Pregunta antes de usar sudo.
@@ -112,7 +112,7 @@ Dime cómo abrirlo o qué falta.
 
 ### Windows x64
 
-[Descarga v1.0.1 (.exe)](https://github.com/javicordero/cacharrito/releases/download/v1.0.1/Cacharrito-1.0.1-x64-setup.exe) y verifica la [suma SHA-256 y las notas de instalación](https://github.com/javicordero/cacharrito/releases/tag/v1.0.1) antes de ejecutar el instalador sin firmar. Se instala para tu usuario, sin permisos de administrador, en `%LOCALAPPDATA%\Programs\cacharrito`; abre Cacharrito desde Inicio. Windows 11 es el objetivo de prueba. Las instalaciones gestionadas pueden buscar actualizaciones firmadas en la app (Ajustes).
+[Descarga v1.0.2 (.exe)](https://github.com/javicordero/cacharrito/releases/download/v1.0.2/Cacharrito-1.0.2-x64-setup.exe) y verifica la [suma SHA-256 y las notas de instalación](https://github.com/javicordero/cacharrito/releases/tag/v1.0.2) antes de ejecutar el instalador sin firmar. Se instala para tu usuario, sin permisos de administrador, en `%LOCALAPPDATA%\Programs\cacharrito`; abre Cacharrito desde Inicio. Windows 11 es el objetivo de prueba. Las instalaciones gestionadas pueden buscar actualizaciones firmadas en la app (Ajustes).
 
 <details>
 <summary>Compilar la última versión para Windows desde el código</summary>
@@ -132,21 +132,21 @@ Las compilaciones debug con `cargo run -p cacharrito` pueden necesitar una pila 
 
 ### Arch Linux / WSL2 Arch
 
-Descarga los [artefactos Linux de v1.0.1](https://github.com/javicordero/cacharrito/releases/tag/v1.0.1) (compilados en Arch Linux, glibc 2.44 o posterior):
+Descarga los [artefactos Linux de v1.0.2](https://github.com/javicordero/cacharrito/releases/tag/v1.0.2) (compilados en Ubuntu 22.04, glibc 2.35 o posterior):
 
 ```bash
 # Tarball por usuario, sin root:
-tar -xzf Cacharrito-1.0.1-x86_64.tar.gz
-PREFIX="$HOME/.local" bash Cacharrito-1.0.1-x86_64/install.sh
+tar -xzf Cacharrito-1.0.2-x86_64.tar.gz
+PREFIX="$HOME/.local" bash Cacharrito-1.0.2-x86_64/install.sh
 ~/.local/bin/cacharrito
 
 # O paquete Debian/Ubuntu:
-sudo apt install ./cacharrito_1.0.1-1_amd64.deb
+sudo apt install ./cacharrito_1.0.2-1_amd64.deb
 cacharrito
 
 # O el AppImage (sin instalar; no usa el actualizador integrado):
-chmod +x Cacharrito-1.0.1-x86_64.AppImage
-./Cacharrito-1.0.1-x86_64.AppImage
+chmod +x Cacharrito-1.0.2-x86_64.AppImage
+./Cacharrito-1.0.2-x86_64.AppImage
 ```
 
 Para compilar desde el código en su lugar, instala las dependencias de [docs/BUILD.md](docs/BUILD.md) y compila en el sistema de
