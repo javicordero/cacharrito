@@ -12,7 +12,7 @@ Instructions for AI agents and automated workers in the Cacharrito repository. H
 Cacharrito is a native terminal emulator in Rust whose entire UI is drawn by
 [Rune](https://github.com/anomalyco/rune), the UI framework by Anomaly. Product target: Arch
 Linux + KDE Plasma 6 + Wayland. Development hosts: Windows 11 (MSVC) and WSL2 Arch.
-Workspace version `1.0.1` (first public release: v0.1.0).
+Workspace version `1.0.2` (first public release: v0.1.0).
 
 ## Repository map
 
@@ -118,7 +118,7 @@ documented but commented out in `.cargo/config.toml` until verified.
 
 ## Current status
 
-1.0.1. The three-crate workspace exists (M0 done); the VT core, PTY/sessions, tabs
+1.0.2. The three-crate workspace exists (M0 done); the VT core, PTY/sessions, tabs
 (open/switch/close with a 32 px Rune bar and default shortcuts), split panes, scrollback
 search, right-click context menus, the settings window over `rune-settings`, last-cwd
 persistence (`$XDG_STATE_HOME/cacharrito/state.toml`, `working-directory = "last"`),

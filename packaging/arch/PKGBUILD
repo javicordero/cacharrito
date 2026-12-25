@@ -3,7 +3,7 @@
 # Validate with: makepkg --printsrcinfo, namcap PKGBUILD cacharrito-*.pkg.tar.zst
 # and a clean chroot build before uploading to the AUR.
 pkgname=cacharrito
-pkgver=1.0.1
+pkgver=1.0.2
 pkgrel=1
 pkgdesc="Native terminal emulator built with Rust and Rune"
 arch=('x86_64')
