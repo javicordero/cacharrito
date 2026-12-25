@@ -20,10 +20,9 @@ before publishing because Rune is pinned to a git revision.
 
 1. Fill `depends` from `ldd target/release/cacharrito`; do not guess.
 2. Replace `sha256sums=('SKIP')` with `updpkgsums` output.
-3. Confirm the license (ARCHITECTURE D17) and ship a `LICENSE` file.
-4. Run `namcap` on the PKGBUILD and the package; fix warnings.
-5. Build in a clean chroot with the pinned Rune revision reachable.
-6. `git clone ssh://aur@aur.archlinux.org/cacharrito.git`, copy
+3. Run `namcap` on the PKGBUILD and the package; fix warnings.
+4. Build in a clean chroot with the pinned Rune revision reachable.
+5. `git clone ssh://aur@aur.archlinux.org/cacharrito.git`, copy
    `PKGBUILD` + `.SRCINFO`, commit and push. Optionally add a
    `cacharrito-bin` package later.
 

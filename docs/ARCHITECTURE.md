@@ -264,13 +264,13 @@ Resolved contradictions between ADRs 01-03 and research 00-16; each row is a dec
 | D14 | Clipboard and primary only through Rune `Tx`; OSC 52 copy-only, reads denied, focus-gated | `arboard` (08) | No second Wayland/X11 connection and no blocking OS clipboard call on the UI thread |
 | D15 | Identity `io.github.javicordero.Cacharrito` for app_id, desktop basename and `Icon=` | `org.example.Cacharrito` placeholder (14) | One stable id everywhere; the final reverse-DNS is confirmed by Javier before the first public release |
 | D16 | One Rune git rev plus the matching `[patch.crates-io]` set, recorded in `Cargo.lock`; candidate `037b027` (build-verified, 16) pending confirmation | `e13b774` (03/09), `3c6fb2a` (10) | Forks and patches must move together; only a revision verified by a build spike is safe to pin |
-| D17 | License allow-list MIT/Apache-2.0/BSD-3-Clause/CC0-1.0/Unicode-3.0; Cacharrito's own license TBD (MIT recommended) | MIT/Apache/BSD only (01) | `notify` is CC0 and ICU4X is Unicode-3.0; the project license is Javier's decision |
+| D17 | License allow-list MIT/Apache-2.0/BSD-3-Clause/CC0-1.0/Unicode-3.0; Cacharrito itself is MIT | MIT/Apache/BSD only (01) | `notify` is CC0 and ICU4X is Unicode-3.0; Javier chose MIT for the project |
 | D18 | v1 input: mouse 1000/1002/1003/1005/1006, focus 1004, paste 2004, Kitty flags 1/2/4 + basic modifyOtherKeys; 1015 v1.x, 1016 later | Full P0 list immediately (15) | The encoder is cheap, but every mode needs an application test matrix; parity comes first |
 
 ## 13. Open questions (Javier/Main)
 
 - **Q1:** Confirm the Rune revision and fork set to pin (D16); it blocks `M0` reproducibility.
-- **Q2:** Confirm the final app id reverse-DNS and Cacharrito's own license (D15, D17).
+- **Q2:** Confirm the final app id reverse-DNS (D15).
 - **Q3:** Settings GUI scope in v1 (basic page vs file-only + `--check-config`).
 - **Q4:** Single-instance default and cwd forwarding; whether attach/detach is ever a goal (v1 says no, D13).
 - **Q5:** Default scrollback line count, byte budget and PTY buffer cap after measurement (D6, D9).

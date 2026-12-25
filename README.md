@@ -215,8 +215,7 @@ is not in the UI yet. Updates are only driven from managed installs (the Windows
 tarball); the .deb updates with your package manager, the AppImage by replacing the file,
 and source builds with `git pull` instead of showing a dead control.
 
-**License: TBD.** The project license has not been decided yet (open question Q2), and no
-license file exists in the repository, so do not assume permission to reuse the content.
+**License:** [MIT](LICENSE).
 Third-party projects studied or used keep their own licenses.
 
 Built with [Rune](https://github.com/anomalyco/rune) by Anomaly (MIT), which Cacharrito does

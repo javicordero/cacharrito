@@ -43,8 +43,7 @@ Workspace version `1.0.2` (first public release: v0.1.0).
 - **`Cargo.lock` is canonical.** Do not bump dependencies, the Rune pin or the toolchain
   outside an explicit task.
 - **Do not clone Rune inside this repository.** Cargo fetches the pinned revision.
-- **The license is TBD (Q2).** Do not add or change a license file, and never choose a
-  license on Javier's behalf.
+- **The license is MIT** (`LICENSE`), Javier's decision. Do not change it on his behalf.
 - **Keep sibling repositories intact.** Work only inside this checkout, except for explicitly
   requested documentation in `../mypc-engineering/`.
 
@@ -125,4 +124,4 @@ persistence (`$XDG_STATE_HOME/cacharrito/state.toml`, `working-directory = "last
 `--working-directory` and configuration are implemented. Unicode/input and OSC acceptance
 suites (M2/M3), validation on the real Arch + KDE machine and target-hardware measurements
 are pending. Tab drag/reorder and the command palette are deferred per `docs/PLAN.md`.
-Q1 (Rune revision/fork set) and Q2 (license) are Javier's decisions.
+Q1 (Rune revision/fork set) is Javier's decision.

@@ -111,6 +111,5 @@ for it; otherwise raise the question first.
 
 ## License
 
-Cacharrito's license is **TBD** (open question Q2; MIT recommended). Contributions cannot be
-formally licensed until that decision is made; ask Javier before contributing substantial
-code.
+Cacharrito is released under the [MIT license](LICENSE). Contributions are accepted under the
+same license.
