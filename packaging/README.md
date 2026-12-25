@@ -9,7 +9,8 @@ Linux user artifacts, plus the signed updater channel.
 | `Cacharrito-<version>-x64-setup.exe` | Windows x64 per-user installer (Inno Setup) | Signed in-app updates |
 | `cacharrito_<version>-1_amd64.deb` | Debian/Ubuntu system package | Your package manager |
 | `Cacharrito-<version>-x86_64.tar.gz` | Linux per-user install under `~/.local` | Signed in-app updates |
-| `Cacharrito-<version>-x86_64.AppImage` | Linux portable AppImage | Download the new file |
+| `Cacharrito-<version>-x86_64.AppImage` | Linux portable AppImage | `AppImageUpdate`, or download the new file |
+| `Cacharrito-<version>-x86_64.AppImage.zsync` | Delta updates for the AppImage | Consumed by AppImageUpdate, not a user download |
 | `cacharrito-<platform>-x86_64.bin` + `.update` | Signed updater channel (stable only) | Consumed by the app, not a user download |
 | `SHA256SUMS` | Checksums for every asset above | Verify with `sha256sum -c` |
 
@@ -25,6 +26,10 @@ bash packaging/linux/build-appimage.sh --skip-build   # needs linuxdeploy + appi
 
 Outputs land in `packaging/linux/out/` with a `.sha256` sidecar each (the
 release workflow consolidates them into one `SHA256SUMS`).
+
+The AppImage embeds its update information and, when `zsyncmake` (package
+`zsync`) is installed, the script also writes `<AppImage>.zsync`. The release
+publishes that file so tools such as AppImageUpdate download only what changed.
 
 Windows (needs Inno Setup 6):
 
@@ -47,7 +52,7 @@ from the official glyph; `packaging/windows/cacharrito.rc` wires it in).
 Pushing a `v<version>` tag that matches the workspace version in
 `Cargo.toml` (and `AppVersion` in `packaging/cacharrito.iss`) runs
 `.github/workflows/release.yml`: it tests and builds on Linux
-(Ubuntu 24.04) and Windows, packages every artifact above, signs the
+(Ubuntu 22.04, glibc 2.35) and Windows, packages every artifact above, signs the
 updater manifests for stable tags and publishes both platforms together
 with `docs/release-notes-<version>.md` as the notes. Versions with a
 suffix such as `v0.1.0-rc1` publish as GitHub pre-releases without the
