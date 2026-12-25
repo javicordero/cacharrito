@@ -173,26 +173,24 @@ runtime_depends() {
 }
 
 # Writes the Debian copyright file and copies the upstream README into the
-# doc dir. The project license is still undecided (upstream Q2), so the file
-# declares that instead of inventing a license.
+# doc dir. Cacharrito is MIT; third-party components keep their own licenses.
 # Args: staging root.
 install_docs() {
     root=$1
     docdir="$root/usr/share/doc/$APP_NAME"
     install -d "$docdir"
     install -Dm644 "$REPO_ROOT/README.md" "$docdir/README.md"
+    install -Dm644 "$REPO_ROOT/LICENSE" "$docdir/LICENSE"
     url=$(project_url)
     {
         printf 'Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n'
         printf 'Upstream-Name: Cacharrito\n'
         if [ -n "$url" ]; then printf 'Source: %s\n' "$url"; fi
         printf 'Files: *\n'
-        printf 'Copyright: 2026 Javier Cordero\n'
-        printf 'License: custom\n'
-        printf ' The Cacharrito license has not been decided yet (upstream open\n'
-        printf ' question Q2) and no LICENSE file is shipped with this package, so\n'
-        printf ' this package grants no permission to copy, modify or redistribute.\n'
-        printf ' See the upstream repository for the current licensing status.\n'
+        printf 'Copyright: 2026 Javi Cordero\n'
+        printf 'License: MIT\n'
+        # Continuation lines start with a space; blank ones are " .".
+        tr -d '\r' < "$REPO_ROOT/LICENSE" | sed 's/^$/./; s/^/ /'
         printf ' .\n'
         printf ' Third-party components keep their own licenses; the upstream\n'
         printf ' documentation lists the Rust libraries and references used.\n'

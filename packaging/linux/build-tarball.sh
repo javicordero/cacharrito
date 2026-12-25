@@ -145,7 +145,7 @@ chmod 755 "$ROOT/install.sh"
     printf 'Arch Linux + KDE Plasma 6 + Wayland.\n'
     printf '\n'
     printf 'Source: %s\n' "$(project_url)"
-    printf 'License: yet to be decided upstream (no LICENSE file is shipped).\n'
+    printf 'License: MIT (see usr/share/doc/cacharrito/LICENSE).\n'
 } > "$ROOT/README.txt"
 
 ARCHIVE=$OUTPUT_DIR/$NAME.tar.gz

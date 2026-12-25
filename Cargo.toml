@@ -11,7 +11,7 @@ version = "1.0.2"
 edition = "2024"
 rust-version = "1.99.1"
 publish = false
-# license: pending Javier's decision (Q2, docs/ARCHITECTURE.md D17).
+license = "MIT"
 
 [workspace.dependencies]
 cacharrito-core = { path = "crates/cacharrito-core" }
