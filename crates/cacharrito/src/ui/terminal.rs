@@ -93,13 +93,14 @@ impl TerminalSurface for RuneTerminalSurface {
     ) -> El {
         let buffer = &target.buffer;
         let cursor = target.cursor;
+        let pane_key = self.0.map(|p| p.value()).unwrap_or(u64::MAX);
         // One key buffer for every row: a borrowed key hits the memo cache without
         // allocating, where `format!` allocated a fresh `String` per row and frame.
-        let mut id = String::with_capacity(32);
+        let mut id = String::with_capacity(48);
         let mut rows = Vec::with_capacity(buffer.row_count());
         for row in buffer.rows() {
             id.clear();
-            let _ = write!(id, "cacharrito.term.row.{}", row.row);
+            let _ = write!(id, "cacharrito.term.row.{pane_key}.{}", row.row);
             rows.push(row_memo(
                 row,
                 appearance,

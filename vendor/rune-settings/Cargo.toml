@@ -6,7 +6,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["icons"] }
 
 [features]
 default = ["legacy-press"]

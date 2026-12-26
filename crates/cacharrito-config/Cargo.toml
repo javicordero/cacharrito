@@ -15,3 +15,6 @@ toml_edit = "0.25"
 serde_json = "1"
 thiserror = "2.0.21"
 log = "0.4"
+
+[lints]
+workspace = true

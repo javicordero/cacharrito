@@ -24,3 +24,6 @@ log = "0.4"
 [dev-dependencies]
 # Integration tests link the library without `cfg(test)`.
 cacharrito-core = { path = ".", features = ["test-support"] }
+
+[lints]
+workspace = true
