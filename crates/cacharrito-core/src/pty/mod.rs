@@ -29,8 +29,8 @@ use portable_pty::{Child, CommandBuilder, MasterPty};
 
 use crate::{ExitStatus, PtyError, PtySession, PtySize};
 
-// The mock PTY is a test double: keep it out of release builds.
-#[cfg(any(test, debug_assertions))]
+// The mock PTY is a test double: only tests enable it, so product builds never carry it.
+#[cfg(any(test, feature = "test-support"))]
 pub mod mock;
 pub mod shell;
 #[cfg(unix)]
@@ -38,7 +38,7 @@ pub mod unix;
 #[cfg(windows)]
 pub mod windows;
 
-#[cfg(any(test, debug_assertions))]
+#[cfg(any(test, feature = "test-support"))]
 pub use mock::{MockPty, MockPtyHandle};
 pub use shell::ShellSpec;
 
