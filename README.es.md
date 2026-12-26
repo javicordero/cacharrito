@@ -37,7 +37,7 @@
     <td width="50%" valign="top"><img src="docs/assets/features/splits-es.webp" alt="Dividiendo una pestaña en cuatro terminales con un dónut, un tren, una pecera y una hoguera en ASCII"><br><b>Una pestaña, múltiples terminales</b><br>Divide con <code>Ctrl+Mayús+Intro</code>, redimensiona arrastrando el divisor y cambia el foco con <code>F6</code> / <code>Mayús+F6</code>.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><img src="docs/assets/features/search-es.webp" alt="Buscando con Ctrl+Mayús+F la palabra aguja en una pantalla llena de paja"><br><b>Busca en la terminal</b><br>Pulsa <code>Ctrl+Mayús+F</code> para buscar en el historial. <code>Intro</code> y <code>Mayús+Intro</code> recorren las coincidencias; <code>Esc</code> cierra la búsqueda.</td>
+    <td width="50%" valign="top"><img src="docs/assets/features/search-es.webp" alt="Buscando con Ctrl+Mayús+F la palabra aguja en una pantalla llena de heno"><br><b>Busca en la terminal</b><br>Pulsa <code>Ctrl+Mayús+F</code> para buscar en el historial. <code>Intro</code> y <code>Mayús+Intro</code> recorren las coincidencias; <code>Esc</code> cierra la búsqueda.</td>
     <td width="50%" valign="top"><img src="docs/assets/features/links-es.webp" alt="Abriendo una foto de la Tierra con Ctrl+clic sobre su ruta en la terminal"><br><b>Archivos y enlaces</b><br><code>Ctrl+clic</code> abre enlaces OSC 8, URL <code>http://</code>/<code>https://</code> y <code>file://</code>, y rutas locales. Otros esquemas nunca se abren.</td>
   </tr>
   <tr>
