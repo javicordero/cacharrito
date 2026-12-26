@@ -33,13 +33,9 @@ allow = [
 ]
 confidence-threshold = 0.8
 # Scoped exceptions instead of widening the global allow-list (docs/ARCHITECTURE.md D17).
-# The first three crates come from the pinned Rune revision’s dependency tree:
-#   clipboard-win 5.5.0, error-code 3.4.0 <- arboard <- rune-transfer <- rune
-#   spellbook 0.4.2 <- rune-spell <- rune
 exceptions = [
-    { crate = "clipboard-win", allow = ["BSL-1.0"] },
-    { crate = "error-code", allow = ["BSL-1.0"] },
-    { crate = "spellbook", allow = ["MPL-2.0"] },
+    # Embedded sans fonts shipped by Rune (`embedded-sans` feature).
+    { crate = "rune-text-fonts", allow = ["OFL-1.1"] },
     # Mozilla trust anchors used by the HTTPS update client.
     { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
 ]
