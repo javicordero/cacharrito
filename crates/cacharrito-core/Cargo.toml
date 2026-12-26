@@ -7,6 +7,10 @@ publish.workspace = true
 license.workspace = true
 description = "Cacharrito terminal core: emulator, PTY and sessions. No UI dependencies."
 
+[features]
+# Test doubles (`pty::MockPty`). Enable only from `[dev-dependencies]`.
+test-support = []
+
 [dependencies]
 # Pins from docs/ARCHITECTURE.md §4; no default features for the engine.
 alacritty_terminal = { version = "=0.26.0", default-features = false }
@@ -16,3 +20,7 @@ unicode-segmentation = "1.14.0"
 thiserror = "2.0.21"
 bitflags = "2"
 log = "0.4"
+
+[dev-dependencies]
+# Integration tests link the library without `cfg(test)`.
+cacharrito-core = { path = ".", features = ["test-support"] }

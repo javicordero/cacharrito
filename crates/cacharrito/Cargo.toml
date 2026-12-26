@@ -16,3 +16,7 @@ cacharrito-config.workspace = true
 # PROVISIONAL Q1: pin de Rune a confirmar
 # 037b02768f45a04c81775a2c343dbeda7373f67f is the revision build-verified in docs/research/16-rune-build-spike.md.
 rune = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+
+[dev-dependencies]
+# `pty::MockPty` for the UI tests; with resolver 3 the feature never reaches `cargo build`.
+cacharrito-core = { workspace = true, features = ["test-support"] }
