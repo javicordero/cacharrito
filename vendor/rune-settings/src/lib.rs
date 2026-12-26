@@ -307,7 +307,7 @@ impl<S: 'static> Form<S> {
                         Key::Escape => c.close(),
                         Key::Tab => {
                             c.close();
-                            return false;
+                            tx.send_key(e.clone());
                         }
                         _ => return false,
                     }
@@ -542,10 +542,7 @@ impl Look {
     }
 }
 pub fn press<S: 'static>(control: El, handler: impl Fn(&mut S, &mut rune::Tx) + 'static) -> El {
-    #[cfg(feature = "legacy-press")]
-    return control.on_press(handler);
-    #[cfg(not(feature = "legacy-press"))]
-    control.on_press_tx(handler)
+    control.on_press(handler)
 }
 pub fn action(label: &str, look: Look) -> El {
     look.button(label, false)

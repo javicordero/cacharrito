@@ -18,17 +18,11 @@ cacharrito-core = { path = "crates/cacharrito-core" }
 cacharrito-config = { path = "crates/cacharrito-config" }
 
 # Rune is pre-release (0.0.1) and pinned by git revision (D16, H1).
-# PROVISIONAL Q1: pin de Rune a confirmar
-# 037b02768f45a04c81775a2c343dbeda7373f67f is the revision build-verified on both dev hosts in
-# docs/research/16-rune-build-spike.md. Every Rune crate and patch must move together.
-[patch.crates-io]
-# Cargo does not inherit [patch.crates-io] from a git dependency, so the Rune forks are patched
-# here at the same revision (Rune's crates/rune/README.md; docs/research/10-rune-ecosystem.md).
-winit = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "037b02768f45a04c81775a2c343dbeda7373f67f" }
+# fe9b5cfd5409a32d66958d3ecad4645197ae2c75 removes the former [patch.crates-io] forks.
+
+[workspace.lints.clippy]
+await_holding_lock = "deny"
+dbg_macro = "deny"
 
 # Keep dependency debug info off, as Rune's own workspace does: a full-debug Rune build used
 # 18-23 GB of RAM (Rune root Cargo.toml). This keeps builds around the spike's 4.5-9 GB.
