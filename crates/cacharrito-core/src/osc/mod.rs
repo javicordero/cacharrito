@@ -9,7 +9,7 @@
 //! | OSC | Meaning | Event |
 //! |-----|---------|-------|
 //! | 0, 2 | window title | [\`TermEvent::Title\`] |
-//! | 7 | working directory | [\`TermEvent::WorkingDirectory\`] |
+//! | 7, 9;9 (Windows) | working directory | [\`TermEvent::WorkingDirectory\`] |
 //! | 8 | hyperlink | [\`TermEvent::Hyperlink\`] |
 //! | 52 | clipboard | [\`TermEvent::ClipboardStore\`] / [\`TermEvent::ClipboardLoad\`] |
 //! | 133 | prompt marks | [\`TermEvent::PromptMark\`] |
@@ -271,6 +271,12 @@ impl OscRouter {
                         events.push(event);
                     }
                 }
+                #[cfg(windows)]
+                Some(9) => {
+                    if let Some(directory) = windows_directory(rest) {
+                        events.push(TermEvent::WorkingDirectory(directory.to_owned()));
+                    }
+                }
                 Some(52) => self.clipboard(rest, events),
                 Some(133) => {
                     if let Some(mark) = prompt_mark(rest) {
@@ -396,6 +402,25 @@ fn prompt_mark(rest: &[u8]) -> Option<PromptMark> {
         }
         _ => None,
     }
+}
+
+#[cfg(windows)]
+fn windows_directory(rest: &[u8]) -> Option<&str> {
+    let path = std::str::from_utf8(rest.strip_prefix(b"9;")?).ok()?;
+    let path = path
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or(path);
+    // Reject relative paths, device namespaces and network shares before
+    // the UI probes the directory. OSC 9;9 carries a literal path, not a URI.
+    let bytes = path.as_bytes();
+    (bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
+        && !path.contains('"')
+        && !path.chars().any(char::is_control))
+    .then_some(path)
 }
 
 fn working_directory(rest: &[u8]) -> Option<String> {
@@ -616,6 +641,30 @@ mod tests {
             hyperlink: 8,
         });
         assert_eq!(collect(&mut router, b"\x1b]52;c;aGVsbG8=\x07").len(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_osc_9_9_accepts_literal_local_paths_only() {
+        let mut router = OscRouter::new();
+        assert!(router.advance(b"\x1b]9;9;\"D:\\a ").is_empty());
+        assert_eq!(
+            router.advance("ñ;%20\"\x1b\\".as_bytes()),
+            vec![TermEvent::WorkingDirectory("D:\\a ñ;%20".into())]
+        );
+        for invalid in [
+            "4;1;10",
+            "9;C:relative",
+            "9;\\\\host\\share",
+            "9;\"C:\\bad",
+            "9;C:\\bad\n",
+        ] {
+            assert!(
+                router
+                    .advance(format!("\x1b]9;{invalid}\x07").as_bytes())
+                    .is_empty()
+            );
+        }
     }
 
     #[test]

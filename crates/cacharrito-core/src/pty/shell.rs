@@ -58,6 +58,10 @@ pub fn from_config(config: &CoreConfig) -> ShellSpec {
         Some(line) => parse_command_line(line).unwrap_or_else(default_shell),
         None => default_shell(),
     };
+    #[cfg(windows)]
+    if config.powershell_cwd {
+        enable_powershell_cwd(&mut shell);
+    }
     if shell.cwd.is_none()
         && let Ok(cwd) = std::env::current_dir()
     {
@@ -71,7 +75,76 @@ pub fn from_config(config: &CoreConfig) -> ShellSpec {
     for (key, value) in &config.env {
         shell = shell.env(key.clone(), value.clone());
     }
+    #[cfg(windows)]
+    if config.cmd_cwd {
+        enable_cmd_cwd(&mut shell);
+    }
     shell
+}
+
+#[cfg(windows)]
+fn enable_cmd_cwd(shell: &mut ShellSpec) {
+    let Some(name) = std::path::Path::new(&shell.program).file_name() else {
+        return;
+    };
+    if !(name.eq_ignore_ascii_case("cmd") || name.eq_ignore_ascii_case("cmd.exe"))
+        || !shell.args.iter().all(|arg| arg.eq_ignore_ascii_case("/d"))
+    {
+        return;
+    }
+
+    // cmd expands $E to ESC and $P to its current drive and path at each
+    // prompt. Keep the existing visible prompt after the OSC terminator.
+    const REPORT: &str = r"$E]9;9;$P$E\";
+    let existing = shell
+        .env
+        .iter_mut()
+        .rev()
+        .find(|(key, _)| key.eq_ignore_ascii_case("PROMPT"));
+    let mut prompt = existing
+        .as_ref()
+        .map(|(_, value)| value.clone())
+        .or_else(|| std::env::var_os("PROMPT"))
+        .unwrap_or_else(|| "$P$G".into());
+    if !prompt.as_encoded_bytes().starts_with(REPORT.as_bytes()) {
+        let mut wrapped = OsString::from(REPORT);
+        wrapped.push(prompt);
+        prompt = wrapped;
+    }
+    match existing {
+        Some((_, value)) => *value = prompt,
+        None => shell.env.push(("PROMPT".into(), prompt)),
+    }
+}
+
+#[cfg(windows)]
+fn enable_powershell_cwd(shell: &mut ShellSpec) {
+    let Some(name) = std::path::Path::new(&shell.program)
+        .file_name()
+        .and_then(|s| s.to_str())
+    else {
+        return;
+    };
+    // Never append a command to a script, a non-interactive invocation or
+    // a custom command line with unknown argument semantics.
+    if !matches!(
+        name.to_ascii_lowercase().as_str(),
+        "pwsh" | "pwsh.exe" | "powershell" | "powershell.exe"
+    ) || !shell
+        .args
+        .iter()
+        .all(|arg| arg.eq_ignore_ascii_case("-NoLogo") || arg.eq_ignore_ascii_case("-NoProfile"))
+    {
+        return;
+    }
+    shell.args.extend(
+        [
+            "-NoExit",
+            "-Command",
+            include_str!("../../../../assets/shell-integration/windows-cwd.ps1"),
+        ]
+        .map(OsString::from),
+    );
 }
 
 /// Split a shell command line into a program and its arguments.
@@ -205,6 +278,53 @@ pub fn wsl(distro: Option<&str>) -> ShellSpec {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn cmd_wraps_the_prompt_once_and_skips_commands() {
+        let mut config = CoreConfig {
+            shell: Some(r"C:\Windows\System32\CMD.EXE".into()),
+            env: vec![("PROMPT".into(), "$T $G".into())],
+            ..CoreConfig::default()
+        };
+        let mut shell = from_config(&config);
+        enable_cmd_cwd(&mut shell);
+        assert_eq!(shell.env.last().unwrap().1, r"$E]9;9;$P$E\$T $G");
+        for line in ["cmd /c echo test", "cmd.exe /K script.cmd", "other.exe"] {
+            config.shell = Some(line.into());
+            assert_eq!(from_config(&config).env.last().unwrap().1, "$T $G");
+        }
+        config.shell = Some("cmd".into());
+        config.cmd_cwd = false;
+        assert_eq!(from_config(&config).env.last().unwrap().1, "$T $G");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cwd_hook_respects_opt_out_and_custom_commands() {
+        for line in [
+            "pwsh -File script.ps1",
+            "powershell -Command exit",
+            "pwsh -NonInteractive",
+            "cmd.exe",
+        ] {
+            let config = CoreConfig {
+                shell: Some(line.into()),
+                ..CoreConfig::default()
+            };
+            assert_eq!(
+                from_config(&config).args,
+                parse_command_line(line).unwrap().args
+            );
+        }
+        let mut config = CoreConfig {
+            shell: Some(r#""C:\Program Files\PowerShell\7\PWSH.EXE" -NoLogo"#.into()),
+            ..CoreConfig::default()
+        };
+        assert_eq!(from_config(&config).args[1], "-NoExit");
+        config.powershell_cwd = false;
+        assert_eq!(from_config(&config).args, ["-NoLogo"]);
+    }
 
     #[test]
     fn config_environment_is_applied_last() {

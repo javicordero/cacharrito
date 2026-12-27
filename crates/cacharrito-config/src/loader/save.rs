@@ -176,6 +176,8 @@ fn apply_edits(document: &mut DocumentMut, edits: &PartialConfig) -> Result<(), 
         set_string_array(table, "include", &general.include);
         set_bool(table, "live-reload", general.live_reload);
         set_string(table, "shell", &general.shell);
+        set_bool(table, "powershell-cwd", general.powershell_cwd);
+        set_bool(table, "cmd-cwd", general.cmd_cwd);
         set_enum(table, "working-directory", general.working_directory)?;
         set_enum(table, "confirm-close", general.confirm_close)?;
         set_integer(

@@ -1272,6 +1272,10 @@ pub struct CoreConfig {
     pub parse_time_per_frame: Duration,
     /// Shell to spawn; `None` means the platform default.
     pub shell: Option<String>,
+    /// Report local directories from interactive Windows PowerShell prompts.
+    pub powershell_cwd: bool,
+    /// Report drive paths from interactive cmd.exe prompts.
+    pub cmd_cwd: bool,
     /// Extra environment variables for the child.
     pub env: Vec<(String, String)>,
     /// `TERM` value exported to the child.
@@ -1287,6 +1291,8 @@ impl Default for CoreConfig {
             parse_bytes_per_frame: 256 * 1024,
             parse_time_per_frame: Duration::from_millis(2),
             shell: None,
+            powershell_cwd: true,
+            cmd_cwd: true,
             env: Vec::new(),
             term: String::from("xterm-256color"),
         }

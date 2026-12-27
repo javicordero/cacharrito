@@ -90,6 +90,8 @@ pub const ROOT: &[Field] = &[
             leaf("include", JsonKind::StringArray),
             leaf("live-reload", JsonKind::Boolean),
             commented("shell", JsonKind::String),
+            leaf("powershell-cwd", JsonKind::Boolean),
+            leaf("cmd-cwd", JsonKind::Boolean),
             leaf(
                 "working-directory",
                 JsonKind::Enum(&["inherit", "home", "last"]),

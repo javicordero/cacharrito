@@ -200,6 +200,8 @@ pub enum TabBar {
 pub struct GeneralConfig {
     /// Shell to spawn; `None` means the platform default.
     pub shell: Option<String>,
+    pub powershell_cwd: bool,
+    pub cmd_cwd: bool,
     pub working_directory: WorkingDirectory,
     pub confirm_close: ConfirmClose,
     pub live_reload: bool,
@@ -318,6 +320,8 @@ impl Default for CacharritoConfig {
         Self {
             schema_version: SCHEMA_VERSION,
             general: GeneralConfig {
+                powershell_cwd: true,
+                cmd_cwd: true,
                 live_reload: true,
                 scrollback_lines: 10_000,
                 ..GeneralConfig::default()
@@ -470,6 +474,8 @@ mod tests {
         assert_eq!(config.general.working_directory, WorkingDirectory::Last);
         assert_eq!(config.ui.language, Language::Auto);
         assert!(config.general.live_reload);
+        assert!(config.general.powershell_cwd);
+        assert!(config.general.cmd_cwd);
         assert!(!config.keybindings.is_empty());
     }
 
@@ -477,12 +483,14 @@ mod tests {
     fn working_directory_accepts_last_and_explicit_overrides() {
         let parsed = schema::parse(
             Path::new("test.toml"),
-            "schema-version = 1\n[general]\nworking-directory = \"last\"\n",
+            "schema-version = 1\n[general]\nworking-directory = \"last\"\npowershell-cwd = false\ncmd-cwd = false\n",
         )
         .expect("valid layer");
         assert!(parsed.diagnostics.is_empty());
         let mut config = CacharritoConfig::default();
         parsed.config.apply(&mut config);
+        assert!(!config.general.powershell_cwd);
+        assert!(!config.general.cmd_cwd);
         assert_eq!(config.general.working_directory, WorkingDirectory::Last);
         for (source, expected) in [
             ("inherit", WorkingDirectory::Inherit),

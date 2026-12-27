@@ -28,6 +28,46 @@ fn contains(haystack: &[u8], needle: &str) -> bool {
 }
 
 #[test]
+fn powershell_reports_changed_directory_through_conpty() {
+    let change = b"Set-Location -LiteralPath $env:SystemRoot\r";
+    check_directory_report("powershell.exe -NoLogo -NoProfile", change);
+    if cacharrito_core::pty::windows::find_on_path("pwsh.exe").is_some() {
+        check_directory_report("pwsh.exe -NoLogo -NoProfile", change);
+    }
+}
+
+#[test]
+fn cmd_reports_changed_directory_through_conpty() {
+    check_directory_report("cmd.exe /d", b"cd /d \"%SystemRoot%\"\r");
+}
+
+fn check_directory_report(program: &str, change: &[u8]) {
+    use cacharrito_core::{CoreConfig, TermEvent, osc::OscRouter, pty::shell};
+    let config = CoreConfig {
+        shell: Some(program.into()),
+        ..CoreConfig::default()
+    };
+    let mut pty = spawn(PtyOptions::new(size(24, 80), shell::from_config(&config))).unwrap();
+    let reports = |bytes: &[u8], target: Option<&str>| {
+        OscRouter::new().advance(bytes).iter().any(|e| matches!(e, TermEvent::WorkingDirectory(dir) if target.is_none_or(|t| dir.eq_ignore_ascii_case(t))))
+    };
+    let initial = wait_for_output(&mut pty, TIMEOUT, |bytes| reports(bytes, None));
+    assert!(
+        reports(&initial, None),
+        "{:?}",
+        String::from_utf8_lossy(&initial)
+    );
+    pty.write_input(change).unwrap();
+    let root = std::env::var("SystemRoot").unwrap();
+    let output = wait_for_output(&mut pty, TIMEOUT, |bytes| reports(bytes, Some(&root)));
+    assert!(
+        reports(&output, Some(&root)),
+        "{:?}",
+        String::from_utf8_lossy(&output)
+    );
+}
+
+#[test]
 fn spawn_reads_output_and_exit_status() {
     let mut pty = spawn(PtyOptions::new(
         size(24, 80),

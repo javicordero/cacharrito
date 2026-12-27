@@ -72,6 +72,8 @@ pub struct GeneralSection {
     pub include: Option<Vec<String>>,
     pub live_reload: Option<bool>,
     pub shell: Option<String>,
+    pub powershell_cwd: Option<bool>,
+    pub cmd_cwd: Option<bool>,
     pub working_directory: Option<WorkingDirectory>,
     pub confirm_close: Option<ConfirmClose>,
     pub scrollback: Option<usize>,
@@ -288,6 +290,12 @@ impl GeneralSection {
         if let Some(value) = self.shell {
             config.shell = Some(value);
         }
+        if let Some(value) = self.powershell_cwd {
+            config.powershell_cwd = value;
+        }
+        if let Some(value) = self.cmd_cwd {
+            config.cmd_cwd = value;
+        }
         if let Some(value) = self.working_directory {
             config.working_directory = value;
         }
@@ -392,6 +400,8 @@ schema-version = 1
 include = []                 # extra TOML files, loaded in order before this file
 live-reload = true
 # shell = "/bin/zsh --login"  # defaults to the login shell
+powershell-cwd = true         # Windows interactive PowerShell only
+cmd-cwd = true                # Windows interactive cmd.exe only
 working-directory = "last"    # inherit | home | last
 confirm-close = "multiple"   # never | multiple | always
 scrollback = 10000

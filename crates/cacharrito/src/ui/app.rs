@@ -919,8 +919,14 @@ impl Cacharrito {
             self.watch_sources = sources;
         }
         self.rebuild_chrome();
-        if shell_changed && let Some(session) = self.session.as_mut() {
-            session.set_shell(self.config.general.shell.clone());
+        if let Some(session) = self.session.as_mut() {
+            if shell_changed {
+                session.set_shell(self.config.general.shell.clone());
+            }
+            session.set_windows_cwd_hooks(
+                self.config.general.powershell_cwd,
+                self.config.general.cmd_cwd,
+            );
         }
         if self.settings.open || self.settings.window.visible {
             self.refresh_panel_choices();
@@ -2707,6 +2713,8 @@ pub fn setup(state: &mut Cacharrito, waker: Waker) {
     let core = CoreConfig {
         scrollback_lines: state.config.general.scrollback_lines,
         shell: state.config.general.shell.clone(),
+        powershell_cwd: state.config.general.powershell_cwd,
+        cmd_cwd: state.config.general.cmd_cwd,
         // TODO(terminfo): TERM=cacharrito once the terminfo entry ships; xterm-256color until then.
         term: String::from("xterm-256color"),
         ..CoreConfig::default()
@@ -3694,12 +3702,8 @@ mod tests {
         ));
         assert!(!pane_has_work_in_progress(None, PaneState::Terminating));
     }
-    // The payload below assumes POSIX separators in the canonical
-    // path; Windows coverage for OSC 7 lives in cacharrito-core's
-    // osc tests, which run on the Windows job.
-    #[cfg(not(windows))]
     #[test]
-    fn osc7_updates_state_and_new_tabs_inherit_it() {
+    fn reported_directory_survives_restart_and_new_tabs_inherit_it() {
         let (app, log, root) =
             app_with_mock_session("cwd-state", CacharritoConfig::default(), Cli::default());
         let paths = root.paths();
@@ -3710,16 +3714,22 @@ mod tests {
         );
         let target = root.path().join("moved");
         std::fs::create_dir_all(&target).unwrap();
+        #[cfg(not(windows))]
         let canonical = std::fs::canonicalize(&target).unwrap();
+        #[cfg(windows)]
+        let canonical = target;
+        #[cfg(windows)]
+        let report = format!("\x1b]9;9;{}\x07", canonical.display());
+        #[cfg(not(windows))]
+        let report = format!("\x1b]7;file://host{}\x07", canonical.display());
         let mut rt = runtime(app);
         let handles = log.handles();
-        pump_output(
-            &mut rt,
-            &handles[0],
-            format!("\x1b]7;file://host{}\x07", canonical.display()).as_bytes(),
-            0.016,
-        );
+        pump_output(&mut rt, &handles[0], report.as_bytes(), 0.016);
         assert_eq!(state::load_last_cwd(&paths), Some(canonical.clone()));
+        assert_eq!(
+            resolve_start_dir(&CacharritoConfig::default(), &paths, &Cli::default()),
+            Some(canonical.clone())
+        );
         rt.key(key(RuneKey::Command('t'), mods(true, true)));
         rt.frame(0.032);
         let cwds = log.cwds();
