@@ -115,11 +115,22 @@ jobs:
           if ($tree | Select-String -Pattern 'rune') { throw 'cacharrito-config pulled in Rune' }
 
   core-config-linux:
+    if: ${{ !cancelled() }}
     needs: plan
     name: core+config (Linux, proxy for WSL2 Arch)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Require a valid CI plan
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          SHOULD_RUN: ${{ needs.plan.outputs.should_run }}
+        run: |
+          set -eu
+          test "$PLAN_RESULT" = success
+          case "$MODE" in full|selected|docs|packaging) ;; *) exit 1 ;; esac
+          case "$SHOULD_RUN" in true|false) ;; *) exit 1 ;; esac
       - name: Start timer
         run: echo "JOB_START_TS=$(date +%s)" >> "$GITHUB_ENV"
 
@@ -229,11 +240,22 @@ jobs:
       # `cargo run -p cacharrito -- --headless --scene <name> --snap <png>` and upload the snapshot.
 
   lint:
+    if: ${{ !cancelled() }}
     needs: plan
     name: fmt + clippy
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Require a valid CI plan
+        env:
+          PLAN_RESULT: ${{ needs.plan.result }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          SHOULD_RUN: ${{ needs.plan.outputs.should_run }}
+        run: |
+          set -eu
+          test "$PLAN_RESULT" = success
+          case "$MODE" in full|selected|docs|packaging) ;; *) exit 1 ;; esac
+          case "$SHOULD_RUN" in true|false) ;; *) exit 1 ;; esac
       - name: Start timer
         run: echo "JOB_START_TS=$(date +%s)" >> "$GITHUB_ENV"
 
@@ -310,3 +332,17 @@ jobs:
         with:
           persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  nightly-windows:
+    needs: plan
+    if: github.event_name == 'schedule' && needs.plan.outputs.should_run == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: false
+      - run: cargo test --locked --workspace

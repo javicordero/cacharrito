@@ -4,3 +4,4 @@
 crates/cacharrito-core/tests/vt/ref/**/alacritty.recording -text
 
 *.sh text eol=lf
+PKGBUILD text eol=lf
