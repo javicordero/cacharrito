@@ -8,17 +8,11 @@ on:
         description: "Test the signing key without building or publishing"
         type: boolean
         default: true
-      recover_105:
-        description: "Rebuild and publish the existing v1.0.5 tag from main (disable verify_only)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 env:
-  RELEASE_TAG: ${{ inputs.recover_105 && 'v1.0.5' || github.ref_name }}
-  SOURCE_COMMIT: ${{ inputs.recover_105 && '14ba203dce6c24ec7c31f6f7199e2bb000e834a2' || github.sha }}
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_INCREMENTAL: "0"
   APP: cacharrito
@@ -37,17 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_COMMIT }}
           persist-credentials: false
-      - name: Verify the original annotated tag before recovery
-        if: inputs.recover_105
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          test "$GITHUB_REF" = refs/heads/main
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)" = a722a6a358fce003230ea8b956d0a8d4d66d4141
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$SOURCE_COMMIT"
       - id: select
         name: Check version and select build or reviewed artifacts
         env:
@@ -101,12 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_COMMIT }}
           persist-credentials: false
-      # Ubuntu 22.04 ships Python 3.10. Artifact metrics use hashlib.file_digest.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - name: Validate release identity
         shell: bash
         run: |
@@ -115,8 +94,8 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           grep -Fqx "#define AppVersion \"$version\"" packaging/cacharrito.iss
-          if [[ "$GITHUB_REF_TYPE" == tag || "$RELEASE_TAG" == v1.0.5 ]]; then
-            tag_version="${RELEASE_TAG#v}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag_version="${GITHUB_REF_NAME#v}"
             test "${tag_version%%-*}" = "$version"
           fi
       - if: runner.os == 'Linux'
@@ -283,9 +262,7 @@ jobs:
   publish:
     needs: [plan, build]
     if: >-
-      !cancelled() && ((github.event_name == 'push' && github.ref_type == 'tag') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      inputs.recover_105 && !inputs.verify_only)) &&
+      !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' &&
       needs.plan.result == 'success' &&
       ((needs.plan.outputs.mode == 'build' && needs.build.result == 'success') ||
        (needs.plan.outputs.mode == 'restore' && needs.build.result == 'skipped'))
@@ -298,13 +275,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.SOURCE_COMMIT }}
           persist-credentials: false
-      - name: Recheck the tag before signing
-        if: inputs.recover_105
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$SOURCE_COMMIT"
       - name: Restore reviewed artifacts and verify ZIP digests
         if: needs.plan.outputs.mode == 'restore'
         env:
@@ -330,13 +301,13 @@ jobs:
           merge-multiple: true
           path: dist
       - name: Prepare pre-release checksums
-        if: ${{ contains(env.RELEASE_TAG, '-') }}
+        if: ${{ contains(github.ref_name, '-') }}
         run: |
           set -eu
           rm -f dist/*.bin
           (cd dist && sha256sum -- * > SHA256SUMS)
       - name: Sign stable manifests
-        if: ${{ !contains(env.RELEASE_TAG, '-') }}
+        if: ${{ !contains(github.ref_name, '-') }}
         env:
           SIGNING_KEY: ${{ secrets.RUNE_UPDATE_SIGNING_KEY }}
         run: |
@@ -349,7 +320,7 @@ jobs:
           test "$actual" = "$RUNE_UPDATE_KEY"
           for platform in linux windows; do
             target=cacharrito-$platform-x86_64
-            python3 vendor/rune-updater/sign.py "$target" "${RELEASE_TAG#v}" "dist/$target.bin" dist --key "$key"
+            python3 vendor/rune-updater/sign.py "$target" "${GITHUB_REF_NAME#v}" "dist/$target.bin" dist --key "$key"
           done
           (cd dist && sha256sum -- * > SHA256SUMS)
       - name: Publish both platforms together
@@ -357,7 +328,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          version="${RELEASE_TAG#v}"
+          version="${GITHUB_REF_NAME#v}"
           title="Cacharrito $version"
           args=()
           if [[ "$version" == *-* ]]; then
@@ -370,4 +341,4 @@ jobs:
           else
             args+=(--generate-notes)
           fi
-          gh release create "$RELEASE_TAG" --verify-tag --title "$title" "${args[@]}" dist/*
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" "${args[@]}" dist/*
