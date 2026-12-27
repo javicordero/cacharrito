@@ -210,6 +210,9 @@ combination first. See [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
 ## Privacy and documentation
 
+On Windows, Cacharrito remembers the last local folder automatically in interactive PowerShell and `cmd.exe`.
+See [Windows usage](docs/USAGE.md#windows) for details and how to disable it.
+
 Your configuration lives in `~/.config/cacharrito/config.toml` and the last working directory
 in `$XDG_STATE_HOME/cacharrito/state.toml`; nothing is created on first run. The optional
 [shell-integration snippets](assets/shell-integration/README.md) for bash, zsh, fish and pwsh

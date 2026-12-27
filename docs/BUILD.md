@@ -81,11 +81,8 @@ What a Windows user gets out of the box:
   tab closes. Resize, Ctrl+C and exit detection ride on ConPTY; anything ConPTY does not
   expose (Unix job control, signals such as SIGWINCH delivered to the child shell) is not
   available on Windows.
-- **Shell integration:** the PowerShell OSC 7/133 snippet (prompt title, working-directory
-  tracking, prompt marks) is part of the in-progress shell-plugin work and is **not in this
-  tree yet**. Until it lands, new tabs inherit only the spawn directory and last-directory
-  restore cannot see PowerShell `cd` commands. Do not copy a snippet from the main checkout
-  by hand; it will arrive with that work.
+- **Shell integration** — Interactive PowerShell and CMD report local directories automatically.
+  The executable includes both hooks. See [Windows usage](USAGE.md#windows).
 
 #### Windows smoke checklist (run on a real Windows 11 machine)
 

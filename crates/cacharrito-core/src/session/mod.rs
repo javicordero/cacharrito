@@ -619,6 +619,8 @@ pub trait PaneSpawner: Send {
     /// Retarget shells spawned from now on; live panes keep their shell.
     /// The default ignores the change (test spawners), like `spawn_in`.
     fn set_shell(&mut self, _shell: Option<String>) {}
+
+    fn set_windows_cwd_hooks(&mut self, _powershell: bool, _cmd: bool) {}
 }
 
 /// Spawns the configured (or platform default) shell on a real PTY.
@@ -633,6 +635,11 @@ impl ShellSpawner {
 }
 
 impl PaneSpawner for ShellSpawner {
+    fn set_windows_cwd_hooks(&mut self, powershell: bool, cmd: bool) {
+        self.config.powershell_cwd = powershell;
+        self.config.cmd_cwd = cmd;
+    }
+
     fn set_shell(&mut self, shell: Option<String>) {
         self.config.shell = shell;
     }
@@ -814,6 +821,13 @@ impl SessionManager {
     pub fn set_shell(&mut self, shell: Option<String>) {
         self.config.shell = shell.clone();
         self.spawner.set_shell(shell);
+    }
+
+    /// Apply the prompt setting only to future shells.
+    pub fn set_windows_cwd_hooks(&mut self, powershell: bool, cmd: bool) {
+        self.config.powershell_cwd = powershell;
+        self.config.cmd_cwd = cmd;
+        self.spawner.set_windows_cwd_hooks(powershell, cmd);
     }
 
     /// Manager with an injected pane spawner (used by tests).

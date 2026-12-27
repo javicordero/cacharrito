@@ -9,7 +9,7 @@ below are not implemented.
 `cargo run -p cacharrito` opens the Rune window and starts your shell in one tab. Opening a
 second tab shows the 32 px tab bar (`tab-bar = "auto"`); each tab has its own shell, state and
 working directory, and new tabs inherit the active tab's directory. Cacharrito reopens in the
-last working directory where it was closed (tracked from OSC 7 and, on Linux, `/proc`);
+last working directory where it was closed (OSC 7, Windows OSC 9;9 or Linux `/proc`);
 `--working-directory DIR` overrides it for that launch. Tab titles come from OSC 0/2, then the
 directory name. The optional shell-integration snippets emit a clean title: the current folder
 at the prompt (`~` in home, `/` at root) and the running command name while it executes.
@@ -124,18 +124,22 @@ Windows smoke checklist.
 
 - The default shell is `pwsh` when installed, otherwise Windows PowerShell, otherwise
   `%COMSPEC%` (`cmd`). Set `[general] shell` to override it, e.g.
-  `shell = 'C:\Program Files\PowerShell\7\pwsh.exe -NoLogo'`.
+  `shell = '"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo'`.
 - User config lives in `%APPDATA%\cacharrito\config.toml`; last-directory state in
-  `%LOCALAPPDATA%\cacharrito\state.toml`. Nothing is created on first run.
+  `%LOCALAPPDATA%\cacharrito\state.toml`. The configuration file is optional.
 - Copy/paste are Ctrl+Shift+C / Ctrl+Shift+V, as everywhere. Right-click does not paste,
   and Alt+Space belongs to the Windows system menu. Ctrl+C still goes to the shell.
 - If JetBrains Mono is not installed, the grid falls back to Cascadia Mono, then Consolas.
 - `language = "auto"` cannot see the Windows UI language and starts in English; set
   `language = "es"` for Spanish.
-- Directory tracking for new tabs and last-directory restore needs OSC 7 from the shell.
-  Load the optional pwsh snippet (see
-  [assets/shell-integration/README.md](../assets/shell-integration/README.md)); without
-  it, new tabs inherit the spawn directory only.
+- Interactive PowerShell reports the current local folder at each prompt. After `cd`,
+  wait for the next prompt. New tabs and the next launch use that folder by default.
+  Cacharrito leaves `$PROFILE` and PSReadLine settings untouched. Set
+  `powershell-cwd = false` under `[general]` to disable the hook for future shells.
+- Interactive `cmd.exe` also reports the current folder automatically. Cacharrito
+  prefixes the session's `PROMPT` with an invisible directory report. Set
+  `cmd-cwd = false` under `[general]` to disable it. Replacing `PROMPT` during the
+  session removes the report.
 
 ## Configuration and language
 
@@ -148,8 +152,8 @@ Windows smoke checklist.
   created on first run; `--init-config` (planned) will write a starting file.
 - `language = "auto" | "en" | "es"`: English is the default, Spanish is shipped.
   `auto` resolves `LC_ALL` → `LC_MESSAGES` → `LANG`.
-- Directory tracking needs OSC 7 from the optional shell-integration snippets; on Linux the
-  foreground process group's `/proc/<pgid>/cwd` is also used, and without either Cacharrito
+- Directory tracking accepts OSC 7 and Windows OSC 9;9. Linux also uses the foreground
+  process group's `/proc/<pgid>/cwd`. Without a directory report Cacharrito
   remembers the directory where the shell started. The snippets also emit clean folder and
   running-command titles (OSC 0); see [assets/shell-integration/README.md](../assets/shell-integration/README.md).
 - See [CONFIG.md](CONFIG.md) and [KEYBINDINGS.md](KEYBINDINGS.md).

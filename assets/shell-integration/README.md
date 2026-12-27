@@ -1,5 +1,10 @@
 # Shell integration
 
+On Windows, Cacharrito embeds `windows-cwd.ps1` for interactive PowerShell sessions.
+It reports drive-letter paths via OSC 9;9 without enabling predictions or changing
+titles. The hook skips setup if the profile already loaded `pwsh.ps1`. See
+[configuration](../../docs/CONFIG.md) for the `powershell-cwd` switch.
+
 Optional snippets that make Cacharrito aware of the shell's working directory
 and command boundaries, and that give tabs a clean title. They are sourced by
 the user's shell; nothing here edits `~/.bashrc`, `~/.zshrc`,

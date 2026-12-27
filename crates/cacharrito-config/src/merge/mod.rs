@@ -35,6 +35,8 @@ impl GeneralSection {
         merge_option(&mut self.include, later.include);
         merge_option(&mut self.live_reload, later.live_reload);
         merge_option(&mut self.shell, later.shell);
+        merge_option(&mut self.powershell_cwd, later.powershell_cwd);
+        merge_option(&mut self.cmd_cwd, later.cmd_cwd);
         merge_option(&mut self.working_directory, later.working_directory);
         merge_option(&mut self.confirm_close, later.confirm_close);
         merge_option(&mut self.scrollback, later.scrollback);

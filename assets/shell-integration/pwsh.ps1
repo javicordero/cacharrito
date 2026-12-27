@@ -49,6 +49,9 @@ if (-not $global:__CacharritoPwshIntegration) {
         $escaped = (($directory -replace '\\', '/') -split '/' | ForEach-Object {
             [System.Uri]::EscapeDataString($_)
         }) -join '/'
+        if ($directory -match '^[a-z]:[\\/]') {
+            $escaped = '/' + $escaped
+        }
         $esc = [char]27
         "$esc]7;file://$hostName$escaped$esc\"
     }
