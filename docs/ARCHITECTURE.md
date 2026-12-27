@@ -141,7 +141,8 @@ singletons. Closing a pane terminates its PTY, removes the leaf and gives the sp
 sibling; closing a tab drops all panes; closing the last tab closes the window. A shell exiting
 closes its pane (its tab when it was the last pane). Focus is per tab; directional focus walks the tree; split resize
 changes `ratio`. New tabs spawn in the active pane's cwd (validated `is_dir`); the focused pane's
-cwd is tracked from OSC 7 and, on Linux, `/proc/<pgid>/cwd` via `tcgetpgrp`, with the initial
+cwd is tracked from OSC 7, Windows OSC 9;9 (including the PowerShell and CMD prompt hooks)
+and, on Linux, `/proc/<pgid>/cwd` via `tcgetpgrp`, with the initial
 spawn directory as fallback. `$XDG_STATE_HOME/cacharrito/state.toml` stores `last-cwd`
 (`schema-version = 1`, 0700/0600, atomic write); startup precedence is CLI > explicit config >
 last saved > fallback, and corrupt/future/missing state is ignored. No daemon and no

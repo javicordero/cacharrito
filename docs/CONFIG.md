@@ -56,7 +56,7 @@ survives when the whole value is quoted; prefer TOML literal strings for backsla
 ```toml
 # Any of these spellings work:
 shell = "pwsh -NoLogo"
-shell = 'C:\Program Files\PowerShell\7\pwsh.exe -NoLogo'
+shell = '"C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo'
 
 Merge semantics: tables merge recursively; scalars and arrays are replaced by the later file;
 keybindings merge by chord.
@@ -73,8 +73,15 @@ written atomically when the focused cwd changes, tabs open/switch/close or the a
 state directory is `0700` and the file `0600` on Unix. Missing, corrupt, future-schema or
 unusable state is ignored and falls back without creating the target directory.
 - New tabs inherit the active pane's working directory after checking `is_dir`.
-- The directory is tracked from OSC 7 (shell integration) and, on Linux, the PTY foreground
-process group's `/proc/<pgid>/cwd`; other platforms use OSC 7 and the initial spawn directory.
+- Directory sources include OSC 7, Windows OSC 9;9 and the foreground process group's
+  `/proc/<pgid>/cwd` on Linux. The initial spawn directory is the fallback.
+- On Windows, `general.powershell-cwd` defaults to `true`. Cacharrito loads a prompt hook
+  for `pwsh` and `powershell` with no arguments or only `-NoLogo` and/or `-NoProfile`.
+  It reports drive-letter filesystem paths. Set it to `false` to skip automatic setup
+  in new panes. Explicit shell integrations can still report directories.
+- On Windows, `general.cmd-cwd` defaults to `true`. For `cmd.exe` with no arguments
+  or only `/D`, Cacharrito adds an OSC 9;9 prefix to the child process's `PROMPT`.
+  The visible prompt is preserved. Custom startup commands (`/K` and `/C`) are left alone.
 - The config watcher ignores `state.toml` even when `state_dir` and `config_dir` coincide.
 
 ## Example `config.toml` (proposed, fully commented)

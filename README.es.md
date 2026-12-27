@@ -215,6 +215,9 @@ capturar antes una combinación. Ver [docs/KEYBINDINGS.md](docs/KEYBINDINGS.md).
 
 ## Privacidad y documentación
 
+En Windows, Cacharrito recuerda automáticamente la última carpeta local en sesiones interactivas de PowerShell y `cmd.exe`.
+Consulta la [guía de Windows](docs/USAGE.md#windows) para ver cómo funciona y cómo desactivarlo.
+
 Tu configuración vive en `~/.config/cacharrito/config.toml` y el último directorio de trabajo en `$XDG_STATE_HOME/cacharrito/state.toml`; no se crea nada en el primer arranque. Los [fragmentos opcionales de integración](assets/shell-integration/README.md) para bash, zsh, fish y pwsh informan del directorio actual (OSC 7) y de un título limpio de carpeta o de comando en marcha; en Linux también se usa el directorio del proceso en primer plano (`/proc`). La entrada terminfo `cacharrito` se incluye en el repositorio, pero la interfaz todavía exporta `TERM=xterm-256color`. La barra de pestañas se oculta con una sola pestaña (`tab-bar = "auto"`); también admite `always` y `never`. La paleta de comandos aún no está en la interfaz. Las actualizaciones solo se gestionan desde instalaciones administradas (el instalador de Windows y el tarball por usuario); el .deb y el .rpm se actualizan instalando el paquete nuevo, el AppImage sustituyendo el archivo y las compilaciones desde el código con `git pull` en lugar de mostrar un control muerto.
 
 **Licencia:** [MIT](LICENSE). Los proyectos de terceros estudiados o usados conservan sus propias licencias.
