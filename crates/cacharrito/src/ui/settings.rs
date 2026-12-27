@@ -215,6 +215,27 @@ impl Look<'_> {
         }
     }
 }
+/// Render the native settings window wrapped with Rune's integrated titlebar strip when active.
+pub(super) fn window_view(state: &Cacharrito, cx: &mut rune::Cx<Cacharrito>) -> El {
+    let look = Look {
+        ui: &state.settings,
+        appearance: &state.appearance,
+        messages: state.messages,
+    };
+    let colors = look.colors();
+    cx.caption_color(colors.text);
+    let chrome = cx.chrome_insets();
+    let title = state.messages.get(crate::i18n::Message::SettingsTitle);
+    rune_settings::wrap_titlebar::<Cacharrito>(
+        colors,
+        chrome,
+        rune_settings::show_controls(chrome, cx.is_full_screen()).then(|| cx.is_maximized()),
+        title,
+        include_bytes!("../../../../assets/icons/256x256/io.github.javicordero.Cacharrito.png"),
+        view(state),
+    )
+}
+
 /// Render the native settings window and its isolated screenshot scene.
 pub(super) fn view(state: &Cacharrito) -> El {
     let look = Look {
