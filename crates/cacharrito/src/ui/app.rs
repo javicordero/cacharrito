@@ -2137,7 +2137,7 @@ impl Cacharrito {
             tx.open_shared_window(
                 rune_settings::window(
                     self.messages.get(crate::i18n::Message::SettingsTitle),
-                    |s: &Cacharrito, _| super::settings::view(s),
+                    super::settings::window_view,
                 )
                 .on_key(Self::settings_key)
                 .on_close(|s, _| s.close_settings())
