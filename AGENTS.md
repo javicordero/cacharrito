@@ -47,6 +47,26 @@ Workspace version `1.0.5` (first public release: v0.1.0).
 - **Keep sibling repositories intact.** Work only inside this checkout, except for explicitly
   requested documentation in `../mypc-engineering/`.
 
+## Updater rules (`vendor/rune-updater` and pill placement)
+
+- **Automatic check timing and backoff.** `vendor/rune-updater/src/lib.rs` waits 3 s
+  (`INITIAL_DELAY`) before the first automatic check, checks every 6 h (`CHECK_INTERVAL`) on
+  success, retries failed `Action::Check` runs with short backoff
+  (`RETRY_DELAYS = [5 * 60, 15 * 60, 60 * 60]`), and resets `failures = 0` and the delay to
+  6 h when a check succeeds. Turning on `Action::Automatic(true)` while `ready().is_none()`
+  enqueues `Action::Check` immediately.
+- **Pill placement.** Always mount `rune_updater::pill!` (or Cacharrito's
+  `update_pill_button` equivalent) inside a horizontal `row()` container in the top bar /
+  titlebar / tab-strip (before `window_controls` or right-edge buttons) — never directly in
+  the root `col()`, where it can overlap `integrated_titlebar` or push window chrome without
+  accounting for its height. In Cacharrito, the pill mounts inside `tabs::view`'s `controls`
+  `row()` (before the settings gear) or, when `tab-bar = "never"`, inside `update_pill_bar`
+  whose `UPDATE_BAR_HEIGHT` is subtracted from `terminal_height`.
+- **Memoization.** If a container holding the update pill is ever wrapped in `rune::memo(...)`,
+  include `rune_updater::ready()` (plus any enabled/idle/pending condition) in the memo key so
+  the pill appears automatically when a download completes. Currently neither `tabs::view` nor
+  `update_pill_bar` is memoized.
+
 ## Build and test
 
 Arch/WSL dependencies (from `docs/BUILD.md`): `base-devel git rustup pkgconf libxkbcommon

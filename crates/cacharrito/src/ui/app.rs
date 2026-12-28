@@ -54,6 +54,9 @@ const SEARCH_BAR_HEIGHT: f32 = 36.0;
 /// Thickness of the divider between split panes.
 const DIVIDER_THICKNESS: f32 = 4.0;
 
+/// Height of the fallback update strip when `tab-bar = "never"`, including its bottom border.
+const UPDATE_BAR_HEIGHT: f32 = 28.0;
+
 /// Lifecycle of the terminal shown by the window.
 #[derive(Clone, Debug, Default)]
 pub enum Status {
@@ -3072,9 +3075,9 @@ fn update_pill_title(messages: Messages, pending: bool) -> &'static str {
 /// out of the visible pill and only appears in its label/help text.
 /// Clicking installs and restarts (`request_update`); while an update
 /// is pending on busy work it stays disabled. Used in the tab bar's
-/// right-hand group (next to the gear) and, only when the configured
-/// tab bar is `never`, as the slim top row it replaced so the notice
-/// is never lost.
+/// right-hand `row()` (next to the gear) and, only when the configured
+/// tab bar is `never`, inside `update_pill_bar` (a horizontal `row()`
+/// strip whose height is subtracted from `terminal_height`).
 pub(super) fn update_pill_button(
     accent: rune::Color,
     label: &str,
@@ -3119,6 +3122,29 @@ pub(super) fn update_pill_button(
     button
 }
 
+/// Horizontal top bar used only when `tab-bar = "never"` and a signed update
+/// is ready. Keeps the update pill inside a `row()` container (never directly
+/// in the root `col()`), matching the tab bar's padding and 1 px bottom border.
+fn update_pill_bar(appearance: &Appearance, label: &str, help: &str, pending: bool) -> El {
+    let ui = appearance.ui;
+    rune::col()
+        .key("cacharrito.update.bar")
+        .w_full()
+        .h(UPDATE_BAR_HEIGHT)
+        .fill(ui.background)
+        .child(
+            rune::row()
+                .w_full()
+                .h(UPDATE_BAR_HEIGHT - 1.0)
+                .px(4.0)
+                .gap(4.0)
+                .items_center()
+                .child(rune::el().grow(1.0).min_w(0.0))
+                .child(update_pill_button(ui.accent, label, help, pending, 23.0)),
+        )
+        .child(rune::el().w_full().h(1.0).fill(ui.border))
+}
+
 /// Whether one pane has work in progress. Only a running pane back at a
 /// prompt (PromptStart) or just past a finished command
 /// (CommandFinished) is idle; a pane with no mark yet (shell starting,
@@ -3156,10 +3182,19 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
     state.reduced_motion.set(reduced_motion);
 
     // A ready update pulls the bar in (unless it is configured `never`),
-    // so the pill always sits next to the gear instead of on its own row.
+    // so the pill always sits next to the gear inside the tab bar's row().
+    // Neither `tabs::view` nor `update_pill_bar` is wrapped in `rune::memo`,
+    // so the pill appears immediately when `rune_updater::ready()` updates.
     let show_tabs = state.tab_bar_visible()
         || (update.is_some() && !matches!(state.config.ui.tab_bar, TabBar::Never));
-    let bar_height = if show_tabs { tabs::BAR_HEIGHT } else { 0.0 };
+    let show_update_bar = !show_tabs && update.is_some();
+    let bar_height = if show_tabs {
+        tabs::BAR_HEIGHT
+    } else if show_update_bar {
+        UPDATE_BAR_HEIGHT
+    } else {
+        0.0
+    };
     let search_height = if state.search.open {
         SEARCH_BAR_HEIGHT
     } else {
@@ -3175,16 +3210,11 @@ pub fn view(state: &Cacharrito, cx: &mut Cx<Cacharrito>) -> El {
         .w_full()
         .h_full()
         .fill(state.appearance.background);
-    // Only a bar configured "never" keeps the old slim top row, so a
-    // ready update stays visible even with the tab bar (and gear) hidden.
-    if !show_tabs && let Some((label, help, pending)) = &update {
-        root = root.child(update_pill_button(
-            state.appearance.ui.accent,
-            label,
-            help,
-            *pending,
-            23.0,
-        ));
+    // Only a bar configured "never" renders a dedicated slim top bar,
+    // keeping the pill inside a horizontal `row()` container (never
+    // directly in the root `col()`) and reserving its height above.
+    if show_update_bar && let Some((label, help, pending)) = &update {
+        root = root.child(update_pill_bar(&state.appearance, label, help, *pending));
     }
     if show_tabs {
         let entries = state.tab_entries();
@@ -3667,6 +3697,11 @@ mod tests {
     fn update_pill_shows_only_with_a_ready_version() {
         assert!(update_pill_visible(true));
         assert!(!update_pill_visible(false));
+    }
+
+    #[test]
+    fn update_pill_bar_reserves_pill_and_border_height() {
+        const { assert!(UPDATE_BAR_HEIGHT >= 23.0 + 1.0) }
     }
 
     #[test]
