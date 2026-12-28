@@ -18,6 +18,11 @@
   <a href="https://x.com/javicordero_dev"><img alt="X: @javicordero_dev" src="https://img.shields.io/badge/-@javicordero__dev-23764A?style=flat-square&amp;labelColor=202025&amp;logo=x&amp;logoColor=8FE0A5"></a>
 </p>
 
+<p align="center">
+  <strong>Enjoying Cacharrito?</strong><br>
+  <a href="https://ko-fi.com/javicordero"><img alt="Support development on Ko-fi" src="https://img.shields.io/badge/Support%20development%20on%20Ko--fi-23764A?style=flat&amp;logo=ko-fi&amp;logoColor=white" height="26"></a>
+</p>
+
 <p align="center"><b>English</b> · <a href="README.es.md">Español</a></p>
 
 <p align="center">
