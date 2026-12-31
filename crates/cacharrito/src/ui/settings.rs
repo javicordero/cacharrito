@@ -216,8 +216,8 @@ fn shared_look(appearance: &Appearance) -> rune_settings::Look {
         surface: p.surface,
         accent: p.accent,
         text: p.text,
-        // Quiet labels need more than the theme's muted ink to reach 4.5:1 while pressed.
-        muted: p.text_muted.mix(p.text, 0.6),
+        // Pressed quiet buttons and focused rows leave the theme's muted ink below 4.5:1.
+        muted: p.text_muted.mix(p.text, 0.3),
         border: p.text.alpha(0.12),
         on_accent: on_accent(p.accent, p.background),
         // Crimson: apart from the orange accent of Ember Dark.
@@ -688,7 +688,7 @@ fn terminal_section(
                 .shell
                 .clone()
                 .unwrap_or_else(|| String::from("…")),
-            look.appearance.ui.text_muted,
+            look.colors().muted,
         )
         .label(messages.get(Message::SettingsShell).to_owned())
         .help(messages.get(Message::SettingsShell).to_owned())
@@ -939,11 +939,8 @@ fn config_file_section(state: &Cacharrito, look: &Look<'_>, body: El) -> El {
 mod tests {
     use super::*;
 
-    #[test]
-    fn every_tone_keeps_its_label_legible() {
-        use cacharrito_config::theme::ThemeRegistry;
-        use rune_settings::Tone;
-        // Rune blends in encoded sRGB by default, not in linear light.
+    /// Paint `top` over `back`. Rune blends in encoded sRGB by default, not in linear light.
+    fn over(top: Color, back: Color) -> Color {
         let encode = |c: f32| {
             if c <= 0.0031308 {
                 12.92 * c
@@ -958,19 +955,63 @@ mod tests {
                 ((c + 0.055) / 1.055).powf(2.4)
             }
         };
-        let over = |top: Color, back: Color| {
-            let mix = |t: f32, b: f32| decode(encode(t) * top.a + encode(b) * (1. - top.a));
-            Color {
-                r: mix(top.r, back.r),
-                g: mix(top.g, back.g),
-                b: mix(top.b, back.b),
-                a: 1.,
+        let mix = |t: f32, b: f32| decode(encode(t) * top.a + encode(b) * (1. - top.a));
+        Color {
+            r: mix(top.r, back.r),
+            g: mix(top.g, back.g),
+            b: mix(top.b, back.b),
+            a: 1.,
+        }
+    }
+
+    fn ratio(a: Color, b: Color) -> f32 {
+        let (a, b) = (a.luminance(), b.luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn muted_text_is_legible_in_every_theme() {
+        use cacharrito_config::theme::ThemeRegistry;
+        let registry = ThemeRegistry::bundled();
+        let mut failures = Vec::new();
+        for name in registry.names() {
+            let theme = registry.get(name).expect("a bundled theme");
+            let appearance = Appearance::from_config(&CacharritoConfig::default(), theme);
+            let ui = appearance.ui;
+            let look = shared_look(&appearance);
+            for (place, ink, back) in [
+                ("chrome", ui.text_muted, ui.background),
+                ("terminal", ui.text_muted, appearance.background),
+                ("card", ui.text_muted, ui.surface),
+                (
+                    "hovered tab",
+                    ui.text_muted,
+                    over(ui.surface.alpha(0.55), ui.background),
+                ),
+                (
+                    "pressed tab",
+                    ui.text_muted,
+                    over(ui.accent.alpha(crate::ui::tabs::PRESS_ALPHA), ui.background),
+                ),
+                (
+                    "focused settings row",
+                    look.muted,
+                    over(ui.accent.alpha(0.18), ui.surface),
+                ),
+            ] {
+                let got = ratio(ink, back);
+                if got < 4.5 {
+                    failures.push(format!("{name} {place}: {got:.2}"));
+                }
             }
-        };
-        let ratio = |a: Color, b: Color| {
-            let (a, b) = (a.luminance(), b.luminance());
-            (a.max(b) + 0.05) / (a.min(b) + 0.05)
-        };
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
+
+    #[test]
+    fn every_tone_keeps_its_label_legible() {
+        use cacharrito_config::theme::ThemeRegistry;
+        use rune_settings::Tone;
         let registry = ThemeRegistry::bundled();
         let mut failures = Vec::new();
         for name in registry.names() {

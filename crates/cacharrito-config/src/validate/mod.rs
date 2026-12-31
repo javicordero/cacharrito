@@ -5,7 +5,7 @@
 use crate::diagnostics::{Diagnostic, DiagnosticKind, Diagnostics};
 use crate::keybind::parse_bindings;
 use crate::schema::limits;
-use crate::theme::{Rgb, ThemeRegistry};
+use crate::theme::{Rgb, ThemeRegistry, load_with_warnings};
 use crate::{CacharritoConfig, ConfigPaths, ThemeSelection, resolve_theme_path};
 
 /// Validate the resolved configuration (ranges and keybindings).
@@ -104,13 +104,15 @@ pub fn validate(config: &CacharritoConfig, diagnostics: &mut Diagnostics) {
     diagnostics.extend(parsed.diagnostics);
 }
 
-/// Validate that the selected themes exist (a warning: the UI can fall back).
+/// Validate that the selected themes exist (a warning: the UI can fall back) and report the
+/// problems found in the theme files.
 pub fn validate_themes(
     config: &CacharritoConfig,
     paths: &ConfigPaths,
     diagnostics: &mut Diagnostics,
 ) {
     let registry = ThemeRegistry::discover(paths);
+    diagnostics.extend(registry.diagnostics().clone());
     let mut check = |label: &str, selection: &ThemeSelection| match selection {
         ThemeSelection::Auto => {}
         ThemeSelection::Named(name) => {
@@ -130,6 +132,13 @@ pub fn validate_themes(
                     DiagnosticKind::Semantic,
                     format!("{label}: theme file {} does not exist", path.display()),
                 ));
+            } else if let Ok((_, warnings)) = load_with_warnings(&path) {
+                // The file may also sit in a theme directory, where discovery reported it.
+                for warning in warnings {
+                    if !diagnostics.entries.contains(&warning) {
+                        diagnostics.push(warning);
+                    }
+                }
             }
         }
     };
@@ -195,6 +204,23 @@ mod tests {
         let mut diagnostics = Diagnostics::default();
         validate_themes(&config, &paths, &mut diagnostics);
         assert!(diagnostics.is_empty(), "{}", diagnostics.render());
+    }
+
+    #[test]
+    fn theme_key_warnings_are_reported_once() {
+        let dir = crate::test_support::TempDir::new("validate-theme-keys");
+        let paths = dir.paths();
+        let source = "[ui]\ntext-mutted = \"#010101\"\n";
+        dir.write("config/themes/typo.toml", source);
+        dir.write("config/elsewhere.toml", source);
+        let mut config = CacharritoConfig::default();
+        for (file, expected) in [("themes/typo.toml", 1), ("elsewhere.toml", 2)] {
+            config.ui.theme = ThemeSelection::Path(std::path::PathBuf::from(file));
+            let mut diagnostics = Diagnostics::default();
+            validate_themes(&config, &paths, &mut diagnostics);
+            assert!(!diagnostics.has_errors());
+            assert_eq!(diagnostics.entries.len(), expected, "{file}");
+        }
     }
 
     #[test]

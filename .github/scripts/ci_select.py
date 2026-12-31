@@ -765,7 +765,7 @@ def check_architecture(graph: WorkspaceGraph) -> list[str]:
 def check_packaging(repo: Path, version: str) -> tuple[list[str], list[str]]:
     """Verify Inno Setup / NSIS versions and Linux shell syntax.
 
-    Returns (errors, warnings). Stale PKGBUILDs emit warnings instead of false positives.
+    Returns (errors, warnings).
     """
     errors: list[str] = []
     warnings: list[str] = []
@@ -808,9 +808,7 @@ def check_packaging(repo: Path, version: str) -> tuple[list[str], list[str]]:
         for line in text.splitlines():
             m = PKGBUILD_VER_RE.match(line)
             if m and m.group(1) != version:
-                warnings.append(
-                    f"{rel}: pkgver={m.group(1)} != Cargo version {version} (non-fatal)"
-                )
+                errors.append(f"{rel}: pkgver={m.group(1)} != Cargo version {version}")
 
     linux_scripts = sorted([*packaging.rglob("*.sh"), *packaging.rglob("PKGBUILD")])
     if linux_scripts:

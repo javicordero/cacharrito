@@ -81,4 +81,5 @@ casing must match `entry("cacharrito", ...)` in `main.rs`). System
 packages (`.deb`, `.rpm`) stay out of the built-in updater.
 
 The Arch `PKGBUILD` in `arch/` remains an unpublished template; it is
-not part of the release workflow yet.
+not part of the release workflow yet. Its `pkgver` still has to match the
+workspace version, or the CI guard fails.
