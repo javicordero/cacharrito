@@ -70,8 +70,10 @@ repository (M11), but the package is unpublished and unvalidated on Arch.
   language, font size and the notification switches apply at once; the default
   shell applies to new tabs and panes (open panes keep theirs); decorations and
   startup mode still need a restart. A file with a newer `schema-version` opens
-  read-only: the panel explains and refuses to save. The Updates section drives
-  the shared `rune-updater` only on managed installs; source builds explain the
+  read-only: the panel explains and refuses to save. **Close** is the panel's
+  main button, filled with the theme accent; the other buttons use a quieter
+  fill. The Updates section drives the shared `rune-updater` only on managed
+  installs; source builds explain the
   `git pull` path instead of showing a dead control. On a managed install with
   a staged update, a compact localized pill with a down-arrow and "Update"
   sits next to the settings gear in the tab bar (no dismiss button; the
