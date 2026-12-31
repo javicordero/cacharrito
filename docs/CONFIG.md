@@ -155,7 +155,10 @@ mode = "dark"                  # dark | light
 [ui]
 background = "#16130f"
 surface = "#1e1a15"
+surface-hover = "#28231c"
+border = "#332c24"
 text = "#efe7db"
+text-muted = "#a89c8c"
 accent = "#e86a33"
 
 [colors.primary]
@@ -191,7 +194,10 @@ cyan = "#83c7bf"
 white = "#f5ede2"
 ```
 
-Missing `[ui]` tokens are derived from background, foreground and accent. Theme resolution:
+Missing `[ui]` tokens are derived from background, foreground and accent. An unknown `[ui]` key
+is ignored with a warning on stderr. The old spellings `surface_hover` and `text_muted`, the only
+ones that worked up to 1.0.8, still load with a deprecation warning; the hyphenated key wins when
+a file has both. Theme resolution:
 user themes > system themes > bundled themes; an absolute path is allowed for experiments.
 `theme = "auto"` currently selects the dark theme (`cacharrito-dark` by default).
 The Ember themes remain available. XDG portal colour-scheme detection is pending.

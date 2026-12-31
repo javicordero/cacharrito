@@ -1,7 +1,10 @@
 # Arch packaging
 
 `PKGBUILD` is a template for an Arch package and a future AUR submission.
-Nothing has been published.
+Nothing has been published, and the package has not been validated in a clean chroot.
+
+`pkgver` must match the workspace version in `Cargo.toml`: bump both in the release PR.
+The CI guard (`python3 .github/scripts/ci_select.py guard`) fails when they differ.
 
 ## Build and inspect (on Arch / WSL Arch)
 
