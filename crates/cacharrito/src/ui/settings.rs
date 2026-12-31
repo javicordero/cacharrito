@@ -203,18 +203,44 @@ struct Look<'a> {
 
 impl Look<'_> {
     fn colors(&self) -> rune_settings::Look {
-        let p = self.appearance.ui;
-        rune_settings::Look {
-            family: self.appearance.font.family,
-            background: p.background,
-            surface: p.surface,
-            accent: p.accent,
-            text: p.text,
-            muted: p.text_muted,
-            border: p.text.alpha(0.12),
-        }
+        shared_look(self.appearance)
     }
 }
+
+/// The shared settings colours of one theme. Button tones take their paint from here.
+fn shared_look(appearance: &Appearance) -> rune_settings::Look {
+    let p = appearance.ui;
+    rune_settings::Look {
+        family: appearance.font.family,
+        background: p.background,
+        surface: p.surface,
+        accent: p.accent,
+        text: p.text,
+        // Quiet labels need more than the theme's muted ink to reach 4.5:1 while pressed.
+        muted: p.text_muted.mix(p.text, 0.6),
+        border: p.text.alpha(0.12),
+        on_accent: on_accent(p.accent, p.background),
+        // Crimson: apart from the orange accent of Ember Dark.
+        danger: super::appearance::srgb(cacharrito_config::Rgb::new(0xB0, 0x18, 0x3D)),
+    }
+}
+
+/// Ink over the accent: the theme background when it reads, else white or black.
+/// Custom themes can bring any accent.
+fn on_accent(accent: Color, background: Color) -> Color {
+    let ratio = |ink: Color| {
+        let (a, b) = (ink.luminance(), accent.luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    };
+    if ratio(background) >= 4.5 {
+        background
+    } else if ratio(Color::WHITE) >= ratio(Color::BLACK) {
+        Color::WHITE
+    } else {
+        Color::BLACK
+    }
+}
+
 /// Render the native settings window wrapped with Rune's integrated titlebar strip when active.
 pub(super) fn window_view(state: &Cacharrito, cx: &mut rune::Cx<Cacharrito>) -> El {
     let look = Look {
@@ -912,6 +938,72 @@ fn config_file_section(state: &Cacharrito, look: &Look<'_>, body: El) -> El {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_tone_keeps_its_label_legible() {
+        use cacharrito_config::theme::ThemeRegistry;
+        use rune_settings::Tone;
+        // Rune blends in encoded sRGB by default, not in linear light.
+        let encode = |c: f32| {
+            if c <= 0.0031308 {
+                12.92 * c
+            } else {
+                1.055 * c.powf(1. / 2.4) - 0.055
+            }
+        };
+        let decode = |c: f32| {
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let over = |top: Color, back: Color| {
+            let mix = |t: f32, b: f32| decode(encode(t) * top.a + encode(b) * (1. - top.a));
+            Color {
+                r: mix(top.r, back.r),
+                g: mix(top.g, back.g),
+                b: mix(top.b, back.b),
+                a: 1.,
+            }
+        };
+        let ratio = |a: Color, b: Color| {
+            let (a, b) = (a.luminance(), b.luminance());
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        };
+        let registry = ThemeRegistry::bundled();
+        let mut failures = Vec::new();
+        for name in registry.names() {
+            let theme = registry.get(name).expect("a bundled theme");
+            let appearance = Appearance::from_config(&CacharritoConfig::default(), theme);
+            let look = shared_look(&appearance);
+            // The footer, the cards and the row with keyboard focus.
+            let focused = over(look.accent.alpha(0.18), look.surface);
+            for tone in [Tone::Primary, Tone::Soft, Tone::Quiet, Tone::Destroy] {
+                let paint = look.tone(tone);
+                for (state, fill) in [paint.fill, paint.hover, paint.press]
+                    .into_iter()
+                    .enumerate()
+                {
+                    for (surface, back) in [look.background, look.surface, focused]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        // Quiet only leaves a surface, so it never sits on a focused row.
+                        if tone == Tone::Quiet && surface == 2 {
+                            continue;
+                        }
+                        let back = over(fill, back);
+                        let got = ratio(over(paint.ink, back), back);
+                        if got < 4.5 {
+                            failures.push(format!("{name} {tone:?} {state}/{surface}: {got:.2}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    }
 
     #[test]
     fn long_commands_mark_only_hidden_tabs_when_enabled() {
