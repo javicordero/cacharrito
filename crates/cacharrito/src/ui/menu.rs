@@ -257,15 +257,16 @@ pub(super) fn view(
                 .truncate(),
         );
         if let Some(shortcut) = &item.shortcut {
-            entry = entry.child(
-                text(shortcut.clone())
-                    .font(shortcut_font)
-                    .color(if enabled {
-                        ui.text_muted
-                    } else {
-                        ui.text_muted.alpha(0.55)
-                    }),
-            );
+            entry = entry.child(text(shortcut.clone()).font(shortcut_font).color(
+                if enabled && selected {
+                    // The accent fill leaves muted text below 4.5:1.
+                    ui.text
+                } else if enabled {
+                    ui.text_muted
+                } else {
+                    ui.text_muted.alpha(0.55)
+                },
+            ));
         }
         entry
     });

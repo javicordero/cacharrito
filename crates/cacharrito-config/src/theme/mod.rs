@@ -264,10 +264,11 @@ impl Default for TermTheme {
 // File format
 // ---------------------------------------------------------------------------
 
+// Multi-word keys are kebab-case, like the rest of the configuration. `normalize_keys` handles
+// the snake_case spellings that releases up to 1.0.8 required.
 #[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "kebab-case")]
 struct ThemeFile {
-    schema_version: Option<u32>,
     name: Option<String>,
     mode: Option<String>,
     ui: RawUi,
@@ -275,7 +276,7 @@ struct ThemeFile {
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "kebab-case")]
 struct RawUi {
     background: Option<String>,
     surface: Option<String>,
@@ -393,16 +394,78 @@ impl fmt::Display for ThemeError {
 
 impl std::error::Error for ThemeError {}
 
+/// Every key of `[ui]`.
+const UI_KEYS: &[&str] = &[
+    "background",
+    "surface",
+    "surface-hover",
+    "border",
+    "text",
+    "text-muted",
+    "accent",
+];
+
+/// Rename the old snake_case `[ui]` keys and report every key Cacharrito does not know there.
+///
+/// Only `[ui]` is checked: it is Cacharrito's own table. The others may hold any Alacritty
+/// setting, which stays silently ignored so those themes work unchanged. When a file has both
+/// spellings the kebab-case one wins; a serde alias would reject the file as a duplicate.
+fn normalize_keys(
+    document: &mut toml::de::DeTable<'_>,
+    label: &Path,
+    source: &str,
+) -> Vec<Diagnostic> {
+    let mut warnings = Vec::new();
+    let Some(toml::de::DeValue::Table(ui)) = document.get_mut("ui").map(|item| item.get_mut())
+    else {
+        return warnings;
+    };
+    let unknown: Vec<_> = ui
+        .keys()
+        .filter(|key| !UI_KEYS.contains(&key.get_ref().as_ref()))
+        .map(|key| (key.get_ref().to_string(), key.span()))
+        .collect();
+    for (key, span) in unknown {
+        let current = key.replace('_', "-");
+        let message = if UI_KEYS.contains(&current.as_str()) {
+            if let Some(value) = ui.remove(key.as_str())
+                && !ui.contains_key(current.as_str())
+            {
+                ui.insert(
+                    toml::Spanned::new(span.clone(), current.clone().into()),
+                    value,
+                );
+            }
+            format!("theme key `ui.{key}` is deprecated; use `ui.{current}`")
+        } else {
+            format!("unknown theme key `ui.{key}` (ignored)")
+        };
+        warnings.push(Diagnostic::warning(DiagnosticKind::UnknownKey, message).at(
+            crate::SourceLocation::from_offset(label, source, span.start),
+        ));
+    }
+    warnings
+}
+
 /// Parse one theme document. `path` is only used for diagnostics (pass a label otherwise).
 pub fn parse_theme(
     name_hint: &str,
     source: &str,
     path: Option<&Path>,
 ) -> Result<TermTheme, ThemeError> {
+    parse_with_warnings(name_hint, source, path).map(|(theme, _)| theme)
+}
+
+/// [`parse_theme`] plus the warnings about the keys of the file.
+fn parse_with_warnings(
+    name_hint: &str,
+    source: &str,
+    path: Option<&Path>,
+) -> Result<(TermTheme, Vec<Diagnostic>), ThemeError> {
     let label = path
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from(name_hint));
-    let file: ThemeFile = toml::from_str(source).map_err(|error| {
+    let parse_error = |error: toml::de::Error| {
         let (line, column) = error
             .span()
             .map(|span| {
@@ -416,7 +479,11 @@ pub fn parse_theme(
             line,
             column,
         }
-    })?;
+    };
+    let mut document = toml::de::DeTable::parse(source).map_err(parse_error)?;
+    let warnings = normalize_keys(document.get_mut(), &label, source);
+    let file =
+        ThemeFile::deserialize(toml::de::Deserializer::from(document)).map_err(parse_error)?;
 
     let color = |key: &str, value: &Option<String>, fallback: Rgb| -> Result<Rgb, ThemeError> {
         match value {
@@ -491,7 +558,7 @@ pub fn parse_theme(
             }
         });
 
-    Ok(TermTheme {
+    let theme = TermTheme {
         name: file.name.unwrap_or_else(|| name_hint.to_owned()),
         mode,
         foreground,
@@ -512,7 +579,8 @@ pub fn parse_theme(
         )?,
         ansi,
         ui,
-    })
+    };
+    Ok((theme, warnings))
 }
 
 fn resolve_special(
@@ -583,6 +651,7 @@ struct CachedTheme {
     modified: SystemTime,
     len: u64,
     theme: TermTheme,
+    warnings: Vec<Diagnostic>,
 }
 
 /// Upper bound on cached theme files. It is far above a real theme directory; when it is
@@ -594,31 +663,24 @@ fn theme_cache() -> &'static Mutex<BTreeMap<PathBuf, CachedTheme>> {
     CACHE.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
 
-fn cached_theme(path: &Path, modified: SystemTime, len: u64) -> Option<TermTheme> {
+fn cached_theme(path: &Path, modified: SystemTime, len: u64) -> Option<CachedTheme> {
     let cache = theme_cache()
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     cache
         .get(path)
         .filter(|entry| entry.modified == modified && entry.len == len)
-        .map(|entry| entry.theme.clone())
+        .cloned()
 }
 
-fn cache_theme(path: &Path, modified: SystemTime, len: u64, theme: &TermTheme) {
+fn cache_theme(path: &Path, entry: CachedTheme) {
     let mut cache = theme_cache()
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     if cache.len() >= THEME_CACHE_LIMIT && !cache.contains_key(path) {
         cache.clear();
     }
-    cache.insert(
-        path.to_path_buf(),
-        CachedTheme {
-            modified,
-            len,
-            theme: theme.clone(),
-        },
-    );
+    cache.insert(path.to_path_buf(), entry);
 }
 
 /// Load a theme from a file.
@@ -628,6 +690,11 @@ fn cache_theme(path: &Path, modified: SystemTime, len: u64, theme: &TermTheme) {
 /// timestamp is not settled yet is always re-read, so an edit is never masked by a coarse
 /// timestamp; a changed mtime or length invalidates the entry.
 pub fn load_theme(path: &Path) -> Result<TermTheme, ThemeError> {
+    load_with_warnings(path).map(|(theme, _)| theme)
+}
+
+/// [`load_theme`] plus the warnings about the keys of the file.
+pub(crate) fn load_with_warnings(path: &Path) -> Result<(TermTheme, Vec<Diagnostic>), ThemeError> {
     let cache_key = std::fs::metadata(path).ok().and_then(|metadata| {
         metadata
             .modified()
@@ -636,9 +703,9 @@ pub fn load_theme(path: &Path) -> Result<TermTheme, ThemeError> {
             .map(|modified| (modified, metadata.len()))
     });
     if let Some((modified, len)) = cache_key
-        && let Some(theme) = cached_theme(path, modified, len)
+        && let Some(entry) = cached_theme(path, modified, len)
     {
-        return Ok(theme);
+        return Ok((entry.theme, entry.warnings));
     }
     let source = std::fs::read_to_string(path).map_err(|source| ThemeError::Io {
         path: path.to_path_buf(),
@@ -648,11 +715,19 @@ pub fn load_theme(path: &Path) -> Result<TermTheme, ThemeError> {
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("theme");
-    let theme = parse_theme(hint, &source, Some(path))?;
+    let (theme, warnings) = parse_with_warnings(hint, &source, Some(path))?;
     if let Some((modified, len)) = cache_key {
-        cache_theme(path, modified, len, &theme);
+        cache_theme(
+            path,
+            CachedTheme {
+                modified,
+                len,
+                theme: theme.clone(),
+                warnings: warnings.clone(),
+            },
+        );
     }
-    Ok(theme)
+    Ok((theme, warnings))
 }
 
 /// Serialize a theme back to TOML (used by the Settings UI and round-trip tests).
@@ -742,9 +817,12 @@ fn bundled_registry() -> &'static ThemeRegistry {
     BUNDLED.get_or_init(|| {
         let mut registry = ThemeRegistry::default();
         for (name, source) in BUNDLED_THEMES {
-            match parse_theme(name, source, None) {
-                Ok(theme) => {
+            match parse_with_warnings(name, source, None) {
+                Ok((theme, warnings)) => {
                     registry.themes.insert((*name).to_owned(), theme);
+                    for warning in warnings {
+                        registry.diagnostics.push(warning);
+                    }
                 }
                 Err(error) => registry.diagnostics.push(Diagnostic::error(
                     DiagnosticKind::Semantic,
@@ -787,9 +865,12 @@ impl ThemeRegistry {
                 let Some(name) = file.file_stem().and_then(|stem| stem.to_str()) else {
                     continue;
                 };
-                match load_theme(&file) {
-                    Ok(theme) => {
+                match load_with_warnings(&file) {
+                    Ok((theme, warnings)) => {
                         registry.themes.insert(name.to_owned(), theme);
+                        for warning in warnings {
+                            registry.diagnostics.push(warning);
+                        }
                     }
                     Err(error) => registry.diagnostics.push(Diagnostic::warning(
                         DiagnosticKind::Semantic,
@@ -890,6 +971,69 @@ mod tests {
         assert_eq!(original, reparsed);
     }
 
+    /// Every `[ui]` colour written in a bundled file must reach the theme. A key the parser does
+    /// not know would silently fall back to a derived colour.
+    #[test]
+    fn bundled_ui_tokens_are_the_ones_in_the_file() {
+        for (name, source) in BUNDLED_THEMES {
+            let theme = parse_theme(name, source, None).unwrap();
+            let file: toml::Table = toml::from_str(source).unwrap();
+            let ui = file["ui"].as_table().unwrap();
+            for (key, got) in [
+                ("background", theme.ui.background),
+                ("surface", theme.ui.surface),
+                ("surface-hover", theme.ui.surface_hover),
+                ("border", theme.ui.border),
+                ("text", theme.ui.text),
+                ("text-muted", theme.ui.text_muted),
+                ("accent", theme.ui.accent),
+            ] {
+                let written = Rgb::parse(ui[key].as_str().unwrap()).unwrap();
+                assert_eq!(got, written, "{name} ui.{key}");
+            }
+        }
+    }
+
+    #[test]
+    fn snake_case_ui_keys_still_work_and_warn() {
+        let old = "[ui]\nsurface_hover = \"#010203\"\ntext_muted = \"#040506\"\n";
+        let (theme, warnings) = parse_with_warnings("old", old, None).unwrap();
+        assert_eq!(theme.ui.surface_hover, Rgb::new(1, 2, 3));
+        assert_eq!(theme.ui.text_muted, Rgb::new(4, 5, 6));
+        assert_eq!(warnings.len(), 2);
+        assert!(warnings[1].message.contains("use `ui.text-muted`"));
+        assert_eq!(warnings[1].location.as_ref().unwrap().line, 3);
+
+        // A file with both spellings keeps loading, whatever their order.
+        for both in [
+            "[ui]\ntext_muted = \"#010203\"\ntext-muted = \"#040506\"\n",
+            "[ui]\ntext-muted = \"#040506\"\ntext_muted = \"#010203\"\n",
+        ] {
+            let (theme, warnings) = parse_with_warnings("both", both, None).unwrap();
+            assert_eq!(theme.ui.text_muted, Rgb::new(4, 5, 6));
+            assert_eq!(warnings.len(), 1);
+        }
+    }
+
+    #[test]
+    fn unknown_ui_keys_warn_but_alacritty_settings_do_not() {
+        let source = "schema_version = 1\n[font]\nsize = 12\n[colors.search]\nx = 1\n\
+                      [ui]\ntext-mutted = \"#040506\"\n";
+        let (_, warnings) = parse_with_warnings("typo", source, None).unwrap();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].message.contains("ui.text-mutted"));
+
+        let (_, warnings) = parse_with_warnings("alacritty", ALACRITTY, None).unwrap();
+        assert!(warnings.is_empty());
+
+        // Discovery carries them to whoever validates the themes.
+        let dir = crate::test_support::TempDir::new("theme-warnings");
+        let paths = dir.paths();
+        dir.write("config/themes/typo.toml", source);
+        let registry = ThemeRegistry::discover(&paths);
+        assert!(registry.diagnostics().render().contains("ui.text-mutted"));
+    }
+
     #[test]
     fn bundled_themes_are_valid_and_contrast_safe() {
         let registry = ThemeRegistry::bundled();
@@ -909,6 +1053,13 @@ mod tests {
                 theme.ui.text.contrast(theme.ui.background) >= 4.5,
                 "{name} contrast"
             );
+            for (surface, back) in [
+                ("background", theme.ui.background),
+                ("surface", theme.ui.surface),
+            ] {
+                let got = theme.ui.text_muted.contrast(back);
+                assert!(got >= 4.5, "{name} muted text on {surface}: {got:.2}");
+            }
             assert!(
                 theme.foreground.contrast(theme.background) >= 4.5,
                 "{name} terminal contrast"
@@ -1023,7 +1174,15 @@ mod tests {
         let path = Path::new("theme-cache-unit.toml");
         let theme = TermTheme::default();
         let modified = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
-        cache_theme(path, modified, 10, &theme);
+        cache_theme(
+            path,
+            CachedTheme {
+                modified,
+                len: 10,
+                theme,
+                warnings: Vec::new(),
+            },
+        );
         assert!(cached_theme(path, modified, 10).is_some());
         // A different length or timestamp can mean different content: never reuse it.
         assert!(cached_theme(path, modified, 11).is_none());

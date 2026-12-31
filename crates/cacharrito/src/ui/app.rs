@@ -204,10 +204,21 @@ fn home_dir() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Show every configuration finding on stderr, warnings included.
+fn report_diagnostics(diagnostics: &Diagnostics) {
+    if !diagnostics.is_empty() {
+        eprintln!("cacharrito: configuration:\n{}", diagnostics.render());
+    }
+}
+
 /// Build the app state from the user's configuration, falling back to defaults.
 pub fn init() -> Cacharrito {
     let loaded = match ConfigPaths::discover() {
-        Ok(paths) => ConfigLoader::new(paths).load(),
+        Ok(paths) => {
+            let loaded = ConfigLoader::new(paths).load();
+            report_diagnostics(&loaded.diagnostics);
+            loaded
+        }
         Err(error) => {
             eprintln!("cacharrito: cannot discover configuration paths, using defaults: {error}");
             Loaded::default()
@@ -907,6 +918,7 @@ impl Cacharrito {
 
     /// Apply a reloaded configuration to the live app.
     fn apply_loaded(&mut self, loaded: Loaded) -> bool {
+        report_diagnostics(&loaded.diagnostics);
         let Loaded {
             config,
             paths,

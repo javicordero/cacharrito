@@ -17,6 +17,8 @@ const TAB_MIN_WIDTH: f32 = 96.0;
 const TAB_MAX_WIDTH: f32 = 220.0;
 const NEW_TAB_WIDTH: f32 = 28.0;
 const GAP: f32 = 4.0;
+/// Accent fill while a control of the bar is pressed: light enough for a muted label over it.
+pub(super) const PRESS_ALPHA: f32 = 0.10;
 
 /// Fixed width reserved for the update pill in the right-hand group, so
 /// tab widths shrink instead of pushing it (or the gear) off the bar. The
@@ -155,7 +157,7 @@ pub(super) fn view(
             } else {
                 ui.surface.alpha(0.55)
             })
-            .press_fill(ui.accent.alpha(0.12))
+            .press_fill(ui.accent.alpha(PRESS_ALPHA))
             .cursor(Cursor::Pointer)
             .role("tab")
             .label(if entry.finished && !entry.active {
@@ -201,7 +203,7 @@ pub(super) fn view(
         .radius(4.0)
         .fill(Color::TRANSPARENT)
         .hover_fill(ui.surface.alpha(0.55))
-        .press_fill(ui.accent.alpha(0.12))
+        .press_fill(ui.accent.alpha(PRESS_ALPHA))
         .cursor(Cursor::Pointer)
         .role("button")
         .label(messages.get(Message::TabNew))
@@ -225,7 +227,7 @@ pub(super) fn view(
             Color::TRANSPARENT
         })
         .hover_fill(ui.surface.alpha(0.55))
-        .press_fill(ui.accent.alpha(0.12))
+        .press_fill(ui.accent.alpha(PRESS_ALPHA))
         .cursor(Cursor::Pointer)
         .role("button")
         .label(messages.get(Message::MenuSettings))
