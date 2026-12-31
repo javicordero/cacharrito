@@ -14,8 +14,8 @@ The buttons in Settings now show how much they matter, so the main action is eas
 
 ## What's new since 1.0.7
 
-- **Clear button roles:** **Close** is filled with the accent colour; **Open config**, **Check for
-  updates** and the **−** / **+** steppers use a quieter fill without a border.
+- **Clear button roles:** **Close** is filled with the accent colour; **Open with the system editor**, **Check
+  now** and the **−** / **+** steppers use a quieter fill without a border.
 - **Readable labels:** button roles keep at least a 4.5:1 contrast at rest, on hover and while pressed
   in the three bundled themes. Secondary text in Settings is a little stronger.
 
