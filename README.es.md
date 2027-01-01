@@ -78,7 +78,7 @@ Instalé un Arch Linux vacío y empecé a desarrollar cada aplicación que neces
 
 ## Descargar Cacharrito 1.0.9
 
-Cacharrito 1.0.9. Los artefactos Linux están compilados en Ubuntu 22.04 (glibc 2.35 o posterior); la plataforma objetivo es Arch Linux + KDE Plasma 6 + Wayland. En Windows 11 el instalador no está firmado, así que SmartScreen puede avisar.
+Cacharrito 1.0.9. Los artefactos Linux están compilados en Ubuntu 22.04 (glibc 2.35 o posterior); la plataforma objetivo es Arch Linux + KDE Plasma 6 + Wayland. En Windows 11 el instalador no está firmado, así que SmartScreen puede avisar. Se está solicitando la firma gratuita de SignPath Foundation: [Code signing policy](docs/code-signing-policy.md) (en inglés).
 
 | Plataforma | Descarga directa |
 | --- | --- |
@@ -229,7 +229,7 @@ Tu configuración vive en `~/.config/cacharrito/config.toml` y el último direct
 
 Construido con [Rune](https://github.com/anomalyco/rune) de Anomaly (MIT), al que Cacharrito no sustituye. Librerías Rust usadas: `alacritty_terminal` (Apache-2.0), `portable-pty`, `unicode-width`, `unicode-segmentation`, `serde`, `toml`, `toml_edit`, `thiserror`, `bitflags` y `log`. Terminales estudiadas como referencia: Alacritty, kitty, Ghostty, WezTerm, Rio, foot y Konsole. No se ha copiado código fuente de estos proyectos; las notas están en `docs/research/`.
 
-[Toda la documentación](docs/README.md) · [Uso](docs/USAGE.md) · [Configuración](docs/CONFIG.md) · [Atajos](docs/KEYBINDINGS.md) · [Compilación](docs/BUILD.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Rendimiento](docs/BENCHMARKS.md)
+[Toda la documentación](docs/README.md) · [Uso](docs/USAGE.md) · [Configuración](docs/CONFIG.md) · [Atajos](docs/KEYBINDINGS.md) · [Compilación](docs/BUILD.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Rendimiento](docs/BENCHMARKS.md) · [Code signing policy](docs/code-signing-policy.md)
 
 ---
 

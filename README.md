@@ -78,7 +78,7 @@ I started with a bare Arch Linux install and began building every app I needed.
 
 ## Download Cacharrito 1.0.9
 
-Cacharrito 1.0.9. Linux artifacts are built on Ubuntu 22.04 (glibc 2.35 or later); the product target is Arch Linux + KDE Plasma 6 + Wayland. On Windows 11 the installer is unsigned, so SmartScreen may warn.
+Cacharrito 1.0.9. Linux artifacts are built on Ubuntu 22.04 (glibc 2.35 or later); the product target is Arch Linux + KDE Plasma 6 + Wayland. On Windows 11 the installer is unsigned, so SmartScreen may warn. Free signing through SignPath Foundation is being requested: [Code signing policy](docs/code-signing-policy.md).
 
 | Platform | Direct download |
 | --- | --- |
@@ -238,7 +238,7 @@ not replace. Rust libraries used: `alacritty_terminal` (Apache-2.0), `portable-p
 and `log`. Terminals studied as references: Alacritty, kitty, Ghostty, WezTerm, Rio, foot and
 Konsole. No source code was copied from these projects; see `docs/research/` for the notes.
 
-[All documentation](docs/README.md) · [Usage](docs/USAGE.md) · [Configuration](docs/CONFIG.md) · [Keybindings](docs/KEYBINDINGS.md) · [Building](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Benchmarks](docs/BENCHMARKS.md)
+[All documentation](docs/README.md) · [Usage](docs/USAGE.md) · [Configuration](docs/CONFIG.md) · [Keybindings](docs/KEYBINDINGS.md) · [Building](docs/BUILD.md) · [Architecture](docs/ARCHITECTURE.md) · [Plan](docs/PLAN.md) · [Benchmarks](docs/BENCHMARKS.md) · [Code signing policy](docs/code-signing-policy.md)
 
 ---
 
